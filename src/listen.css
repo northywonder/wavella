@@ -427,3 +427,8 @@
   flex: 1;
   justify-content: center;
 }
+
+.ytm-lt-sub.ytm-lt-old {
+  color: #f5b041;
+  white-space: normal;
+}

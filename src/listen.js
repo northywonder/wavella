@@ -6,7 +6,7 @@
 
   const POLL_ROOM_FAST = 1000;
   const POLL_ROOM_PLAYING = 2000;
-  const POLL_ROOM_PAUSED = 4000;
+  const POLL_ROOM_PAUSED = 2000;
   const POLL_IDLE = 20000;
   const POLL_HIDDEN = 30000;
   const FAST_POLL_MS = 10000; // poll faster for 10 s after any control is sent or seen
@@ -16,6 +16,9 @@
   const RATE_LIMIT_RETRY_MS = 1100; // retry a rate-limited control once
   const HOST_APPLY_TIMEOUT_MS = 12000; // fallback to host's own player state if target cannot be reached
   const HOST_APPLY_AD_MAX_MS = 90000; // upper cap while waiting out an ad during host apply
+  const NAV_WAIT_MS = 6000; // time a track gets to open before the next attempt
+  const NAV_TRIES = 3; // the last attempt is a full page load
+  const APP_VERSION = String(window.__ytmAppVersion || "");
   const SEEK_DRIFT = 1; // seconds; smaller differences are closed by playing slightly faster or slower
   const NUDGE_DRIFT = 0.12;
   const STALE_MS = 10000; // without news from the host for this long, stop steering the player
@@ -391,25 +394,29 @@
     }
 
     const want = targetRoom.video_id;
-    if (nav.id !== want) nav = { id: want, tries: 0, at: -1e9, mapped: "", dur: 0, reached: false };
+    if (nav.id !== want) nav = { id: want, tries: 0, at: -1e9, mapped: "", dur: 0, reached: false, from: "" };
     const mine = playerVideoId();
     const target = posFromBase(targetBase);
 
     if (mine !== want && (!nav.mapped || mine !== nav.mapped)) {
       // This track just ended here; the room is about to move on as well
-      if (opts.allowEndHold && nav.dur && target > nav.dur - 4) return "syncing";
+      if (opts.allowEndHold && nav.dur && target > nav.dur - 4 && target < nav.dur + 10) return "syncing";
       setRate(v, 1);
-      if (now() - nav.at < 8000) return "syncing";
-      if (nav.tries >= 2) {
-        // YouTube plays another version of the same track (song / video) under its own id
+      // YouTube may play another version of the same track (song / video) under its own id
+      const waited = now() - nav.at;
+      const alternative = nav.tries > 0 && mine && mine !== nav.from && waited > 1500 &&
+        v && v.readyState >= 2 && sameTitle(targetRoom.title);
+      if (!alternative && waited < NAV_WAIT_MS) return "syncing";
+      if (alternative || nav.tries >= NAV_TRIES) {
         if (mine && sameTitle(targetRoom.title)) nav.mapped = mine;
         else return "unavailable";
       } else {
         nav.tries++;
         nav.at = now();
-        quiet(8000);
+        nav.from = mine;
+        quiet(NAV_WAIT_MS);
         setExpected(want, target, targetBase.playing);
-        const doReload = nav.tries === 2 && mayReload(want);
+        const doReload = nav.tries === NAV_TRIES && mayReload(want);
         if (doReload && opts.beforeReload) opts.beforeReload();
         openTrack(want, target, doReload);
         return "syncing";
@@ -514,6 +521,8 @@
     if (status === "synced") {
       const syncedId = playerVideoId();
       lastKnownVideoId = syncedId;
+      // Arrived: leaving this track again later starts with fresh attempts, not with a page load
+      if (nav.reached || syncedId === room.video_id) nav.tries = 0;
       // Clear ended/auto-advance tracking only after really reaching the room's track
       // (or when synced on the same track and no longer near its end).
       if (endedVideoId || autoAdvanceVideoId) {
@@ -783,7 +792,8 @@
       } else {
         schedule(1);
       }
-    } else if (r && r.error === "rate_limited") {
+    } else if (!r || r.error === "rate_limited") {
+      // Too many at once, or the connection dropped for a moment: try the same action once more
       fastPollUntil = Math.max(fastPollUntil, now() + FAST_POLL_MS);
       if (!rateLimitRetried && !controlPendingState) {
         rateLimitRetried = true;
@@ -793,12 +803,17 @@
           flushGuestControl();
         }, RATE_LIMIT_RETRY_MS);
       } else {
+        if (!r && !controlPendingState) {
+          userTrackChange = null;
+          if (!toSend.is_playing) holdPause();
+        }
         if (!controlPendingState) pendingControlTarget = null;
         schedule(nextPollMs());
       }
     } else {
-      // Network error or invalid_input: fall back to local-only behaviour
+      // Refused: fall back to local-only behaviour, and let follow() bring the room's track back
       userTrackChange = null;
+      lastKnownVideoId = playerVideoId();
       controlPendingState = null;
       pendingControlTarget = null;
       if (!toSend.is_playing) holdPause();
@@ -857,6 +872,7 @@
         const data = await publicRpc("listen_guest_sync", {
           p_guest: guestSession.guestId,
           p_secret: guestSession.secret,
+          p_client: APP_VERSION,
         });
         if (myGen !== sessionGen) {
           staleGen = true;
@@ -888,7 +904,8 @@
         saveHostApply(null);
       } else {
         lastNick = window.__ytmMyNick();
-        let state = null;
+        // Tells the room which version this is; versions before 4.2.0 cannot control it
+        let state = APP_VERSION ? { client: APP_VERSION } : null;
         if (role === "host") {
           if (hostApply || hostAckSeq === null) {
             state = { ack: hostAckSeq === null ? 0 : hostAckSeq };

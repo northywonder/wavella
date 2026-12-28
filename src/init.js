@@ -2,6 +2,7 @@
   // The script is injected into every frame and page (sign-in, embedded frames)
   if (window.top !== window || location.hostname !== "music.youtube.com") return;
 
+  window.__ytmAppVersion = "__APP_VERSION__";
   const CSS_CONTENT = __THEME_CSS__;
   const SETTINGS_KEY = "ytm_desktop_settings_v1";
   let lastPayload = "";
@@ -1215,6 +1216,7 @@
         });
 
         // Used by listen.js
+        const ONLINE_MS = 150000; // versions before 4.2.1 may report only every 120s
         window.__ytmFriendsReady = () => {
           const s = loadSettings();
           return isProActive() && Boolean(s.friend_nick && s.device_secret);
@@ -1352,7 +1354,7 @@
             const freshNow = Date.now();
             window.__ytmFriendList = profsAll.map((p) => ({
               nick: p.nick,
-              online: Boolean(p.updated_at) && freshNow - Date.parse(p.updated_at) < 90000,
+              online: Boolean(p.updated_at) && freshNow - Date.parse(p.updated_at) < ONLINE_MS,
             }));
             if (window.__ytmListen) window.__ytmListen.refresh();
             const accepted = [];
@@ -1416,7 +1418,7 @@
                 const nowMs = Date.now();
                 for (const p of profs) {
                   const lastMs = p.updated_at ? Date.parse(p.updated_at) : 0;
-                  const isStale = !lastMs || (nowMs - lastMs) > 90000;
+                  const isStale = !lastMs || (nowMs - lastMs) > ONLINE_MS;
                   const isOnline = !isStale && p.share_activity;
                   const trackText = !isOnline
                     ? t.frOffline
@@ -1598,11 +1600,12 @@
         }
         window.__ytmPublishPresence = publishMyPresence;
 
-        // Heartbeat: 30s while playing & visible, 60s while idle/paused or hidden (online threshold is 90s)
+        // Heartbeat: 30s while playing & visible, else 40s. In a hidden silent window the browser engine
+        // runs this timer only once a minute: 60s used to become 120s, longer than the old 90s online limit.
         let presenceHeartbeatTimer = null;
         function nextPresenceDelay() {
           const st = getMediaState();
-          return (st && st.isPlaying && !document.hidden) ? 30000 : 60000;
+          return (st && st.isPlaying && !document.hidden) ? 30000 : 40000;
         }
         function schedulePresenceHeartbeat() {
           clearTimeout(presenceHeartbeatTimer);
@@ -1646,7 +1649,7 @@
             });
           } catch (_) {}
         };
-        window.addEventListener("beforeunload", () => window.__ytmMarkOffline());
+        // Not on "beforeunload": a page reload is not going offline. The app calls this when it quits.
 
         const showNetError = () => {
           statusEl.textContent = proText(loadSettings().lang).errNet;

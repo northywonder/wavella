@@ -178,6 +178,9 @@
     ]);
   }
 
+  // Versions before 4.2 follow the room but cannot control it, and say nothing about it themselves
+  const isOldClient = (m) => Boolean(m && m.client === "");
+
   function buildMemberRow(member, canKick, pending) {
     const nick = String((member && member.nick) || "");
     const joined = member && member.status === "joined";
@@ -199,6 +202,7 @@
       el("div", { class: "ytm-lt-meta" }, [
         el("div", { class: "ytm-lt-nick", text: "@" + nick, title: "@" + nick }),
         el("div", { class: "ytm-lt-sub" + (joined ? " live" : ""), text: statusText }),
+        joined && isOldClient(member) ? el("div", { class: "ytm-lt-sub ytm-lt-old", text: t("oldMemberNote") }) : null,
       ]),
       kickBtn,
     ]);
@@ -224,6 +228,7 @@
       el("div", { class: "ytm-lt-meta" }, [
         el("div", { class: "ytm-lt-nick", text: name, title: name }),
         el("div", { class: "ytm-lt-sub live", text: t("guestBadge") }),
+        isOldClient(guest) ? el("div", { class: "ytm-lt-sub ytm-lt-old", text: t("oldMemberNote") }) : null,
       ]),
       kickBtn,
     ]);
