@@ -1200,3 +1200,46 @@ main {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Video card: a plain link, so nothing loads from YouTube until it is clicked. */
+.video-card {
+  position: relative;
+  display: block;
+  max-width: 860px;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.video-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.video-play {
+  position: absolute;
+  left: 50%;
+  bottom: 7%;
+  transform: translateX(-50%);
+  padding: 10px 20px;
+  border-radius: var(--radius-pill);
+  background: var(--green);
+  color: #08110b;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.video-card:hover .video-play {
+  background: var(--green-hover);
+}
+
+@media (max-width: 640px) {
+  .video-play {
+    bottom: 5%;
+    padding: 5px 13px;
+    font-size: 0.8rem;
+  }
+}

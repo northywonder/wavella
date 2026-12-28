@@ -12,7 +12,7 @@
   </p>
 
   <p>Pro has a 30-day free trial, no card.</p>
-  <p><sub>Windows may show a SmartScreen warning because the app is unsigned — <a href="#download">details</a>.</sub></p>
+  <p><sub>Windows may show a SmartScreen warning because the app is unsigned - <a href="#download">details</a>.</sub></p>
 
   <p>
     <a href="https://github.com/northywonder/wavella/releases/latest">
@@ -33,7 +33,7 @@
 </div>
 
 <p align="center">
-  <sub>Unofficial open-source client — not affiliated with, endorsed by, or sponsored by YouTube or Google LLC. See the <a href="#legal-disclaimer">legal disclaimer</a> below.</sub>
+  <sub>Unofficial open-source client - not affiliated with, endorsed by, or sponsored by YouTube or Google LLC. See the <a href="#legal-disclaimer">legal disclaimer</a> below.</sub>
 </p>
 
 ![Wavella main window showing an album page](docs/v300-hero.png)
@@ -46,7 +46,7 @@
 
 <table>
   <tr>
-    <td width="33%" valign="top"><strong>Listen Together</strong><br />Host a room and share a 6-character code. Guests join free — no Pro, trial, or nickname needed.</td>
+    <td width="33%" valign="top"><strong>Listen Together</strong><br />Host a room and share a 6-character code. Guests join free - no Pro, trial, or nickname needed.</td>
     <td width="33%" valign="top"><strong>Smooth interface</strong><br />Hardware-accelerated rendering keeps scrolling responsive during playback.</td>
     <td width="33%" valign="top"><strong>Mini-player</strong><br />A compact always-on-top player with seek bar, like button, and track notifications.</td>
   </tr>
@@ -68,13 +68,13 @@ Listen to the same YouTube Music track with friends in real time. **Guests join 
 ### Join with a code (free for guests)
 
 1. The **host** needs **Wavella Pro** (paid or the 30-day free trial) and starts a room to get a **6-character room code**.
-2. A **guest** on **v3.0.0 or later** opens the **Friends** panel, chooses **Join with a code** (*Kodla katıl*), enters a name and the code, and joins — or in **v4.1.0+** opens the host's invite link (`https://northywonder.github.io/wavella/join.html#CODE` / `wavella://join/CODE`) and confirms. No Pro, no trial, no nickname, and no friend request needed.
+2. A **guest** on **v3.0.0 or later** opens the **Friends** panel, chooses **Join with a code** (*Kodla katıl*), enters a name and the code, and joins - or in **v4.1.0+** opens the host's invite link (`https://northywonder.github.io/wavella/join.html#CODE` / `wavella://join/CODE`) and confirms. No Pro, no trial, no nickname, and no friend request needed.
 3. Up to **5 guests by code** can join a room, plus up to **5 invited friends** as before.
 4. Only the host controls playback. Track changes, position, and play/pause stay synchronized. The code stops working when the room ends.
 
 ### Invite friends from your list (Pro or trial)
 
-Friends who have Pro (or an active trial) can still be invited directly from the friends list (up to **5 invitees** per session). They see the pending counter badge on the Friends button — and a Windows notification if the window is in the background — and click **Join**.
+Friends who have Pro (or an active trial) can still be invited directly from the friends list (up to **5 invitees** per session). They see the pending counter badge on the Friends button - and a Windows notification if the window is in the background - and click **Join**.
 
 ---
 
@@ -143,26 +143,26 @@ No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 us
 | Discord Rich Presence & audio output device switcher | ✅ | ✅ |
 | Sleep timer, audio compressor, window memory & 12-language UI | ✅ | ✅ |
 | **Join Listen Together with a room code** *(v3.0.0+)* | ✅ | ✅ |
-| **Host Listen Together rooms** *(code for up to 5 guests + up to 5 invited friends)* | — | ✅ |
-| **Friends list & friends' activity** (`@nick` & live listening status) | — | ✅ |
-| **Bluetooth / AirPods battery indicator** | — | ✅ |
-| **In-app updates** | — | ✅ |
+| **Host Listen Together rooms** *(code for up to 5 guests + up to 5 invited friends)* | - | ✅ |
+| **Friends list & friends' activity** (`@nick` & live listening status) | - | ✅ |
+| **Bluetooth / AirPods battery indicator** | - | ✅ |
+| **In-app updates** | - | ✅ |
 
 ### How to Activate Wavella Pro
 
-**Option 1 — Start the 30-day free trial (v2.0.0+):**
+**Option 1 - Start the 30-day free trial (v2.0.0+):**
 
 1. Open **Wavella → Settings → Wavella Pro** (or open the **Friends** panel in the top bar).
 2. Click **Try Pro free for 30 days**. No card, no account, and no email are required.
 3. All Pro features unlock for 30 days (one trial per PC). The trial does not renew and never charges; when it ends, Pro features turn off and the free app keeps working. A trial cannot be moved to another PC.
 
-**Option 2 — Buy a one-time license key:**
+**Option 2 - Buy a one-time license key:**
 
-1. Purchase a one-time license key (about **$2 USD**, charged as **100 TL** on **[Shopier](https://www.shopier.com/northwonder/54418032)** — 1 account / 1 device). The store page is in Turkish: **Hemen al** means *Buy now*.
+1. Purchase a one-time license key (about **$2 USD**, charged as **100 TL** on **[Shopier](https://www.shopier.com/northwonder/54418032)** - 1 account / 1 device). The store page is in Turkish: **Hemen al** means *Buy now*.
 2. Open **Wavella → Settings → Wavella Pro** (or click the **Friends** icon in the top bar).
 3. Paste your key and click **Activate**. Buying during or after the trial on the same PC keeps your `@nick` and friends list (the nick moves to the paid license). Your `@nick` and friends list are tied to the license and return when you enter it again after a reinstall. A paid license can be moved to a new PC once every 30 days.
 
-> **Important**: Wavella Pro is a one-time fee strictly for optional independent companion features developed by the author (**hosting Listen Together rooms**, **friends list and friends' activity**, **Bluetooth/AirPods battery**, and **in-app updates**) — **not** for YouTube Music content, ad removal, or Google services. See [TERMS.md](TERMS.md) for full license terms.
+> **Important**: Wavella Pro is a one-time fee strictly for optional independent companion features developed by the author (**hosting Listen Together rooms**, **friends list and friends' activity**, **Bluetooth/AirPods battery**, and **in-app updates**) - **not** for YouTube Music content, ad removal, or Google services. See [TERMS.md](TERMS.md) for full license terms.
 
 ---
 
@@ -239,7 +239,7 @@ You can move a paid Pro license to a new PC once every **30 days** (a free trial
 - **Local preferences**: Theme, language, hotkeys, and window placement are stored locally.
 - **Pro license verification (Supabase)**: Activating or verifying a **Wavella Pro** key sends your license key and a local device ID to **Supabase** solely to verify the license and enforce device limits. In v3.0.0+, license data is no longer visible to other programs on the PC while it is being checked.
 - **Optional 30-day free trial (Supabase)**: This information is sent only when you start a trial. Starting a trial sends the local device ID and a SHA-256 hash made from Windows' machine ID with an app-specific prefix (the raw machine ID never leaves your PC), used only to allow one trial per PC. It is stored in Supabase with the trial's start and end dates, and the hash is kept after the trial so it cannot be started again. A trial's `@nick`, profile, and friends list are deleted some time after 90 days past the trial end if no license was bought.
-- **Optional Friends & Listen Together (Supabase)**: Only when you are a Pro or trial user and create a `@nick`, your `@nick`, online status, and — if sharing is turned on — your currently playing track (title, artist, public artwork URL, play/pause state) are sent to **Supabase** (`eu-central-1`). You can turn off *"Share what I'm listening to"* anytime in the Friends panel. While you are in a **Listen Together** room, its current track, playback position, and member list are also stored there so everyone stays in sync, even if activity sharing is off.
+- **Optional Friends & Listen Together (Supabase)**: Only when you are a Pro or trial user and create a `@nick`, your `@nick`, online status, and - if sharing is turned on - your currently playing track (title, artist, public artwork URL, play/pause state) are sent to **Supabase** (`eu-central-1`). You can turn off *"Share what I'm listening to"* anytime in the Friends panel. While you are in a **Listen Together** room, its current track, playback position, and member list are also stored there so everyone stays in sync, even if activity sharing is off.
 - **Joining Listen Together by code (Supabase)**: When a guest joins with a room code, Supabase stores the entered display name, a hashed random secret, and the guest's last-seen time while in the room. This data is deleted when the room ends or shortly after leaving.
 - **Database backups**: The database has daily backups kept for up to **14 days**, so deleted data can remain in them for that long.
 - **Purchases (Shopier)**: Payments are handled by Shopier. The order number, buyer name, and email may be stored in Supabase to deliver your license key.
@@ -309,7 +309,7 @@ This project is an independent, unofficial open-source project and is **not** af
 
 ### Öne çıkan özellikler
 
-- **Ortak Dinle (misafirler için ücretsiz)**: Oda sahibi **Wavella Pro** (ücretli veya 30 günlük ücretsiz deneme) ile 6 karakterli bir oda kodu alır. **v3.0.0 veya sonraki** sürümdeki bir misafir, **Arkadaşlar** panelinden **Kodla katıl** seçeneğine girip bir ad ve kod yazar — veya **v4.1.0+** ile davet bağlantısını (`https://northywonder.github.io/wavella/join.html#KOD` / `wavella://join/KOD`) açıp onaylar; Pro, deneme, `@nick` veya arkadaşlık isteği gerekmez. Kodla en fazla **5 misafir**, ek olarak önceki gibi en fazla **5 davetli arkadaş** katılabilir. Pro sahibi arkadaşlar listeden davet edilmeye devam edilebilir. Oynatmayı yalnızca oda sahibi yönetir; oda bitince kod geçersiz olur.
+- **Ortak Dinle (misafirler için ücretsiz)**: Oda sahibi **Wavella Pro** (ücretli veya 30 günlük ücretsiz deneme) ile 6 karakterli bir oda kodu alır. **v3.0.0 veya sonraki** sürümdeki bir misafir, **Arkadaşlar** panelinden **Kodla katıl** seçeneğine girip bir ad ve kod yazar - veya **v4.1.0+** ile davet bağlantısını (`https://northywonder.github.io/wavella/join.html#KOD` / `wavella://join/KOD`) açıp onaylar; Pro, deneme, `@nick` veya arkadaşlık isteği gerekmez. Kodla en fazla **5 misafir**, ek olarak önceki gibi en fazla **5 davetli arkadaş** katılabilir. Pro sahibi arkadaşlar listeden davet edilmeye devam edilebilir. Oynatmayı yalnızca oda sahibi yönetir; oda bitince kod geçersiz olur.
 - **Akıcı arayüz**: Donanım hızlandırmalı çizim sayesinde yüksek yenileme hızlı ekranlarda kaydırma akıcıdır (v1.7.0'da çalarken yaklaşık 590 MB toplam özel bellek; 240 Hz test PC'sinde ölçüldü).
 - **Mini oynatıcı ve bildirim**: Sistem tepsisindeyken tek tıkla (veya `Ctrl + Alt + Y` ile) üstte kalan mini oynatıcı açılır; arka planda şarkı değişince odak çalmayan 3 saniyelik bildirim görünür.
 - **Arkadaşlar ve bildirim sayacı**: `@nick` ile arkadaşlarınızın ne dinlediğini görün; bekleyen arkadaşlık istekleri ve Ortak Dinle davetleri tek sayaçla gösterilir, pencere arka plandayken Windows bildirimi gelir.

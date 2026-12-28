@@ -29,6 +29,12 @@
       hero_smart_link: "Why this happens",
       hero_img_alt: "Wavella main window displaying an album page and playback controls",
 
+      vid_h2: "See it in 23 seconds.",
+      vid_cta: "Watch on YouTube",
+      vid_url: "https://youtu.be/vRxD-i703j8",
+      vid_img: "video-en.jpg",
+      vid_img_alt: "Wavella video: listen to the same song with a friend, they join free",
+
       lt_label: "Listen Together",
       lt_h2: "One room code. Everyone in sync.",
       lt_sub: "Play the same track with friends at the same moment. The host controls playback; guests join free with a 6-character code - no Pro, no trial, and no nickname needed.",
@@ -172,6 +178,12 @@
       hero_smart_pre: "İmzasız açık kaynak uygulama - SmartScreen uyarı verebilir. ",
       hero_smart_link: "Neden çıkar?",
       hero_img_alt: "Wavella ana penceresinde albüm sayfası ve oynatma denetimleri",
+
+      vid_h2: "23 saniyede Wavella.",
+      vid_cta: "YouTube'da izle",
+      vid_url: "https://youtu.be/saIwzrjXey8",
+      vid_img: "video-tr.jpg",
+      vid_img_alt: "Wavella videosu: arkadaşınla aynı şarkıyı dinle, o ücretsiz katılır",
 
       lt_label: "Ortak Dinle",
       lt_h2: "Tek oda kodu. Herkes senkron.",
@@ -342,6 +354,15 @@
       const val = t(el.getAttribute("data-i18n-alt"));
       if (val !== "") el.setAttribute("alt", val);
     }
+
+    // Only these two attributes, with values from the fixed dictionary above.
+    ["href", "src"].forEach((attr) => {
+      const nodes = document.querySelectorAll("[data-i18n-" + attr + "]");
+      for (let i = 0; i < nodes.length; i++) {
+        const val = t(nodes[i].getAttribute("data-i18n-" + attr));
+        if (val !== "") nodes[i].setAttribute(attr, val);
+      }
+    });
 
     const langBtns = document.querySelectorAll(".lang-btn[data-lang]");
     for (let i = 0; i < langBtns.length; i++) {
