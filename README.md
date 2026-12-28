@@ -106,7 +106,7 @@ No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 in
 
 1. Open the **[Latest Release](https://github.com/northywonder/yt-wave-music/releases/latest)** page on GitHub.
 2. Download **`YT-Wave-Music.exe`** (`~1.2 MB`).
-3. Double-click **`YT-Wave-Music.exe`** to launch.
+3. Double-click **`YT-Wave-Music.exe`** to launch. The app adds a Start menu shortcut, which Windows needs to show its name on the media card.
 
 > **Windows SmartScreen note**: Because the executable is open-source and unsigned, Windows may show a SmartScreen warning on first launch. Click **More info → Run anyway**.
 
@@ -281,7 +281,7 @@ This project is an independent, unofficial open-source project and is **not** af
 
 1. GitHub **[Son Sürüm](https://github.com/northywonder/yt-wave-music/releases/latest)** sayfasını açın.
 2. **`YT-Wave-Music.exe`** (`~1.2 MB`) dosyasını indirin.
-3. Dosyaya çift tıklayarak çalıştırın (kurulum gerekmez).
+3. Dosyaya çift tıklayarak çalıştırın (kurulum gerekmez). Uygulama Başlat menüsüne bir kısayol ekler; Windows medya kartında adını gösterebilmek için buna ihtiyaç duyar.
 
 > **SmartScreen uyarısı**: Uygulama açık kaynaklı ve imzasız olduğu için Windows SmartScreen uyarı gösterebilir. **Daha fazla bilgi → Yine de çalıştır** seçeneğini kullanın.
 

@@ -1698,6 +1698,9 @@ mod updater {
 }
 
 #[cfg(windows)]
+mod start_menu;
+
+#[cfg(windows)]
 mod win_integration {
     use super::{AppSettings, HotkeysConfig, MediaMessage, UserEvent};
     use std::sync::{
@@ -2052,7 +2055,7 @@ mod win_integration {
 
     pub fn set_app_user_model_id() {
         unsafe {
-            let _ = SetCurrentProcessExplicitAppUserModelID(w!("YTMusic.Desktop"));
+            let _ = SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(super::start_menu::APP_ID));
         }
     }
 
@@ -2979,6 +2982,7 @@ fn main() -> wry::Result<()> {
             ),
         );
         win_integration::set_app_user_model_id();
+        start_menu::spawn_registration();
     }
 
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
