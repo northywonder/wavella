@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/icon.jpg" alt="Wavella logo" width="96" />
+  <img src="docs/icon.png" alt="Wavella logo" width="96" />
   <h1>Wavella</h1>
   <p><em>Formerly YT Wave Music.</em></p>
   <p>An unofficial YouTube Music app for Windows: listen to the same song with friends (guests join free with a code) and see your AirPods or headset battery.</p>
@@ -116,7 +116,7 @@ Control playback and switch audio outputs without leaving your current window.
 No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 usually include the WebView2 Runtime; if it is missing, the app tells you on startup.
 
 1. Open the **[Latest Release](https://github.com/northywonder/wavella/releases/latest)** page on GitHub.
-2. Download **`Wavella.exe`** (`~1.2 MB`).
+2. Download **`Wavella.exe`** (`~1.4 MB`).
 3. Double-click **`Wavella.exe`** to launch. The app adds a Start menu shortcut, which Windows needs to show its name on the media card.
 
 > **Windows SmartScreen note**: Because the executable is open-source and unsigned, Windows may show a SmartScreen warning on first launch. Click **More info → Run anyway**.
@@ -176,7 +176,7 @@ Global hotkeys work even when the app is minimized to the tray or behind full-sc
 <details>
 <summary><strong>Full feature list & technical details</strong></summary>
 
-- **Portable binary**: Single `~1.2 MB` Windows executable (`Wavella.exe`) built with Rust, `tao`, and `wry` over WebView2. Tells you on startup if WebView2 Runtime is missing.
+- **Portable binary**: Single `~1.4 MB` Windows executable (`Wavella.exe`) built with Rust, `tao`, and `wry` over WebView2. Tells you on startup if WebView2 Runtime is missing.
 - **Appearance & audio**: Dark hybrid theme with **Wave**, **Green**, and **Orange** accents; optional inline animated equalizer; dynamic album-art ambient tint; optional Web Audio `DynamicsCompressorNode` volume leveler.
 - **Playback helpers**: Sleep timer (`15–120` minutes or end of track); optional auto-dismiss for the *"Still listening?"* prompt (off by default); remembers window size, position, and maximized state; optional start with Windows (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
 - **Mini-player & tray**: Docked in the bottom-right corner with draggable seek bar, like button, elapsed/remaining/total time, marquee titles, and rounded corners (`DWMWA_WINDOW_CORNER_PREFERENCE`). Tray click toggles between main window, mini-player, and tray. 3-second track popup uses `SW_SHOWNOACTIVATE` so it never steals focus.
@@ -313,7 +313,7 @@ This project is an independent, unofficial open-source project and is **not** af
 ### Kurulum
 
 1. GitHub **[Son Sürüm](https://github.com/northywonder/wavella/releases/latest)** sayfasını açın.
-2. **`Wavella.exe`** (`~1.2 MB`) dosyasını indirin.
+2. **`Wavella.exe`** (`~1.4 MB`) dosyasını indirin.
 3. Dosyaya çift tıklayarak çalıştırın (kurulum gerekmez). WebView2 eksikse uygulama açılışta uyarır. Uygulama Başlat menüsüne bir kısayol ekler; Windows medya kartında adını gösterebilmek için buna ihtiyaç duyar.
 
 > **SmartScreen uyarısı**: Uygulama açık kaynaklı ve imzasız olduğu için Windows SmartScreen uyarı gösterebilir. **Daha fazla bilgi → Yine de çalıştır** seçeneğini kullanın.
