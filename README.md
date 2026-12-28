@@ -81,7 +81,9 @@ No Rust, no Visual Studio, and no installer needed!
   - **Dynamic Instant Disconnect & Startup Sync**: Uses native Windows `IMMDeviceEnumerator` audio endpoint monitoring to detect disconnects in ~1 second (zero flicker while connected) and immediately syncs when launching with headphones already connected.
 - **Spotify-Style Audio Output Device Switcher**: When **2 or more** audio output devices are connected (wired/wireless headphones, speakers, monitors, etc.), a clean **Connect to a device** icon automatically appears between the **Volume** and **Repeat** buttons in the player bar (also accessible by clicking the Bluetooth battery pill). Click to switch the active Windows default audio output device instantly via native Win32 COM (`IMMDeviceEnumerator` + `IPolicyConfig`).
 - **Friends Activity (Plug & Play — Zero User Setup)**: Create a permanent one-time unique **`@nick`**, send friend invites (Accept / Decline / Cancel with notification dot), toggle privacy (*"Share what I'm listening to"*), view each friend's **live playback timestamp & mini progress bar**, and click any friend to **Listen Along** in real time (syncs track, seek position, and play/pause automatically) — powered by built-in Supabase cloud with Row Level Security (RLS).
-- **Native Discord Rich Presence (ON/OFF)**: Pure Rust Windows named-pipe (`\\.\pipe\discord-ipc-0`) client with zero extra dependencies — built-in Discord integration, just toggle on/off anytime in Settings.
+- **Sleep Timer**: Pause automatically after 15–120 minutes or at the end of the current track (**Settings → Sleep timer**).
+- **Remembers Your Window**: Size, position and maximized state are restored on the next launch.
+- **Native Discord Rich Presence (ON/OFF)**: Shows the track with album artwork and a progress bar. Pure Rust Windows named-pipe (`\\.\pipe\discord-ipc-0`) client with zero extra dependencies — built-in Discord integration, just toggle on/off anytime in Settings.
 - **Dynamic Album-Art Ambient Color**: Subtly tints the main app background and **Mini-Player / 3s Toast** to match the dominant color of the currently playing album artwork (toggleable in Settings).
 - **Audio Compressor / Volume Leveler**: Optional Web Audio `DynamicsCompressorNode` toggle to smooth out loud peaks and quiet tracks.
 - **Auto-Dismiss "Still listening?" Prompt**: Optional toggle (OFF by default) to prevent YouTube Music from pausing during long background playlists.
@@ -93,7 +95,7 @@ No Rust, no Visual Studio, and no installer needed!
   - Main window and **Mini-Player** theme colors stay synchronized in real time.
   - Inline animated **equalizer (waveform)** inside the player bar (toggleable in Settings).
 - **Native Windows SMTC Integration**:
-  - Displays **YT Wave Music**, the custom app icon, high-resolution album artwork (`512x512`), and playback controls directly in the Windows 11 media card.
+  - Displays **YT Wave Music**, the custom app icon, high-resolution album artwork (`512x512`), a seekable progress bar, and playback controls directly in the Windows 11 media card.
 - **Taskbar Thumbnail Toolbar Controls (`ITaskbarList3`)**:
   - Hover over the taskbar icon for instant **Previous**, **Play / Pause** (dynamic icon), and **Next** controls.
 - **System Tray & Interactive Mini-Player**:
@@ -111,7 +113,7 @@ No Rust, no Visual Studio, and no installer needed!
   - When a track changes while minimized to the tray, a non-intrusive popup (`SW_SHOWNOACTIVATE`, never steals focus) displays large album art, track title, and artist for 3 seconds (toggleable in Settings).
 - **Customizable Global Hotkeys (`RegisterHotKey`)**:
   - Works globally even while minimized to the tray, in full-screen games, or in other apps.
-  - Rebind any action directly inside **Settings** (**Click → Press key/combo → Save**):
+  - Rebind any action directly inside **Settings** (**Click → Press key/combo → Save**). Combine keys with `Ctrl`, `Alt`, `Shift` or `Win`; function and media keys also work alone:
 
 | Action | Default Global Hotkey |
 | :--- | :--- |

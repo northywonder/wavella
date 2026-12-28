@@ -1,4 +1,7 @@
 (function () {
+  // The script is injected into every frame and page (sign-in, embedded frames)
+  if (window.top !== window || location.hostname !== "music.youtube.com") return;
+
   const CSS_CONTENT = __THEME_CSS__;
   const SETTINGS_KEY = "ytm_desktop_settings_v1";
   let lastPayload = "";
@@ -48,6 +51,15 @@
       updateYes: "Evet, Güncelle",
       updateCancel: "Vazgeç",
       updateDownloading: "İndiriliyor… Uygulama otomatik yeniden başlatılacak.",
+      updateFailed: "Güncelleme indirilemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+      sleepTimer: "Uyku zamanlayıcısı",
+      sleepTimerSub: "Süre dolunca müziği duraklatır",
+      sleepOff: "Kapalı",
+      sleepMin: "{n} dakika",
+      sleepEnd: "Şarkı bitince",
+      sleepLeft: "Kalan süre: {t}",
+      sleepEndActive: "Bu şarkı bitince duracak",
+      hkNeedMod: "Ctrl, Alt, Shift veya Win ile birlikte basın",
       ambient: "Dinamik albüm kapağı rengi",
       ambientSub: "Arka plan ve mini oynatıcı kapak rengine uyar",
       autoConfirm: "\"Hâlâ dinliyor musunuz?\" otomatik geç",
@@ -119,6 +131,15 @@
       updateYes: "Yes, Update",
       updateCancel: "Cancel",
       updateDownloading: "Downloading… The app will restart automatically.",
+      updateFailed: "The update could not be downloaded. Check your connection and try again.",
+      sleepTimer: "Sleep timer",
+      sleepTimerSub: "Pauses the music when time is up",
+      sleepOff: "Off",
+      sleepMin: "{n} minutes",
+      sleepEnd: "End of track",
+      sleepLeft: "Time left: {t}",
+      sleepEndActive: "Stops when this track ends",
+      hkNeedMod: "Combine it with Ctrl, Alt, Shift or Win",
       ambient: "Dynamic album-art ambient color",
       ambientSub: "Subtly tints background & mini-player to match artwork",
       autoConfirm: "Auto-dismiss \"Still listening?\" prompt",
@@ -243,9 +264,16 @@
     let keyName = e.key;
     if (e.code === "Space" || keyName === " ") keyName = "Space";
     else if (keyName.startsWith("Arrow")) keyName = keyName.replace("Arrow", "");
-    else if (keyName.length === 1) keyName = keyName.toUpperCase();
+    else if (/^[a-z0-9]$/i.test(keyName)) keyName = keyName.toUpperCase();
+    // Ctrl+Alt equals AltGr on many layouts (Turkish Q: Ctrl+Alt+Q types "@"),
+    // so fall back to the physical key when the character itself is unusable
+    else if (/^(Key[A-Z]|Digit[0-9])$/.test(e.code)) keyName = e.code.slice(-1);
     parts.push(keyName);
     return parts.join("+");
+  }
+
+  function isUsableHotkey(combo) {
+    return combo.includes("+") || /^(F([1-9]|1\d|2[0-4])|Media\w+)$/.test(combo);
   }
 
   function saveSettings(s) {
@@ -407,7 +435,43 @@
       const compObj = makeToggleRow("ytm-opt-comp", t0.compressor, t0.compressorSub);
       const discordObj = makeToggleRow("ytm-opt-discord", t0.discordRpc, t0.discordRpcSub);
 
-      const verLabel = el("span", { text: "YT Wave Music v1.3.0" });
+      const sleepSelect = el("select", { class: "ytm-select", id: "ytm-opt-sleep" });
+      const sleepTitle = el("span", { text: t0.sleepTimer });
+      const sleepSub = el("span", { class: "ytm-setting-sub", text: t0.sleepTimerSub });
+      const sleepRow = el("div", { class: "ytm-setting-row" }, [
+        el("div", { class: "ytm-setting-label" }, [sleepTitle, sleepSub]),
+        sleepSelect,
+      ]);
+      const renderSleep = (rebuild) => {
+        const t = getT(loadSettings().lang);
+        if (rebuild) {
+          sleepTitle.textContent = t.sleepTimer;
+          sleepSelect.textContent = "";
+          sleepSelect.appendChild(el("option", { value: "off", text: t.sleepOff }));
+          for (const n of [15, 30, 45, 60, 90, 120]) {
+            sleepSelect.appendChild(el("option", { value: String(n), text: t.sleepMin.replace("{n}", n) }));
+          }
+          sleepSelect.appendChild(el("option", { value: "end", text: t.sleepEnd }));
+        }
+        const st = getSleep();
+        sleepSelect.value = st ? st.mode : "off";
+        if (!st) sleepSub.textContent = t.sleepTimerSub;
+        else if (st.mode === "end") sleepSub.textContent = t.sleepEndActive;
+        else {
+          const left = Math.max(0, Math.ceil((st.at - Date.now()) / 1000));
+          const text = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+          sleepSub.textContent = t.sleepLeft.replace("{t}", text);
+        }
+      };
+      onSleepChange = () => {
+        if (overlay.classList.contains("open")) renderSleep(false);
+      };
+      sleepSelect.addEventListener("change", () => {
+        setSleep(sleepSelect.value);
+        renderSleep(false);
+      });
+
+      const verLabel = el("span", { text: "YT Wave Music v__APP_VERSION__" });
       const checkUpdBtn = el("button", { class: "ytm-check-upd-btn", text: t0.checkUpd });
       checkUpdBtn.addEventListener("click", () => {
         const t = getT(loadSettings().lang);
@@ -538,6 +602,10 @@
         }
         const combo = formatKeyEvent(e);
         if (!combo) return;
+        if (!isUsableHotkey(combo)) {
+          hkButtons[recordingKey].textContent = getT(lang).hkNeedMod;
+          return;
+        }
         draftHotkeys[recordingKey] = combo;
         hkButtons[recordingKey].classList.remove("recording");
         hkButtons[recordingKey].textContent = displayKeyCombo(combo, lang);
@@ -564,6 +632,7 @@
         compObj.row,
         startWinObj.row,
         discordObj.row,
+        sleepRow,
       ]);
 
       const proTitle = el("span", { text: "YT Wave Pro" });
@@ -649,6 +718,7 @@
         discordObj.row.querySelector(".ytm-setting-label span:first-child").textContent = t.discordRpc;
         discordObj.row.querySelector(".ytm-setting-sub").textContent = t.discordRpcSub;
         checkUpdBtn.textContent = t.checkUpd;
+        renderSleep(true);
         hkTitleNode.textContent = t.hkTitle;
         hkSubNode.textContent = t.hkSub;
         saveHkBtn.textContent = t.hkSave;
@@ -751,6 +821,8 @@
               ov.querySelector(".ytm-modal-title").textContent = tt.updateTitle;
               ov.querySelector(".ytm-update-msg").textContent = tt.updateConfirm.replace("{v}", pendingVersion);
               ov.querySelector("#ytm-upd-yes").textContent = tt.updateYes;
+              ov.querySelector("#ytm-upd-yes").disabled = false;
+              ov.querySelector("#ytm-upd-cancel").disabled = false;
               ov.querySelector("#ytm-upd-cancel").textContent = tt.updateCancel;
               ov.classList.add("open");
             }
@@ -799,6 +871,13 @@
       window.__ytmHideUpdateBadge = () => {
         const b = document.getElementById("ytm-update-btn");
         if (b) b.remove();
+      };
+      window.__ytmUpdateFailed = () => {
+        const ov = document.getElementById("ytm-update-overlay");
+        if (!ov) return;
+        ov.querySelector(".ytm-update-msg").textContent = getT(loadSettings().lang).updateFailed;
+        ov.querySelector("#ytm-upd-yes").disabled = false;
+        ov.querySelector("#ytm-upd-cancel").disabled = false;
       };
       window.__ytmRefreshUpdateUI = ensureUpdateUI;
 
@@ -1127,7 +1206,9 @@
           "Content-Type": "application/json",
         });
 
+        let friendsRefreshSeq = 0;
         async function refreshFriends() {
+          const seq = ++friendsRefreshSeq;
           const s = loadSettings();
           const t = getT(s.lang);
           fTitle.textContent = t.frTitle;
@@ -1139,8 +1220,8 @@
           listLblNode.textContent = t.frList;
           shareObj.row.querySelector(".ytm-setting-label span:first-child").textContent = t.frShare;
 
-          listEl.textContent = "";
           if (!s.friend_nick) {
+            listEl.textContent = "";
             listEl.appendChild(el("div", { class: "ytm-fr-status", text: t.frNeedServer }));
             return;
           }
@@ -1151,6 +1232,10 @@
               body: JSON.stringify({ p_nick: s.friend_nick, p_secret: s.device_secret || "" }),
             });
             const frData = frRes.ok ? await frRes.json().catch(() => null) : null;
+            // A newer refresh is already running; let that one draw the list
+            if (seq !== friendsRefreshSeq) return;
+            listEl.textContent = "";
+            liveFriendNodes = [];
             const rels = frData && frData.ok && Array.isArray(frData.friendships) ? frData.friendships : [];
             const profsAll = frData && frData.ok && Array.isArray(frData.profiles) ? frData.profiles : [];
             if (rels.length === 0) {
@@ -1309,13 +1394,22 @@
               }
             }
           } catch (_) {
-            listEl.appendChild(el("div", { class: "ytm-fr-status", text: "Connection error" }));
+            if (seq !== friendsRefreshSeq) return;
+            listEl.textContent = "";
+            listEl.appendChild(el("div", { class: "ytm-fr-status", text: proText(s.lang).errNet }));
           }
         }
+
+        // Keep an open panel current: friends change tracks while you look at it
+        setInterval(() => {
+          if (fPanel.classList.contains("open") && isProActive() && !document.hidden) refreshFriends();
+        }, 15000);
 
         let lastPresenceSend = 0;
         let presenceTimer = null;
         async function publishMyPresence(state, force) {
+          // Never share listening activity while the Friends feature is off
+          if (!isProActive()) return;
           const s = loadSettings();
           if (!s.friend_nick || !s.device_secret) return;
           const now = Date.now();
@@ -1436,6 +1530,10 @@
         };
         window.addEventListener("beforeunload", () => window.__ytmMarkOffline());
 
+        const showNetError = () => {
+          statusEl.textContent = proText(loadSettings().lang).errNet;
+        };
+
         nickSave.addEventListener("click", async () => {
           const cur = loadSettings();
           if (cur.friend_nick) { renderNickLock(cur.friend_nick); return; }
@@ -1450,7 +1548,8 @@
             method: "POST",
             headers: sbHeaders(),
             body: JSON.stringify({ p_nick: clean, p_secret: cur.device_secret, p_share: Boolean(cur.share_activity) }),
-          });
+          }).catch(() => null);
+          if (!res) { showNetError(); return; }
           const data = res.ok ? await res.json().catch(() => null) : null;
           if (!data || !data.ok) {
             statusEl.textContent = "@" + clean + " (taken / error)";
@@ -1472,7 +1571,8 @@
             method: "POST",
             headers: sbHeaders(),
             body: JSON.stringify({ p_nick: cur.friend_nick, p_secret: cur.device_secret || "", p_target: target }),
-          });
+          }).catch(() => null);
+          if (!res) { showNetError(); return; }
           const data = res.ok ? await res.json().catch(() => null) : null;
           if (!data || !data.ok) {
             statusEl.textContent = "@" + target + " (not found / already added)";
@@ -1609,11 +1709,7 @@
         let popOpen = false;
 
         function getLangSafe() {
-          try {
-            return (document.documentElement.lang || "tr").toLowerCase().startsWith("en") ? "en" : "tr";
-          } catch (_) {
-            return "tr";
-          }
+          return loadSettings().lang === "en" ? "en" : "tr";
         }
 
         function closeAudioPop() {
@@ -1786,13 +1882,54 @@
     return { title, artist, album, thumbnail, isPlaying, currentTime, duration, videoId };
   }
 
+  // --- Sleep timer (kept in sessionStorage so a page reload does not cancel it) ---
+  const SLEEP_KEY = "ytm_wave_sleep";
+  let onSleepChange = null;
+
+  function getSleep() {
+    try {
+      return JSON.parse(sessionStorage.getItem(SLEEP_KEY) || "null");
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function setSleep(mode) {
+    try {
+      if (mode === "off") sessionStorage.removeItem(SLEEP_KEY);
+      else {
+        const at = mode === "end" ? 0 : Date.now() + Number(mode) * 60000;
+        sessionStorage.setItem(SLEEP_KEY, JSON.stringify({ mode, at }));
+      }
+    } catch (_) {}
+  }
+
+  function checkSleep() {
+    const st = getSleep();
+    if (!st) return;
+    const v = document.querySelector("video");
+    const due = st.mode === "end"
+      ? Boolean(
+          v && isFinite(v.duration) && v.duration > 0 && v.duration - v.currentTime < 0.7 &&
+          !document.querySelector("#movie_player.ad-showing") // an ad ending is not the track ending
+        )
+      : Date.now() >= st.at;
+    if (due) {
+      setSleep("off");
+      playback("pause");
+    }
+    if (onSleepChange) onSleepChange();
+  }
+
   let lastAmbientUrl = "";
+  let ambientDoneUrl = "";
   let lastSentAmbient = "";
   function applyAmbientColor(thumbUrl, enabled) {
     try {
       const app = document.querySelector("ytmusic-app-layout > #content");
       if (!enabled || !thumbUrl) {
         if (app) app.style.backgroundImage = "";
+        ambientDoneUrl = "";
         if (lastSentAmbient !== "") {
           lastSentAmbient = "";
           if (window.ipc && window.ipc.postMessage) {
@@ -1801,11 +1938,15 @@
         }
         return;
       }
-      if (thumbUrl === lastAmbientUrl && lastSentAmbient) return;
+      // One attempt per cover: very dark or bright covers yield no colour, and
+      // retrying them would download the image again every second
+      if (thumbUrl === ambientDoneUrl) return;
+      ambientDoneUrl = thumbUrl;
       lastAmbientUrl = thumbUrl;
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => {
+        if (thumbUrl !== ambientDoneUrl) return;
         try {
           const c = document.createElement("canvas");
           c.width = 16;
@@ -1829,8 +1970,9 @@
             b = Math.round(b / count);
             const rgbaMain = `rgba(${r}, ${g}, ${b}, 0.18)`;
             const rgbaMini = `rgba(${r}, ${g}, ${b}, 0.34)`;
-            if (app) {
-              app.style.backgroundImage = `radial-gradient(circle at 20% 0%, ${rgbaMain}, transparent 55%)`;
+            const target = document.querySelector("ytmusic-app-layout > #content");
+            if (target) {
+              target.style.backgroundImage = `radial-gradient(circle at 20% 0%, ${rgbaMain}, transparent 55%)`;
             }
             if (rgbaMini !== lastSentAmbient) {
               lastSentAmbient = rgbaMini;
@@ -1848,16 +1990,28 @@
   let audioCtx = null;
   let compNode = null;
   let mediaSrc = null;
+  let compVideo = null;
   function applyCompressor(enabled) {
     try {
       const video = document.querySelector("video");
       if (!video) return;
-      if (!enabled && !audioCtx) return;
+      if (!enabled && !compVideo) return;
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         audioCtx = new AC();
+      }
+      // Routing the player into a suspended context would mute it
+      if (audioCtx.state !== "running") {
+        audioCtx.resume().catch(() => {});
+        if (!compVideo) return;
+      }
+      if (compVideo !== video) {
+        if (mediaSrc) mediaSrc.disconnect();
         mediaSrc = audioCtx.createMediaElementSource(video);
+        compVideo = video;
+      }
+      if (!compNode) {
         compNode = audioCtx.createDynamicsCompressor();
         compNode.threshold.value = -24;
         compNode.knee.value = 30;
@@ -1908,7 +2062,13 @@
 
       const state = getMediaState();
       if (state.thumbnail) applyAmbientColor(state.thumbnail, curSettings.ambient_mode);
-      if (curSettings.audio_compressor && !audioCtx) applyCompressor(true);
+      if (
+        curSettings.audio_compressor &&
+        (!compVideo || compVideo !== document.querySelector("video") || audioCtx.state !== "running")
+      ) {
+        applyCompressor(true);
+      }
+      checkSleep();
 
       const eq = document.getElementById("ytm-inline-eq");
       if (eq) {
@@ -1952,6 +2112,20 @@
     } catch (_) {}
   }
 
+  // YouTube's own button can get out of step with the player (it shows "Play"
+  // while music is playing, and clicking it does nothing), so act on the real
+  // playback state through the player API and use the button only as a fallback.
+  function playback(want) {
+    const v = document.querySelector("video");
+    const p = document.querySelector("#movie_player");
+    const playing = Boolean(v && !v.paused && !v.ended);
+    if (want === (playing ? "play" : "pause")) return;
+    if (playing && p && typeof p.pauseVideo === "function") p.pauseVideo();
+    else if (!playing && v && v.currentSrc && p && typeof p.playVideo === "function") p.playVideo();
+    else clickButton("#play-pause-button");
+  }
+  window.__ytmPlayback = playback;
+
   function clickButton(selector) {
     const btn = document.querySelector(selector);
     if (btn) btn.click();
@@ -1971,10 +2145,12 @@
           if (window.__ytmOpenSettings) window.__ytmOpenSettings();
           break;
         case "ArrowRight":
+          if (isTyping) break;
           e.preventDefault();
           clickButton(".next-button");
           break;
         case "ArrowLeft":
+          if (isTyping) break;
           e.preventDefault();
           clickButton(".previous-button");
           break;
@@ -1987,7 +2163,7 @@
     } else if (!isTyping && e.code === "Space") {
       if (tag === "BODY" || tag === "HTML") {
         e.preventDefault();
-        clickButton("#play-pause-button");
+        playback("toggle");
       }
     }
   });
@@ -2000,6 +2176,7 @@
       ["play", "pause", "loadedmetadata", "ended"].forEach((ev) => {
         v.addEventListener(ev, syncState);
       });
+      v.addEventListener("timeupdate", checkSleep);
       v.addEventListener("seeked", () => {
         syncState();
         if (window.__ytmPublishPresence) window.__ytmPublishPresence(getMediaState(), true);

@@ -1,8 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(windows)]
+mod discord;
+mod json;
+
+use json::{extract_json_bool, extract_json_number, extract_json_string, json_escape_str};
 use std::path::PathBuf;
 use tao::{
-    dpi::{LogicalSize, PhysicalPosition},
+    dpi::LogicalSize,
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
     platform::windows::WindowBuilderExtWindows,
@@ -29,7 +34,13 @@ struct MediaMessage {
     window_title: String,
 }
 
-const DEFAULT_DISCORD_CLIENT_ID: &str = "1583591693150593046";
+/// Ads must play as YouTube intends, so seeking is ignored while one is showing.
+const JS_AD_GUARD: &str = "if (document.querySelector('#movie_player.ad-showing')) return;";
+/// "Play" and "Pause" from the system must not act as a toggle, otherwise a
+/// headset that sends Play while music is playing would stop it.
+const JS_PLAY: &str = "window.__ytmPlayback && window.__ytmPlayback('play');";
+const JS_PAUSE: &str = "window.__ytmPlayback && window.__ytmPlayback('pause');";
+const JS_TOGGLE: &str = "window.__ytmPlayback && window.__ytmPlayback('toggle');";
 
 #[derive(Debug, Clone)]
 struct AppSettings {
@@ -83,6 +94,7 @@ enum UserEvent {
     HotkeysUpdate(HotkeysConfig),
     MediaCommand(&'static str),
     Seek(f64),
+    SeekSeconds(f64),
     ToggleMiniPlayer,
     HideMiniPlayer,
     CheckAutoHide(u64),
@@ -105,90 +117,10 @@ enum UserEvent {
     TrimTray,
     UiReady,
     DoUpdate,
+    UpdateInstalled(bool),
     QuitApp,
 }
 
-fn json_escape_str(input: &str) -> String {
-    let mut out = String::with_capacity(input.len() + 2);
-    out.push('"');
-    for ch in input.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
-}
-
-fn extract_json_string(body: &str, key: &str) -> Option<String> {
-    let needle = format!("\"{}\":\"", key);
-    let start = body.find(&needle)? + needle.len();
-    let bytes = body.as_bytes();
-    let mut out = String::new();
-    let mut i = start;
-    while i < bytes.len() {
-        let ch = body[i..].chars().next()?;
-        if ch == '"' {
-            return Some(out);
-        } else if ch == '\\' {
-            i += 1;
-            if i >= bytes.len() {
-                break;
-            }
-            let esc = body[i..].chars().next()?;
-            match esc {
-                '"' => out.push('"'),
-                '\\' => out.push('\\'),
-                '/' => out.push('/'),
-                'n' => out.push('\n'),
-                'r' => out.push('\r'),
-                't' => out.push('\t'),
-                'u' if i + 5 <= bytes.len() => {
-                    if let Ok(code) = u32::from_str_radix(&body[i + 1..i + 5], 16) {
-                        if let Some(c) = char::from_u32(code) {
-                            out.push(c);
-                        }
-                    }
-                    i += 4;
-                }
-                other => out.push(other),
-            }
-            i += esc.len_utf8();
-        } else {
-            out.push(ch);
-            i += ch.len_utf8();
-        }
-    }
-    None
-}
-
-fn extract_json_bool(body: &str, key: &str) -> Option<bool> {
-    let needle = format!("\"{}\":", key);
-    let start = body.find(&needle)? + needle.len();
-    let rest = body[start..].trim_start();
-    if rest.starts_with("true") {
-        Some(true)
-    } else if rest.starts_with("false") {
-        Some(false)
-    } else {
-        None
-    }
-}
-
-fn extract_json_number(body: &str, key: &str) -> Option<f64> {
-    let needle = format!("\"{}\":", key);
-    let start = body.find(&needle)? + needle.len();
-    let rest = body[start..].trim_start();
-    let end = rest
-        .find(|c: char| !c.is_ascii_digit() && c != '.' && c != '-')
-        .unwrap_or(rest.len());
-    rest[..end].parse::<f64>().ok()
-}
 
 fn parse_ipc_message(body: &str) -> Option<UserEvent> {
     if body.contains("\"type\":\"media\"") {
@@ -253,7 +185,7 @@ fn parse_ipc_message(body: &str) -> Option<UserEvent> {
                 "document.querySelector('.previous-button')?.click();",
             )),
             "play" => Some(UserEvent::MediaCommand(
-                "document.querySelector('#play-pause-button')?.click();",
+                JS_TOGGLE,
             )),
             "next" => Some(UserEvent::MediaCommand(
                 "document.querySelector('.next-button')?.click();",
@@ -272,7 +204,39 @@ fn data_dir() -> PathBuf {
 
 fn build_init_script() -> String {
     let escaped_css = json_escape_str(THEME_CSS);
-    INIT_JS_TEMPLATE.replace("__THEME_CSS__", &escaped_css)
+    INIT_JS_TEMPLATE
+        .replace("__APP_VERSION__", env!("CARGO_PKG_VERSION"))
+        .replace("__THEME_CSS__", &escaped_css)
+}
+
+fn url_host(url: &str) -> Option<String> {
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))?;
+    let authority = rest.split(['/', '?', '#', '\\']).next()?;
+    let host = authority.rsplit('@').next()?.split(':').next()?;
+    (!host.is_empty()).then(|| host.to_ascii_lowercase())
+}
+
+/// Google / YouTube popups stay in the app (sign-in needs them); every other
+/// link that asks for a new window opens in the user's default browser.
+fn is_external_link(url: &str) -> bool {
+    let Some(host) = url_host(url) else {
+        return false;
+    };
+    !["google.com", "youtube.com", "youtu.be", "gstatic.com", "googleusercontent.com"]
+        .iter()
+        .any(|d| host == *d || host.ends_with(&format!(".{}", d)))
+        && !host.starts_with("accounts.google.")
+}
+
+#[cfg(windows)]
+fn open_in_browser(url: &str) {
+    use std::os::windows::process::CommandExt;
+    let _ = std::process::Command::new("rundll32.exe")
+        .args(["url.dll,FileProtocolHandler", url])
+        .creation_flags(0x08000000)
+        .spawn();
 }
 
 #[cfg(windows)]
@@ -693,6 +657,12 @@ mod bt_battery {
         }
     }
 
+    fn wait_for_pro(flag: &std::sync::atomic::AtomicBool) {
+        while !flag.load(std::sync::atomic::Ordering::Relaxed) {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+        }
+    }
+
     pub fn spawn_battery_poll(
         proxy: EventLoopProxy<UserEvent>,
         pro_flag: Arc<std::sync::atomic::AtomicBool>,
@@ -703,14 +673,16 @@ mod bt_battery {
 
         // Fetch friendly connected Bluetooth headset name once in background (strips "- Find My")
         let bt_name_init = bt_name.clone();
+        let pro_flag_name = pro_flag.clone();
         std::thread::spawn(move || {
+            wait_for_pro(&pro_flag_name);
             let output = Command::new("powershell.exe")
                 .args([
                     "-NoProfile",
                     "-WindowStyle",
                     "Hidden",
                     "-Command",
-                    "Get-PnpDevice -Status OK -Class Bluetooth -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'BTHENUM\\DEV_*' } | Select-Object -First 1 -ExpandProperty FriendlyName",
+                    "try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}; Get-PnpDevice -Status OK -Class Bluetooth -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'BTHENUM\\DEV_*' } | Select-Object -First 1 -ExpandProperty FriendlyName",
                 ])
                 .creation_flags(CREATE_NO_WINDOW)
                 .output();
@@ -739,6 +711,8 @@ mod bt_battery {
         let audio_cache_pnp = audio_cache.clone();
         let pro_flag_pnp = pro_flag.clone();
         std::thread::spawn(move || {
+            // Active BLE scanning costs radio time and power: only do it when it is used
+            wait_for_pro(&pro_flag);
             let Ok(watcher) = BluetoothLEAdvertisementWatcher::new() else {
                 return;
             };
@@ -918,6 +892,7 @@ mod bt_battery {
         // 2. Standard Windows PnP Battery fallback (Sony, JBL, Bose, Sennheiser, Anker, Galaxy Buds, SteelSeries, etc.)
         std::thread::spawn(move || {
             let ps_script = r#"
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 $found = $null
 Get-PnpDevice -Status OK -Class Bluetooth,System,MEDIA -ErrorAction SilentlyContinue | ForEach-Object {
     if ($null -eq $found) {
@@ -997,158 +972,6 @@ if ($found) { Write-Output $found }
     }
 }
 
-#[cfg(windows)]
-mod discord_rpc {
-    use super::{json_escape_str, MediaMessage};
-    use std::fs::{File, OpenOptions};
-    use std::io::{Read, Write};
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    pub struct DiscordRpc {
-        pipe: Option<File>,
-        client_id: String,
-        last_key: String,
-        enabled: bool,
-    }
-
-    impl DiscordRpc {
-        pub fn new() -> Self {
-            Self {
-                pipe: None,
-                client_id: String::new(),
-                last_key: String::new(),
-                enabled: false,
-            }
-        }
-
-        pub fn configure(&mut self, enabled: bool, client_id: &str) {
-            let trimmed = client_id.trim();
-            if !enabled || trimmed.is_empty() {
-                if self.pipe.is_some() {
-                    self.clear();
-                }
-                self.pipe = None;
-                self.enabled = false;
-                self.client_id.clear();
-                self.last_key.clear();
-                return;
-            }
-            if trimmed != self.client_id {
-                self.pipe = None;
-                self.client_id = trimmed.to_string();
-                self.last_key.clear();
-            }
-            self.enabled = true;
-        }
-
-        fn ensure_connected(&mut self) -> bool {
-            if !self.enabled || self.client_id.is_empty() {
-                return false;
-            }
-            if self.pipe.is_some() {
-                return true;
-            }
-            for i in 0..10 {
-                let path = format!("\\\\.\\pipe\\discord-ipc-{}", i);
-                if let Ok(mut f) = OpenOptions::new().read(true).write(true).open(&path) {
-                    let payload = format!(
-                        "{{\"v\":1,\"client_id\":{}}}",
-                        json_escape_str(&self.client_id)
-                    );
-                    if Self::write_frame(&mut f, 0, &payload).is_ok() {
-                        let _ = Self::read_frame(&mut f);
-                        self.pipe = Some(f);
-                        return true;
-                    }
-                }
-            }
-            false
-        }
-
-        fn write_frame(f: &mut File, op: u32, payload: &str) -> std::io::Result<()> {
-            let bytes = payload.as_bytes();
-            let mut buf = Vec::with_capacity(8 + bytes.len());
-            buf.extend_from_slice(&op.to_le_bytes());
-            buf.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
-            buf.extend_from_slice(bytes);
-            f.write_all(&buf)?;
-            f.flush()
-        }
-
-        fn read_frame(f: &mut File) -> std::io::Result<()> {
-            let mut hdr = [0u8; 8];
-            f.read_exact(&mut hdr)?;
-            let len = u32::from_le_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]) as usize;
-            if len > 0 && len < 65536 {
-                let mut body = vec![0u8; len];
-                f.read_exact(&mut body)?;
-            }
-            Ok(())
-        }
-
-        pub fn update(&mut self, msg: &MediaMessage) {
-            if !self.enabled {
-                return;
-            }
-            let key = format!("{}|{}|{}", msg.title, msg.artist, msg.is_playing);
-            if key == self.last_key {
-                return;
-            }
-            if !self.ensure_connected() {
-                return;
-            }
-            let pid = std::process::id();
-            let payload = if msg.is_playing && !msg.title.is_empty() {
-                let now = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .map(|d| d.as_secs())
-                    .unwrap_or(0);
-                let start = now.saturating_sub(msg.current_time);
-                let state_str = if msg.artist.is_empty() {
-                    "YT Wave Music"
-                } else {
-                    msg.artist.as_str()
-                };
-                format!(
-                    "{{\"cmd\":\"SET_ACTIVITY\",\"args\":{{\"pid\":{},\"activity\":{{\"type\":2,\"details\":{},\"state\":{},\"timestamps\":{{\"start\":{}}}}}}},\"nonce\":\"ytm-{}\"}}",
-                    pid,
-                    json_escape_str(&msg.title),
-                    json_escape_str(state_str),
-                    start,
-                    now
-                )
-            } else {
-                format!(
-                    "{{\"cmd\":\"SET_ACTIVITY\",\"args\":{{\"pid\":{},\"activity\":null}},\"nonce\":\"ytm-clr\"}}",
-                    pid
-                )
-            };
-
-            let ok = if let Some(ref mut f) = self.pipe {
-                Self::write_frame(f, 1, &payload).is_ok()
-            } else {
-                false
-            };
-            if ok {
-                self.last_key = key;
-            } else {
-                self.pipe = None;
-            }
-        }
-
-        pub fn clear(&mut self) {
-            if let Some(ref mut f) = self.pipe {
-                let pid = std::process::id();
-                let payload = format!(
-                    "{{\"cmd\":\"SET_ACTIVITY\",\"args\":{{\"pid\":{},\"activity\":null}},\"nonce\":\"ytm-exit\"}}",
-                    pid
-                );
-                let _ = Self::write_frame(f, 1, &payload);
-            }
-            self.pipe = None;
-        }
-    }
-}
 
 #[cfg(windows)]
 mod updater {
@@ -1244,7 +1067,10 @@ mod updater {
                         exe_url = Some(candidate.to_string());
                         // Look for "digest":"sha256:<64hex>" within the same asset JSON object
                         let d_marker = "\"digest\":\"sha256:";
-                        let search_start = before_slice.len().saturating_sub(600);
+                        let mut search_start = before_slice.len().saturating_sub(600);
+                        while !rest.is_char_boundary(search_start) {
+                            search_start += 1;
+                        }
                         let window = &rest[search_start..idx];
                         if let Some(di) = window.rfind(d_marker) {
                             let da = &window[di + d_marker.len()..];
@@ -1300,7 +1126,31 @@ mod updater {
         None
     }
 
-    pub fn download_and_install(url: &str, expected_sha256: &str) -> bool {
+    /// Script that waits for this process to exit, swaps the executable and
+    /// starts it again. The previous version is restored if anything fails.
+    fn swap_script(pid: u32, src: &str, dst: &str) -> String {
+        let src = src.replace('\'', "''");
+        let dst = dst.replace('\'', "''");
+        format!(
+            "$ErrorActionPreference = 'Stop'; $src = '{src}'; $dst = '{dst}'; $bak = \"$dst.bak\"; \
+             Wait-Process -Id {pid} -Timeout 15 -ErrorAction SilentlyContinue; \
+             Start-Sleep -Milliseconds 300; \
+             try {{ Copy-Item -LiteralPath $dst -Destination $bak -Force; \
+             Move-Item -LiteralPath $src -Destination $dst -Force }} \
+             catch {{ if (Test-Path -LiteralPath $bak) {{ Copy-Item -LiteralPath $bak -Destination $dst -Force }} }}; \
+             [void][Diagnostics.Process]::Start($dst)"
+        )
+    }
+
+    /// Runs the download off the UI thread and reports back with `UpdateInstalled`.
+    pub fn spawn_install(proxy: EventLoopProxy<UserEvent>, url: String, sha256: String) {
+        std::thread::spawn(move || {
+            let ok = download_and_install(&url, &sha256);
+            let _ = proxy.send_event(UserEvent::UpdateInstalled(ok));
+        });
+    }
+
+    fn download_and_install(url: &str, expected_sha256: &str) -> bool {
         let Ok(current_exe) = std::env::current_exe() else {
             return false;
         };
@@ -1309,9 +1159,9 @@ mod updater {
 
         let dl = Command::new("curl.exe")
             .args([
-                "-sL",
+                "-sfL",
                 "-m",
-                "60",
+                "180",
                 "-H",
                 "User-Agent: YT-Wave-Music-Updater",
                 "-o",
@@ -1349,13 +1199,10 @@ mod updater {
             }
         }
 
-        let pid = std::process::id();
-        let src = temp_exe.to_string_lossy().replace('\'', "''");
-        let dst = current_exe.to_string_lossy().replace('\'', "''");
-        let bak = format!("{}.bak", dst);
-        let ps_cmd = format!(
-            "Wait-Process -Id {} -Timeout 15 -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 300; try {{ if (Test-Path -LiteralPath '{}') {{ Copy-Item -LiteralPath '{}' -Destination '{}' -Force }}; Move-Item -LiteralPath '{}' -Destination '{}' -Force; Start-Process -LiteralPath '{}' }} catch {{ if (Test-Path -LiteralPath '{}') {{ Copy-Item -LiteralPath '{}' -Destination '{}' -Force; Start-Process -LiteralPath '{}' }} }}",
-            pid, dst, dst, bak, src, dst, dst, bak, bak, dst, dst
+        let ps_cmd = swap_script(
+            std::process::id(),
+            &temp_exe.to_string_lossy(),
+            &current_exe.to_string_lossy(),
         );
 
         Command::new("powershell.exe")
@@ -1363,6 +1210,41 @@ mod updater {
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()
             .is_ok()
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn versions_compare_numerically() {
+            assert!(parse_semver("v1.10.0") > parse_semver("1.9.9"));
+            assert_eq!(parse_semver("v1.4.0"), (1, 4, 0));
+        }
+
+        #[test]
+        fn swap_script_replaces_and_keeps_a_backup() {
+            let dir = std::env::temp_dir().join(format!("ytw it's [test] {}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let sys = std::path::PathBuf::from(std::env::var("SystemRoot").unwrap()).join("System32");
+            let (src, dst) = (dir.join("new.exe"), dir.join("app.exe"));
+            std::fs::copy(sys.join("whoami.exe"), &src).unwrap();
+            std::fs::copy(sys.join("hostname.exe"), &dst).unwrap();
+            let (new, old) = (std::fs::read(&src).unwrap(), std::fs::read(&dst).unwrap());
+
+            // PID 0 can never be waited on, so the script continues immediately
+            let script = swap_script(0, src.to_str().unwrap(), dst.to_str().unwrap());
+            let out = Command::new("powershell.exe")
+                .args(["-NoProfile", "-Command", &script])
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+            assert_eq!(std::fs::read(&dst).unwrap(), new);
+            assert_eq!(std::fs::read(dir.join("app.exe.bak")).unwrap(), old);
+
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 }
 
@@ -1378,18 +1260,20 @@ mod win_integration {
     use tao::window::Window;
     use windows::{
         core::{w, HSTRING, PCWSTR},
-        Foundation::{TypedEventHandler, Uri},
+        Foundation::{TimeSpan, TypedEventHandler, Uri},
         Media::{
-            MediaPlaybackStatus, MediaPlaybackType, SystemMediaTransportControls,
-            SystemMediaTransportControlsButton,
+            MediaPlaybackStatus, MediaPlaybackType, PlaybackPositionChangeRequestedEventArgs,
+            SystemMediaTransportControls, SystemMediaTransportControlsButton,
             SystemMediaTransportControlsButtonPressedEventArgs,
+            SystemMediaTransportControlsTimelineProperties,
         },
         Storage::Streams::RandomAccessStreamReference,
         Win32::{
             Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
             Graphics::Gdi::{
-                CreateBitmap, CreateDIBSection, DeleteObject, BITMAPINFO, BITMAPINFOHEADER,
-                BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC,
+                CreateBitmap, CreateDIBSection, DeleteObject, GetMonitorInfoW, MonitorFromWindow,
+                BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, MONITORINFO,
+                MONITOR_DEFAULTTOPRIMARY,
             },
             System::{
                 Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED},
@@ -1408,13 +1292,16 @@ mod win_integration {
                     THB_TOOLTIP, THBN_CLICKED, THUMBBUTTON,
                 },
                 WindowsAndMessaging::{
-                    AppendMenuW, CallWindowProcW, CreateIconIndirect, CreatePopupMenu,
-                    DestroyIcon, DestroyMenu, GetCursorPos, LoadIconW, RegisterWindowMessageW,
-                    SetForegroundWindow, SetMenuItemBitmaps, SetWindowLongPtrW, ShowWindow,
-                    TrackPopupMenu, GWLP_WNDPROC, HICON, ICONINFO, MF_BYCOMMAND, MF_SEPARATOR,
-                    MF_STRING, SIZE_MINIMIZED, SW_HIDE, SW_RESTORE, SW_SHOWNOACTIVATE,
-                    TPM_BOTTOMALIGN, TPM_LEFTALIGN, WM_APP, WM_COMMAND, WM_HOTKEY,
-                    WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_RBUTTONUP, WM_SIZE, WNDPROC,
+                    AllowSetForegroundWindow, AppendMenuW, CallWindowProcW, CreateIconIndirect,
+                    CreatePopupMenu, DestroyIcon, DestroyMenu, GetCursorPos, GetWindowPlacement,
+                    IsIconic, LoadIconW, PostMessageW, RegisterWindowMessageW,
+                    SetForegroundWindow, SetMenuItemBitmaps, SetWindowLongPtrW,
+                    SetWindowPlacement, ShowWindow, TrackPopupMenu, ASFW_ANY, GWLP_WNDPROC,
+                    HICON, HWND_BROADCAST, ICONINFO, MF_BYCOMMAND, MF_SEPARATOR, MF_STRING,
+                    SIZE_MINIMIZED, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED,
+                    SW_SHOWNOACTIVATE, SW_SHOWNORMAL, TPM_BOTTOMALIGN, TPM_LEFTALIGN,
+                    WINDOWPLACEMENT, WM_APP, WM_COMMAND, WM_HOTKEY, WM_LBUTTONDBLCLK,
+                    WM_LBUTTONUP, WM_RBUTTONUP, WM_SIZE, WNDPROC, WPF_RESTORETOMAXIMIZED,
                 },
             },
         },
@@ -1488,12 +1375,21 @@ mod win_integration {
                 _ => {}
             }
         }
-        vk.map(|code| (mods, code))
+        // A bare letter, digit or navigation key would be swallowed system-wide
+        let code = vk?;
+        let standalone_ok = matches!(code, 0x70..=0x87 | 0xB0..=0xB3);
+        if mods == MOD_NOREPEAT && !standalone_ok {
+            return None;
+        }
+        Some((mods, code))
     }
 
     static ORIG_WNDPROC: OnceLock<isize> = OnceLock::new();
     static PROXY: OnceLock<Mutex<EventLoopProxy<UserEvent>>> = OnceLock::new();
-    static TASKBAR_CREATED_MSG: OnceLock<u32> = OnceLock::new();
+    static TASKBAR_BUTTON_MSG: OnceLock<u32> = OnceLock::new();
+    static EXPLORER_RESTARTED_MSG: OnceLock<u32> = OnceLock::new();
+    static SHOW_WINDOW_MSG: OnceLock<u32> = OnceLock::new();
+    static LAST_PLACEMENT: Mutex<String> = Mutex::new(String::new());
     static MINIMIZE_TO_TRAY: AtomicBool = AtomicBool::new(true);
     static LANG_IS_EN: AtomicBool = AtomicBool::new(false);
 
@@ -1580,6 +1476,8 @@ mod win_integration {
         buf[len] = 0;
     }
 
+    /// Returns false when another instance is already running. That instance is
+    /// asked to show its window through a private broadcast message.
     pub fn ensure_single_instance() -> bool {
         #[link(name = "kernel32")]
         extern "system" {
@@ -1590,41 +1488,15 @@ mod win_integration {
             ) -> isize;
             fn GetLastError() -> u32;
         }
-        #[link(name = "user32")]
-        extern "system" {
-            fn EnumWindows(
-                lp_enum_func: extern "system" fn(isize, isize) -> i32,
-                l_param: isize,
-            ) -> i32;
-            fn GetWindowTextW(h_wnd: isize, lp_string: *mut u16, n_max_count: i32) -> i32;
-        }
-        extern "system" fn enum_find_yt_wave(hwnd: isize, lparam: isize) -> i32 {
-            let mut buf = [0u16; 256];
-            let len = unsafe { GetWindowTextW(hwnd, buf.as_mut_ptr(), 256) };
-            if len > 0 {
-                let title = String::from_utf16_lossy(&buf[..len as usize]);
-                if title.contains("YT Wave Music") {
-                    unsafe {
-                        let out = lparam as *mut isize;
-                        *out = hwnd;
-                    }
-                    return 0; // stop
-                }
-            }
-            1
-        }
         const ERROR_ALREADY_EXISTS: u32 = 183;
         unsafe {
-            let name: Vec<u16> = "Local\\YTMusicWaveSingleInstance\0".encode_utf16().collect();
-            let handle = CreateMutexW(std::ptr::null(), 1, name.as_ptr());
+            let show_msg = RegisterWindowMessageW(w!("YTWaveMusic.ShowWindow"));
+            let _ = SHOW_WINDOW_MSG.set(show_msg);
+            let handle =
+                CreateMutexW(std::ptr::null(), 1, w!("Local\\YTMusicWaveSingleInstance").as_ptr());
             if handle != 0 && GetLastError() == ERROR_ALREADY_EXISTS {
-                let mut found: isize = 0;
-                EnumWindows(enum_find_yt_wave, &mut found as *mut isize as isize);
-                if found != 0 {
-                    let hwnd = HWND(found as _);
-                    let _ = ShowWindow(hwnd, SW_RESTORE);
-                    let _ = SetForegroundWindow(hwnd);
-                }
+                let _ = AllowSetForegroundWindow(ASFW_ANY);
+                let _ = PostMessageW(HWND_BROADCAST, show_msg, WPARAM(0), LPARAM(0));
                 return false;
             }
         }
@@ -1757,8 +1629,79 @@ mod win_integration {
     pub fn show_and_focus(window: &Window) {
         unsafe {
             let hwnd = HWND(window.hwnd() as _);
-            let _ = ShowWindow(hwnd, SW_RESTORE);
+            // SW_RESTORE on a hidden maximized window would shrink it
+            let cmd = if IsIconic(hwnd).as_bool() { SW_RESTORE } else { SW_SHOW };
+            let _ = ShowWindow(hwnd, cmd);
             let _ = SetForegroundWindow(hwnd);
+        }
+    }
+
+    fn placement_path() -> Option<std::path::PathBuf> {
+        super::data_dir().parent().map(|p| p.join("window.txt"))
+    }
+
+    /// Remembers size, position and maximized state for the next launch.
+    pub fn save_placement(window: &Window) {
+        let mut wp = WINDOWPLACEMENT {
+            length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
+            ..Default::default()
+        };
+        if unsafe { GetWindowPlacement(HWND(window.hwnd() as _), &mut wp) }.is_err() {
+            return;
+        }
+        let maximized = wp.showCmd == SW_SHOWMAXIMIZED.0 as u32
+            || (wp.flags & WPF_RESTORETOMAXIMIZED) == WPF_RESTORETOMAXIMIZED;
+        let r = wp.rcNormalPosition;
+        let text = format!("{} {} {} {} {}", r.left, r.top, r.right, r.bottom, maximized as i32);
+        if let (Ok(mut last), Some(path)) = (LAST_PLACEMENT.lock(), placement_path()) {
+            if *last != text && std::fs::write(path, &text).is_ok() {
+                *last = text;
+            }
+        }
+    }
+
+    fn parse_placement(text: &str) -> Option<[i32; 5]> {
+        let v: Vec<i32> = text.split_whitespace().map(|s| s.parse().ok()).collect::<Option<_>>()?;
+        let v: [i32; 5] = v.try_into().ok()?;
+        // Ignore damaged files instead of opening a window nobody can see
+        (v[2] - v[0] >= 400 && v[3] - v[1] >= 300).then_some(v)
+    }
+
+    pub fn restore_placement(window: &Window) {
+        let Some(v) = placement_path()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|t| parse_placement(&t))
+        else {
+            return;
+        };
+        let mut wp = WINDOWPLACEMENT {
+            length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
+            showCmd: if v[4] == 1 { SW_SHOWMAXIMIZED.0 } else { SW_SHOWNORMAL.0 } as u32,
+            ..Default::default()
+        };
+        wp.rcNormalPosition.left = v[0];
+        wp.rcNormalPosition.top = v[1];
+        wp.rcNormalPosition.right = v[2];
+        wp.rcNormalPosition.bottom = v[3];
+        // Windows moves the window back on screen if that monitor is gone
+        let _ = unsafe { SetWindowPlacement(HWND(window.hwnd() as _), &wp) };
+    }
+
+    /// Bottom-right corner of the work area, wherever the taskbar is docked.
+    pub fn dock_mini(main: &Window, mini: &Window) {
+        unsafe {
+            let monitor = MonitorFromWindow(HWND(main.hwnd() as _), MONITOR_DEFAULTTOPRIMARY);
+            let mut info = MONITORINFO {
+                cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            if GetMonitorInfoW(monitor, &mut info).as_bool() {
+                let size = mini.outer_size();
+                mini.set_outer_position(tao::dpi::PhysicalPosition::new(
+                    info.rcWork.right - size.width as i32 - 16,
+                    info.rcWork.bottom - size.height as i32 - 16,
+                ));
+            }
         }
     }
 
@@ -1818,6 +1761,8 @@ mod win_integration {
         last_tooltip: String,
         last_battery_tip: String,
         last_playing: Option<bool>,
+        last_meta: String,
+        last_timeline: Option<(u64, std::time::Instant)>,
     }
 
     impl NativeIntegration {
@@ -1831,7 +1776,10 @@ mod win_integration {
 
             // Register TaskbarButtonCreated message
             let tb_msg = unsafe { RegisterWindowMessageW(w!("TaskbarButtonCreated")) };
-            let _ = TASKBAR_CREATED_MSG.set(tb_msg);
+            let _ = TASKBAR_BUTTON_MSG.set(tb_msg);
+            // Broadcast by Explorer after it restarts: the tray icon must be added again
+            let explorer_msg = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
+            let _ = EXPLORER_RESTARTED_MSG.set(explorer_msg);
 
             // Subclass window procedure
             unsafe {
@@ -1870,6 +1818,8 @@ mod win_integration {
                 last_tooltip: String::new(),
                 last_battery_tip: String::new(),
                 last_playing: None,
+                last_meta: String::new(),
+                last_timeline: None,
             };
             inst.ensure_thumb_buttons(false);
             let _ = inst.apply_hotkeys(&HotkeysConfig::default());
@@ -1899,6 +1849,7 @@ mod win_integration {
 
         pub fn reregister_shell_ui(&mut self) {
             Self::add_tray_icon(self.hwnd);
+            self.last_tooltip.clear();
             self.thumb_added = false;
             let playing = self.last_playing.unwrap_or(false);
             self.ensure_thumb_buttons(playing);
@@ -1933,6 +1884,8 @@ mod win_integration {
                         if RegisterHotKey(self.hwnd, id, mods, vk).is_err() {
                             failed.push(label);
                         }
+                    } else if !combo.trim().is_empty() {
+                        failed.push(label);
                     }
                 }
             }
@@ -1958,6 +1911,19 @@ mod win_integration {
             let _ = controls.SetIsPreviousEnabled(true);
             let _ = controls.SetPlaybackStatus(MediaPlaybackStatus::Stopped);
 
+            let seek_proxy = proxy.clone();
+            let seek_handler = TypedEventHandler::<
+                SystemMediaTransportControls,
+                PlaybackPositionChangeRequestedEventArgs,
+            >::new(move |_, args| {
+                if let Some(pos) = args.as_ref().and_then(|a| a.RequestedPlaybackPosition().ok()) {
+                    let secs = pos.Duration as f64 / 10_000_000.0;
+                    let _ = seek_proxy.send_event(UserEvent::SeekSeconds(secs));
+                }
+                Ok(())
+            });
+            let _ = controls.PlaybackPositionChangeRequested(&seek_handler);
+
             let handler = TypedEventHandler::<
                 SystemMediaTransportControls,
                 SystemMediaTransportControlsButtonPressedEventArgs,
@@ -1965,10 +1931,8 @@ mod win_integration {
                 if let Some(args) = args {
                     if let Ok(button) = args.Button() {
                         let cmd = match button {
-                            SystemMediaTransportControlsButton::Play
-                            | SystemMediaTransportControlsButton::Pause => {
-                                Some("document.querySelector('#play-pause-button')?.click();")
-                            }
+                            SystemMediaTransportControlsButton::Play => Some(super::JS_PLAY),
+                            SystemMediaTransportControlsButton::Pause => Some(super::JS_PAUSE),
                             SystemMediaTransportControlsButton::Next => {
                                 Some("document.querySelector('.next-button')?.click();")
                             }
@@ -2089,6 +2053,18 @@ mod win_integration {
                 }
             }
 
+            self.update_timeline(msg);
+
+            // The page reports every second; only touch the shell when something changed
+            let meta = format!(
+                "{}\n{}\n{}\n{}\n{}",
+                msg.title, msg.artist, msg.album, msg.thumbnail, msg.is_playing
+            );
+            if meta == self.last_meta {
+                return;
+            }
+            self.last_meta = meta;
+
             if let Some(ref controls) = self.smtc {
                 let status = if msg.title.is_empty() {
                     MediaPlaybackStatus::Stopped
@@ -2128,6 +2104,29 @@ mod win_integration {
                     let _ = updater.Update();
                 }
             }
+        }
+
+        /// Feeds the seek bar of the Windows media flyout. Windows advances it
+        /// on its own, so it only needs a refresh every few seconds or on a jump.
+        fn update_timeline(&mut self, msg: &MediaMessage) {
+            let Some(ref controls) = self.smtc else { return };
+            if let Some((pos, at)) = self.last_timeline {
+                let elapsed = at.elapsed().as_secs();
+                let expected = if msg.is_playing { pos + elapsed } else { pos };
+                let same_state = self.last_meta.ends_with(if msg.is_playing { "true" } else { "false" });
+                if same_state && elapsed < 5 && msg.current_time.abs_diff(expected) <= 2 {
+                    return;
+                }
+            }
+            let ticks = |secs: u64| TimeSpan { Duration: secs as i64 * 10_000_000 };
+            let Ok(t) = SystemMediaTransportControlsTimelineProperties::new() else { return };
+            let _ = t.SetStartTime(ticks(0));
+            let _ = t.SetMinSeekTime(ticks(0));
+            let _ = t.SetEndTime(ticks(msg.duration));
+            let _ = t.SetMaxSeekTime(ticks(msg.duration));
+            let _ = t.SetPosition(ticks(msg.current_time.min(msg.duration)));
+            let _ = controls.UpdateTimelineProperties(&t);
+            self.last_timeline = Some((msg.current_time, std::time::Instant::now()));
         }
 
         pub fn show_tray_hint_once(&self) {
@@ -2315,17 +2314,20 @@ mod win_integration {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
-        if let Some(&tb_msg) = TASKBAR_CREATED_MSG.get() {
-            if tb_msg != 0 && msg == tb_msg {
-                send_event(UserEvent::ReRegisterShell);
-                return LRESULT(0);
-            }
+        let is_registered = |cell: &OnceLock<u32>| cell.get().is_some_and(|&m| m != 0 && m == msg);
+        if is_registered(&TASKBAR_BUTTON_MSG) || is_registered(&EXPLORER_RESTARTED_MSG) {
+            send_event(UserEvent::ReRegisterShell);
+            return LRESULT(0);
+        }
+        if is_registered(&SHOW_WINDOW_MSG) {
+            send_event(UserEvent::ShowWindow);
+            return LRESULT(0);
         }
 
         if msg == WM_HOTKEY {
             match wparam.0 as i32 {
                 HK_PLAY_PAUSE => send_event(UserEvent::MediaCommand(
-                    "document.querySelector('#play-pause-button')?.click();",
+                    super::JS_TOGGLE,
                 )),
                 HK_NEXT => send_event(UserEvent::MediaCommand(
                     "document.querySelector('.next-button')?.click();",
@@ -2371,7 +2373,7 @@ mod win_integration {
                         "document.querySelector('.previous-button')?.click();",
                     )),
                     THUMB_PLAY => send_event(UserEvent::MediaCommand(
-                        "document.querySelector('#play-pause-button')?.click();",
+                        super::JS_TOGGLE,
                     )),
                     THUMB_NEXT => send_event(UserEvent::MediaCommand(
                         "document.querySelector('.next-button')?.click();",
@@ -2383,7 +2385,7 @@ mod win_integration {
                 match id as usize {
                     CMD_SHOW => send_event(UserEvent::ShowWindow),
                     CMD_PLAY_PAUSE => send_event(UserEvent::MediaCommand(
-                        "document.querySelector('#play-pause-button')?.click();",
+                        super::JS_TOGGLE,
                     )),
                     CMD_PREV => send_event(UserEvent::MediaCommand(
                         "document.querySelector('.previous-button')?.click();",
@@ -2404,6 +2406,62 @@ mod win_integration {
         } else {
             LRESULT(0)
         }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn hotkeys_need_a_modifier_unless_function_or_media_key() {
+            assert_eq!(parse_hotkey_combo("Ctrl+Alt+Q").map(|h| h.1), Some(b'Q' as u32));
+            assert_eq!(parse_hotkey_combo("F9").map(|h| h.1), Some(0x78));
+            assert!(parse_hotkey_combo("MediaPlayPause").is_some());
+            assert!(parse_hotkey_combo("A").is_none());
+            assert!(parse_hotkey_combo("Space").is_none());
+            assert!(parse_hotkey_combo("Ctrl+Alt+@").is_none());
+        }
+
+        #[test]
+        fn damaged_placement_files_are_ignored() {
+            assert_eq!(parse_placement("0 0 1440 900 1"), Some([0, 0, 1440, 900, 1]));
+            for bad in ["", "1 2 3", "0 0 10 10 0", "a b c d e", "0 0 1440 900 1 7"] {
+                assert_eq!(parse_placement(bad), None);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_foreign_links_leave_the_app() {
+        for inside in [
+            "https://accounts.google.com/signin",
+            "https://accounts.google.com.tr/x",
+            "https://music.youtube.com/watch?v=1",
+            "about:blank",
+        ] {
+            assert!(!is_external_link(inside), "{inside}");
+        }
+        for outside in [
+            "https://example.com/?u=https://youtube.com",
+            "https://notyoutube.com/",
+            "https://youtube.com@evil.test/",
+            "http://localhost:8080/",
+        ] {
+            assert!(is_external_link(outside), "{outside}");
+        }
+        assert!(!is_external_link("file:///C:/Windows/System32/calc.exe"));
+    }
+
+    #[test]
+    fn init_script_has_no_placeholders_left() {
+        let s = build_init_script();
+        assert!(!s.contains("__APP_VERSION__") && !s.contains("__THEME_CSS__"));
+        assert!(s.contains(concat!("v", env!("CARGO_PKG_VERSION"))));
     }
 }
 
@@ -2451,10 +2509,13 @@ fn main() -> wry::Result<()> {
         .expect("Failed to create window");
 
     #[cfg(windows)]
+    win_integration::restore_placement(&window);
+
+    #[cfg(windows)]
     let mut win_int = win_integration::NativeIntegration::new(&window, proxy.clone());
 
     #[cfg(windows)]
-    let mut rpc = discord_rpc::DiscordRpc::new();
+    let rpc = discord::DiscordRpc::new();
 
     let mut settings = AppSettings::default();
 
@@ -2497,7 +2558,19 @@ fn main() -> wry::Result<()> {
         .with_url("https://music.youtube.com")
         .with_background_color((11, 11, 14, 255))
         .with_initialization_script(&init_script)
+        .with_new_window_req_handler(|url| {
+            let external = is_external_link(&url);
+            #[cfg(windows)]
+            if external {
+                open_in_browser(&url);
+            }
+            !external
+        })
         .with_ipc_handler(move |req| {
+            // Other origins (sign-in pages, embedded frames) get no access to the app
+            if req.uri().host() != Some("music.youtube.com") {
+                return;
+            }
             if let Some(ev) = parse_ipc_message(req.body()) {
                 let _ = proxy.send_event(ev);
             }
@@ -2506,6 +2579,9 @@ fn main() -> wry::Result<()> {
 
     let mut mini_visible = false;
     let mut last_track_title = String::new();
+    let mut last_window_title = String::new();
+    let mut last_mini_state = String::new();
+    let mut last_mini_script = String::new();
     let mut auto_hide_at: Option<std::time::Instant> = None;
     let mut notify_gen: u64 = 0;
     let mut pending_update: Option<(String, String, String)> = None;
@@ -2554,6 +2630,8 @@ fn main() -> wry::Result<()> {
                 event: WindowEvent::CloseRequested,
                 ..
             } if window_id == main_id => {
+                #[cfg(windows)]
+                win_integration::save_placement(&window);
                 if settings.close_to_tray {
                     #[cfg(windows)]
                     {
@@ -2562,18 +2640,17 @@ fn main() -> wry::Result<()> {
                     }
                 } else {
                     let _ = webview.evaluate_script("window.__ytmMarkOffline && window.__ytmMarkOffline();");
+                    std::thread::sleep(std::time::Duration::from_millis(120));
                     #[cfg(windows)]
-                    {
-                        rpc.clear();
-                        win_int.cleanup();
-                    }
+                    win_int.cleanup();
                     *control_flow = ControlFlow::Exit;
                 }
             }
 
             Event::UserEvent(UserEvent::MediaUpdate(msg)) => {
-                if !msg.window_title.is_empty() {
+                if !msg.window_title.is_empty() && msg.window_title != last_window_title {
                     window.set_title(&msg.window_title);
+                    last_window_title = msg.window_title.clone();
                 }
                 #[cfg(windows)]
                 {
@@ -2590,10 +2667,15 @@ fn main() -> wry::Result<()> {
                     msg.current_time,
                     msg.duration
                 );
-                let _ = mini_webview.evaluate_script(&format!(
-                    "window.__updateMini && window.__updateMini({});",
-                    mini_json
-                ));
+                last_mini_script =
+                    format!("window.__updateMini && window.__updateMini({});", mini_json);
+                // While the mini-player is hidden, skip the once-a-second progress updates
+                let mini_state =
+                    format!("{}\n{}\n{}\n{}", msg.title, msg.artist, msg.thumbnail, msg.is_playing);
+                if mini_visible || mini_state != last_mini_state {
+                    last_mini_state = mini_state;
+                    let _ = mini_webview.evaluate_script(&last_mini_script);
+                }
 
                 // Show 3-second non-intrusive popup when track changes in background
                 if !msg.title.is_empty() && msg.title != last_track_title {
@@ -2604,14 +2686,8 @@ fn main() -> wry::Result<()> {
                         && !window.is_visible()
                         && !mini_visible
                     {
-                        if let Some(monitor) = window.current_monitor() {
-                            let size = monitor.size();
-                            let pos = monitor.position();
-                            let win_size = mini_window.outer_size();
-                            let x = pos.x + size.width as i32 - win_size.width as i32 - 16;
-                            let y = pos.y + size.height as i32 - win_size.height as i32 - 60;
-                            mini_window.set_outer_position(PhysicalPosition::new(x, y));
-                        }
+                        #[cfg(windows)]
+                        win_integration::dock_mini(&window, &mini_window);
                         let _ = mini_webview.evaluate_script(&format!(
                             "window.__setMiniAccent && window.__setMiniAccent({}); window.__setMiniLang && window.__setMiniLang({}); window.__setMiniMode && window.__setMiniMode('toast');",
                             json_escape_str(&settings.accent),
@@ -2757,13 +2833,7 @@ fn main() -> wry::Result<()> {
             }
             Event::UserEvent(UserEvent::OpenBuyUrl) => {
                 #[cfg(windows)]
-                {
-                    use std::os::windows::process::CommandExt;
-                    let _ = std::process::Command::new("rundll32.exe")
-                        .args(["url.dll,FileProtocolHandler", "https://www.shopier.com/northwonder/54418032"])
-                        .creation_flags(0x08000000)
-                        .spawn();
-                }
+                open_in_browser("https://www.shopier.com/northwonder/54418032");
             }
             Event::UserEvent(UserEvent::ProRemove) => {
                 #[cfg(windows)]
@@ -2828,19 +2898,33 @@ fn main() -> wry::Result<()> {
             }
             Event::UserEvent(UserEvent::TrimTray) => {
                 #[cfg(windows)]
-                if !window.is_visible() && !mini_visible {
-                    win_integration::trim_working_set();
+                {
+                    win_integration::save_placement(&window);
+                    if !window.is_visible() && !mini_visible {
+                        win_integration::trim_working_set();
+                    }
                 }
             }
             Event::UserEvent(UserEvent::DoUpdate) => {
                 if pro_active {
                     if let Some((_ver, url, sha256)) = pending_update.clone() {
                         #[cfg(windows)]
-                        if updater::download_and_install(&url, &sha256) {
-                            win_int.cleanup();
-                            *control_flow = ControlFlow::Exit;
-                        }
+                        updater::spawn_install(main_proxy_for_timer.clone(), url, sha256);
                     }
+                }
+            }
+            Event::UserEvent(UserEvent::UpdateInstalled(ok)) => {
+                if ok {
+                    #[cfg(windows)]
+                    {
+                        win_integration::save_placement(&window);
+                        win_int.cleanup();
+                    }
+                    *control_flow = ControlFlow::Exit;
+                } else {
+                    let _ = webview.evaluate_script(
+                        "window.__ytmUpdateFailed && window.__ytmUpdateFailed();",
+                    );
                 }
             }
             Event::UserEvent(UserEvent::SettingsUpdate(new_settings)) => {
@@ -2850,7 +2934,7 @@ fn main() -> wry::Result<()> {
                 {
                     win_integration::update_settings_flags(&settings);
                     win_int.refresh_thumb_buttons();
-                    rpc.configure(settings.discord_rpc, DEFAULT_DISCORD_CLIENT_ID);
+                    rpc.configure(settings.discord_rpc);
                     if startup_changed {
                         win_integration::set_start_with_windows(settings.start_with_windows);
                     }
@@ -2883,10 +2967,16 @@ fn main() -> wry::Result<()> {
             }
             Event::UserEvent(UserEvent::Seek(ratio)) => {
                 let js = format!(
-                    "(() => {{ const v = document.querySelector('video'); if (v && isFinite(v.duration) && v.duration > 0) v.currentTime = v.duration * {}; }})();",
-                    ratio
+                    "(() => {{ {} const v = document.querySelector('video'); if (v && isFinite(v.duration) && v.duration > 0) v.currentTime = v.duration * {}; }})();",
+                    JS_AD_GUARD, ratio
                 );
                 let _ = webview.evaluate_script(&js);
+            }
+            Event::UserEvent(UserEvent::SeekSeconds(secs)) => {
+                let _ = webview.evaluate_script(&format!(
+                    "(() => {{ {} const v = document.querySelector('video'); if (v) v.currentTime = {}; }})();",
+                    JS_AD_GUARD, secs.max(0.0)
+                ));
             }
             Event::WindowEvent {
                 window_id,
@@ -2910,14 +3000,9 @@ fn main() -> wry::Result<()> {
                     #[cfg(windows)]
                     win_integration::hide_to_tray(&window);
                 } else {
-                    if let Some(monitor) = window.current_monitor() {
-                        let size = monitor.size();
-                        let pos = monitor.position();
-                        let win_size = mini_window.outer_size();
-                        let x = pos.x + size.width as i32 - win_size.width as i32 - 16;
-                        let y = pos.y + size.height as i32 - win_size.height as i32 - 60;
-                        mini_window.set_outer_position(PhysicalPosition::new(x, y));
-                    }
+                    #[cfg(windows)]
+                    win_integration::dock_mini(&window, &mini_window);
+                    let _ = mini_webview.evaluate_script(&last_mini_script);
                     let _ = mini_webview.evaluate_script(
                         "window.__setMiniMode && window.__setMiniMode('player');",
                     );
@@ -2961,7 +3046,7 @@ fn main() -> wry::Result<()> {
                 std::thread::sleep(std::time::Duration::from_millis(120));
                 #[cfg(windows)]
                 {
-                    rpc.clear();
+                    win_integration::save_placement(&window);
                     win_int.cleanup();
                 }
                 *control_flow = ControlFlow::Exit;
