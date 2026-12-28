@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/icon.png" alt="Wavella logo" width="96" />
+  <img src="assets/icon.svg" alt="Wavella logo" width="128" />
   <h1>Wavella</h1>
   <p><em>Formerly YT Wave Music.</em></p>
   <p>An unofficial YouTube Music app for Windows: listen to the same song with friends (guests join free with a code) and see your AirPods or headset battery.</p>
@@ -36,7 +36,7 @@
   <sub>Unofficial open-source client — not affiliated with, endorsed by, or sponsored by YouTube or Google LLC. See the <a href="#legal-disclaimer">legal disclaimer</a> below.</sub>
 </p>
 
-![Wavella main window showing an album page](docs/v210-hero.png)
+![Wavella main window showing an album page](docs/v300-hero.png)
 
 ---
 
@@ -61,7 +61,7 @@
 
 Listen to the same YouTube Music track with friends in real time. **Guests join free in v3.0.0 or later.**
 
-![Wavella Listen Together host and invited guest view](docs/v170-listen-together.png)
+![Wavella Listen Together host and invited guest view](docs/v300-listen-together.png)
 
 ### Join with a code (free for guests)
 
@@ -80,7 +80,7 @@ Friends who have Pro (or an active trial) can still be invited directly from the
 
 Click the system tray icon (or press `Ctrl + Alt + Y`) to switch to the compact always-on-top mini-player. When a new track starts while the app is hidden in the tray, a 3-second non-intrusive notification appears in the bottom-right corner without stealing focus.
 
-![Wavella mini-player and 3-second track-change notification](docs/v170-mini.png)
+![Wavella mini-player and 3-second track-change notification](docs/v300-mini.png)
 
 ---
 
@@ -88,7 +88,7 @@ Click the system tray icon (or press `Ctrl + Alt + Y`) to switch to the compact 
 
 The device name and battery level appear in the top bar, the mini-player, and the tray tooltip. AirPods and Beats show separate left and right levels, plus the case when it is broadcast. Requires **Wavella Pro**.
 
-![Top bar showing Mert's AirPods with left and right battery at 90%](docs/v170-battery.png)
+![Top bar showing Mert's AirPods with left and right battery at 90%](docs/v300-battery.png)
 
 ---
 
@@ -104,10 +104,16 @@ On first start, the app uses **Turkish** on Turkish Windows systems and **Englis
 
 Control playback and switch audio outputs without leaving your current window.
 
-| Audio Output Switcher | Discord Rich Presence | Taskbar Controls | System Tray Menu |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/v140-audio-output.png" alt="Audio output device switcher popup" width="220" /> | <img src="docs/v210-discord-rpc.png" alt="Discord Rich Presence showing current track" width="220" /> | <img src="docs/v100-taskbar-controls.png" alt="Windows taskbar thumbnail playback controls" width="200" /> | <img src="docs/v100-tray-menu.png" alt="Windows system tray right-click menu" width="160" /> |
-| Switch default output when 2+ devices are connected. | Show current track, artwork, and progress on Discord. | Hover the taskbar icon for Previous, Play/Pause, and Next. | Quick access to playback, Settings, and Quit. |
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/v300-audio-output.png" alt="Audio output menu above the player bar with two devices" /><br /><strong>Audio output switcher</strong><br />Switch the default output when 2+ devices are connected.</td>
+    <td width="50%" valign="top"><img src="docs/v300-discord.png" alt="Discord status showing the current track with its cover" /><br /><strong>Discord Rich Presence</strong><br />Show the current track, artwork, and progress on Discord.</td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/v300-taskbar.png" alt="Taskbar preview with previous, pause and next buttons" /><br /><strong>Taskbar controls</strong><br />Hover the taskbar icon for Previous, Play/Pause, and Next.</td>
+    <td valign="top"><img src="docs/v300-tray.png" alt="System tray menu" /><br /><strong>System tray menu</strong><br />Quick access to playback, Settings, and Quit.</td>
+  </tr>
+</table>
 
 ---
 

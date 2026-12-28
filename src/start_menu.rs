@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 use windows::{
-    core::{Interface, Result, HSTRING, PROPVARIANT},
+    core::{Interface, Result, GUID, HSTRING, PROPVARIANT},
     Win32::{
         Storage::EnhancedStorage::PKEY_AppUserModel_ID,
         System::Com::{
@@ -15,8 +15,9 @@ use windows::{
             CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, STGM_READ, STGM_READWRITE,
         },
         UI::Shell::{
-            FOLDERID_Programs, IShellLinkW, PropertiesSystem::IPropertyStore,
-            SHGetKnownFolderPath, ShellLink, KNOWN_FOLDER_FLAG,
+            FOLDERID_Desktop, FOLDERID_Programs, IShellLinkW, PropertiesSystem::IPropertyStore,
+            SHChangeNotify, SHGetKnownFolderPath, ShellLink, KNOWN_FOLDER_FLAG, SHCNE_UPDATEITEM,
+            SHCNF_PATHW,
         },
     },
 };
@@ -30,8 +31,16 @@ pub fn spawn_registration() {
         if CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_err() {
             return;
         }
-        if let (Some(dir), Ok(exe)) = (programs_dir(), std::env::current_exe()) {
-            let _ = register_in_dir(&dir, &exe);
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = known_dir(&FOLDERID_Programs) {
+                let _ = register_in_dir(&dir, &exe);
+            }
+            if let Some(dir) = known_dir(&FOLDERID_Desktop) {
+                rename_desktop_link(&dir, &exe);
+                refresh_icon(&dir.join(SHORTCUT_NAME));
+            }
+            // An update swaps the file in place; without this Explorer keeps the old icon
+            refresh_icon(&exe);
         }
         CoUninitialize();
     });
@@ -78,8 +87,34 @@ unsafe fn migrate_legacy(old_lnk: &Path, new_lnk: &Path) {
     }
 }
 
-unsafe fn programs_dir() -> Option<PathBuf> {
-    let raw = SHGetKnownFolderPath(&FOLDERID_Programs, KNOWN_FOLDER_FLAG(0), None).ok()?;
+/// A desktop shortcut with the former name gets the new one, but only when it starts
+/// this very program. A name the user chose is never touched.
+unsafe fn rename_desktop_link(dir: &Path, exe: &Path) {
+    let (old, new) = (dir.join(LEGACY_SHORTCUT_NAME), dir.join(SHORTCUT_NAME));
+    if !old.exists() || new.exists() {
+        return;
+    }
+    let target = || -> Result<PathBuf> {
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+        link.cast::<IPersistFile>()?.Load(&HSTRING::from(old.as_os_str()), STGM_READ)?;
+        target_of(&link)
+    };
+    let same = |p: PathBuf| match (p.canonicalize(), exe.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    };
+    if target().map(same).unwrap_or(false) {
+        let _ = std::fs::rename(&old, &new);
+    }
+}
+
+unsafe fn refresh_icon(path: &Path) {
+    let name = HSTRING::from(path.as_os_str());
+    SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, Some(name.as_ptr() as *const _), None);
+}
+
+unsafe fn known_dir(id: &GUID) -> Option<PathBuf> {
+    let raw = SHGetKnownFolderPath(id, KNOWN_FOLDER_FLAG(0), None).ok()?;
     let dir = raw.to_string().ok();
     CoTaskMemFree(Some(raw.0 as *const _));
     dir.map(PathBuf::from)
@@ -197,6 +232,42 @@ mod tests {
             std::fs::write(&lnk, "damaged").unwrap();
             assert!(register(&lnk, &dir.join("b.exe")).unwrap());
             assert_eq!(read(&lnk).1, APP_ID);
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn desktop_link_is_renamed_only_when_it_starts_this_program() {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let dir = std::env::temp_dir().join(format!("ytw masaüstü {}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let (old, new) = (dir.join(LEGACY_SHORTCUT_NAME), dir.join(SHORTCUT_NAME));
+            let (exe, other) = (dir.join("app.exe"), dir.join("other.exe"));
+            std::fs::write(&exe, "").unwrap();
+            std::fs::write(&other, "").unwrap();
+            let make = |lnk: &Path, target: &Path| {
+                let link: IShellLinkW =
+                    CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+                link.SetPath(&HSTRING::from(target.as_os_str())).unwrap();
+                let file: IPersistFile = link.cast().unwrap();
+                file.Save(&HSTRING::from(lnk.as_os_str()), true).unwrap();
+            };
+
+            make(&old, &other);
+            rename_desktop_link(&dir, &exe);
+            assert!(old.exists() && !new.exists());
+
+            make(&old, &exe);
+            rename_desktop_link(&dir, &exe);
+            assert!(!old.exists() && new.exists());
+            assert_eq!(read(&new).0, exe);
+
+            // Both names there: nothing is overwritten or removed
+            make(&old, &exe);
+            rename_desktop_link(&dir, &exe);
+            assert!(old.exists() && new.exists());
             std::fs::remove_dir_all(&dir).unwrap();
         }
     }
