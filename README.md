@@ -55,7 +55,7 @@
 
 ## Listen Together
 
-Listen to the same YouTube Music track with friends in real time. Both the host and each invited guest need **v1.7.0** and an active **YT Wave Pro** license.
+Listen to the same YouTube Music track with friends in real time. Both the host and each invited guest need **v1.7.0 or later** and an active **YT Wave Pro** license.
 
 ![YT Wave Music Listen Together host and invited guest view](docs/v170-listen-together.png)
 
@@ -269,7 +269,7 @@ This project is an independent, unofficial open-source project and is **not** af
 
 ### Öne çıkan özellikler
 
-- **Ortak Dinle (davetli)**: Arkadaşlarınızı davet edip aynı şarkıyı aynı anda dinleyin (en çok 5 davetli). Ev sahibi oynatmayı yönetir; şarkı, konum ve durdur/devam tüm katılımcılarda eşitlenir. İki tarafta da **v1.7.0** ve aktif **YT Wave Pro** lisansı gerekir.
+- **Ortak Dinle (davetli)**: Arkadaşlarınızı davet edip aynı şarkıyı aynı anda dinleyin (en çok 5 davetli). Ev sahibi oynatmayı yönetir; şarkı, konum ve durdur/devam tüm katılımcılarda eşitlenir. İki tarafta da **v1.7.0 veya sonrası** ve aktif **YT Wave Pro** lisansı gerekir.
 - **Akıcı arayüz**: Donanım hızlandırmalı çizim sayesinde yüksek yenileme hızlı ekranlarda kaydırma akıcıdır (v1.7.0'da çalarken yaklaşık 590 MB toplam özel bellek; 240 Hz test PC'sinde ölçüldü).
 - **Mini oynatıcı ve bildirim**: Sistem tepsisindeyken tek tıkla (veya `Ctrl + Alt + Y` ile) üstte kalan mini oynatıcı açılır; arka planda şarkı değişince odak çalmayan 3 saniyelik bildirim görünür.
 - **Arkadaşlar ve bildirim sayacı**: `@nick` ile arkadaşlarınızın ne dinlediğini görün; bekleyen arkadaşlık istekleri ve Ortak Dinle davetleri tek sayaçla gösterilir, pencere arka plandayken Windows bildirimi gelir.
