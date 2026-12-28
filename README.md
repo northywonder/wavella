@@ -55,7 +55,7 @@
 
 ## Listen Together
 
-Listen to the same YouTube Music track with friends in real time. Both the host and each invited guest need **v1.7.0 or later** and an active **YT Wave Pro** license.
+Listen to the same YouTube Music track with friends in real time. Each side needs an active **YT Wave Pro** license or free trial. Paid users need **v1.7.0 or later**; the 30-day free trial needs **v2.0.0 or later**. An invited friend can start the trial and join without paying.
 
 ![YT Wave Music Listen Together host and invited guest view](docs/v170-listen-together.png)
 
@@ -116,7 +116,7 @@ No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 in
 
 ## Free vs Pro
 
-| Feature | Free | YT Wave Pro ($2 one-time) |
+| Feature | Free | YT Wave Pro (30-day free trial, or ~$2 one-time) |
 | :--- | :---: | :---: |
 | Portable Windows app, themes, equalizer & ambient color | ✅ | ✅ |
 | Mini-player & 3-second track-change notification | ✅ | ✅ |
@@ -124,15 +124,23 @@ No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 in
 | Discord Rich Presence & audio output device switcher | ✅ | ✅ |
 | Sleep timer, audio compressor, window memory & `TR` / `EN` UI | ✅ | ✅ |
 | **Friends Activity (`@nick` & live listening status)** | — | ✅ |
-| **Listen Together** *(v1.7.0+ & Pro required on both sides)* | — | ✅ |
+| **Listen Together** *(Pro or active trial on both sides; paid v1.7.0+, trial v2.0.0+)* | — | ✅ |
 | **Live Bluetooth headset battery indicator** | — | ✅ |
 | **In-app automatic updater** | — | ✅ |
 
 ### How to Activate YT Wave Pro
 
+**Option 1 — Start the 30-day free trial (v2.0.0+):**
+
+1. Open **YT Wave Music → Settings → YT Wave Pro** (or open the **Friends** panel in the top bar).
+2. Click **Try Pro free for 30 days**. No card, no account, and no email are required.
+3. All Pro features unlock for 30 days (one trial per PC). The trial does not renew and never charges; when it ends, Pro features turn off and the free app keeps working. A trial cannot be moved to another PC.
+
+**Option 2 — Buy a one-time license key:**
+
 1. Purchase a one-time license key (about **$2 USD**, charged as **100 TL** on **[Shopier](https://www.shopier.com/northwonder/54418032)** — 1 account / 1 device). The store page is in Turkish: **Hemen al** means *Buy now*.
 2. Open **YT Wave Music → Settings → YT Wave Pro** (or click the **Friends** icon in the top bar).
-3. Paste your key and click **Activate**. Your `@nick` and friends list are tied to the license and return when you enter it again after a reinstall. A license can be moved to a new PC once every 30 days.
+3. Paste your key and click **Activate**. Buying during or after the trial on the same PC keeps your `@nick` and friends list (the nick moves to the paid license). Your `@nick` and friends list are tied to the license and return when you enter it again after a reinstall. A paid license can be moved to a new PC once every 30 days.
 
 > **Important**: YT Wave Pro is a one-time fee strictly for optional independent companion features developed by the author (**Friends**, **Listen Together**, **Bluetooth** battery reader, and in-app updater) — **not** for YouTube Music content, ad removal, or Google services. See [TERMS.md](TERMS.md) for full license terms.
 
@@ -193,8 +201,11 @@ The executable is an open-source, unsigned binary. Windows SmartScreen warns abo
 **Where is my data stored?**
 Your Google session and preferences stay locally on your computer (`%LOCALAPPDATA%\ytm-desktop\webview`). If you use Pro features, license verification and optional Friends/Listen Together data are sent to Supabase. Update checks contact GitHub. See [Privacy](#privacy) and [PRIVACY.md](PRIVACY.md) for details.
 
+**How does the 30-day free trial work?**
+In **v2.0.0 or later**, open **Settings → YT Wave Pro** or the **Friends** panel and click **Try Pro free for 30 days**. It unlocks all Pro features with no card, account, or email (one trial per PC). It does not renew or charge; when it ends, Pro features turn off and the free app keeps working. A trial cannot be moved to another PC. If you buy a paid license on the same PC during or after the trial, your `@nick` and friends list move to it.
+
 **How do I move my Pro license to a new PC?**
-You can move a Pro license to a new PC once every **30 days**. Enter your license key in **Settings → YT Wave Pro** on the new machine to restore your Pro access, `@nick`, and friends list.
+You can move a paid Pro license to a new PC once every **30 days** (a free trial cannot be moved to another PC). Enter your license key in **Settings → YT Wave Pro** on the new machine to restore your Pro access, `@nick`, and friends list.
 
 ---
 
@@ -203,7 +214,8 @@ You can move a Pro license to a new PC once every **30 days**. Enter your licens
 - **Local Google session**: When you sign in to `https://music.youtube.com`, your cookies and browser storage stay on your computer in `%LOCALAPPDATA%\ytm-desktop\webview`. Your Google password and email are not read or uploaded by this app.
 - **Local preferences**: Theme, language, hotkeys, and window placement are stored locally.
 - **Pro license verification (Supabase)**: Activating or verifying a **YT Wave Pro** key sends your license key and a local device ID to **Supabase** solely to verify the license and enforce device limits.
-- **Optional Friends & Listen Together (Supabase)**: Only when you are a Pro user and create a `@nick`, your `@nick`, online status, and — if sharing is turned on — your currently playing track (title, artist, public artwork URL, play/pause state) are sent to **Supabase** (`eu-central-1`). You can turn off *"Share what I'm listening to"* anytime in the Friends panel. While you are in a **Listen Together** room, its current track, playback position, and member list are also stored there so everyone stays in sync, even if activity sharing is off.
+- **Optional 30-day free trial (Supabase)**: This information is sent only when you start a trial. Starting a trial sends the local device ID and a SHA-256 hash made from Windows' machine ID with an app-specific prefix (the raw machine ID never leaves your PC), used only to allow one trial per PC. It is stored in Supabase with the trial's start and end dates, and the hash is kept after the trial so it cannot be started again. A trial's `@nick`, profile, and friends list are deleted some time after 90 days past the trial end if no license was bought.
+- **Optional Friends & Listen Together (Supabase)**: Only when you are a Pro or trial user and create a `@nick`, your `@nick`, online status, and — if sharing is turned on — your currently playing track (title, artist, public artwork URL, play/pause state) are sent to **Supabase** (`eu-central-1`). You can turn off *"Share what I'm listening to"* anytime in the Friends panel. While you are in a **Listen Together** room, its current track, playback position, and member list are also stored there so everyone stays in sync, even if activity sharing is off.
 - **Purchases (Shopier)**: Payments are handled by Shopier. The order number, buyer name, and email may be stored in Supabase to deliver your license key.
 - **Update checks (GitHub)**: The app checks GitHub Releases (`api.github.com`) for new versions.
 - **Local-only integrations**: Bluetooth battery readings and audio device lists stay on your PC. When enabled, Discord Rich Presence talks only to your local Discord desktop client.
@@ -234,6 +246,8 @@ Output binary: `target\release\ytm-desktop.exe` (distributed in releases as **`Y
 ---
 
 ## Support
+
+For help, license questions, or privacy requests, email **support@northywonder.download**.
 
 If you would like to support development, you can send a tip to:
 
@@ -269,7 +283,7 @@ This project is an independent, unofficial open-source project and is **not** af
 
 ### Öne çıkan özellikler
 
-- **Ortak Dinle (davetli)**: Arkadaşlarınızı davet edip aynı şarkıyı aynı anda dinleyin (en çok 5 davetli). Ev sahibi oynatmayı yönetir; şarkı, konum ve durdur/devam tüm katılımcılarda eşitlenir. İki tarafta da **v1.7.0 veya sonrası** ve aktif **YT Wave Pro** lisansı gerekir.
+- **Ortak Dinle (davetli)**: Arkadaşlarınızı davet edip aynı şarkıyı aynı anda dinleyin (en çok 5 davetli). Ev sahibi oynatmayı yönetir; şarkı, konum ve durdur/devam tüm katılımcılarda eşitlenir. İki tarafta da aktif **YT Wave Pro** lisansı veya ücretsiz deneme gerekir. Ücretli kullanıcılar için **v1.7.0 veya sonrası**, 30 günlük ücretsiz deneme için **v2.0.0 veya sonrası** gerekir. Davet edilen arkadaş ödeme yapmadan denemeyi başlatıp katılabilir.
 - **Akıcı arayüz**: Donanım hızlandırmalı çizim sayesinde yüksek yenileme hızlı ekranlarda kaydırma akıcıdır (v1.7.0'da çalarken yaklaşık 590 MB toplam özel bellek; 240 Hz test PC'sinde ölçüldü).
 - **Mini oynatıcı ve bildirim**: Sistem tepsisindeyken tek tıkla (veya `Ctrl + Alt + Y` ile) üstte kalan mini oynatıcı açılır; arka planda şarkı değişince odak çalmayan 3 saniyelik bildirim görünür.
 - **Arkadaşlar ve bildirim sayacı**: `@nick` ile arkadaşlarınızın ne dinlediğini görün; bekleyen arkadaşlık istekleri ve Ortak Dinle davetleri tek sayaçla gösterilir, pencere arka plandayken Windows bildirimi gelir.
@@ -289,4 +303,7 @@ This project is an independent, unofficial open-source project and is **not** af
 
 ### YT Wave Pro
 
-İsteğe bağlı ve tek seferlik **100 TL** (yaklaşık $2) lisans ([Shopier](https://www.shopier.com/northwonder/54418032)), yalnızca geliştiricinin ek özelliklerini (**Arkadaşlar**, **Ortak Dinle**, **Bluetooth pil göstergesi** ve **uygulama içi otomatik güncelleyici**) açar. YouTube Music içeriği, reklam kaldırma veya Google hizmetleri için ücret alınmaz. Lisans, 30 günde bir yeni bir bilgisayara taşınabilir. Ayrıntılar için [TERMS.md](TERMS.md) ve [PRIVACY.md](PRIVACY.md) dosyalarına bakın.
+- **30 günlük ücretsiz deneme (v2.0.0+)**: **Ayarlar → YT Wave Pro** veya **Arkadaşlar** panelinden **Pro'yu 30 gün ücretsiz dene** düğmesine tıklayarak tüm Pro özelliklerini deneyebilirsiniz. Kart, hesap veya e-posta gerekmez. Bilgisayar başına bir deneme verilir; yenilenmez ve ücret kesilmez. Süre dolunca Pro özellikleri kapanır, ücretsiz uygulama çalışmaya devam eder. Deneme başka bilgisayara taşınamaz. Deneme sırasında veya sonrasında aynı bilgisayarda lisans satın alırsanız `@nick` ve arkadaş listeniz ücretli lisansa taşınır.
+- **Tek seferlik lisans**: İsteğe bağlı ve tek seferlik **100 TL** (yaklaşık $2) lisans ([Shopier](https://www.shopier.com/northwonder/54418032)), yalnızca geliştiricinin ek özelliklerini (**Arkadaşlar**, **Ortak Dinle**, **Bluetooth pil göstergesi** ve **uygulama içi otomatik güncelleyici**) açar. YouTube Music içeriği, reklam kaldırma veya Google hizmetleri için ücret alınmaz. Ücretli lisans, 30 günde bir yeni bir bilgisayara taşınabilir.
+- **Gizlilik özeti**: Bu bilgiler yalnızca deneme başlatılırsa gönderilir. Deneme başlatıldığında yerel cihaz kimliği ve Windows makine kimliğinden uygulamaya özel bir ön ekle üretilen SHA-256 özeti (ham makine kimliği bilgisayardan çıkmaz) yalnızca bilgisayar başına tek deneme izni için Supabase'e gönderilir ve deneme başlangıç/bitiş tarihiyle saklanır. Özet, deneme tekrar başlatılmasın diye süre sonunda da tutulur. Lisans alınmazsa deneme `@nick`'i, profili ve arkadaş listesi deneme bitiminden 90 gün sonra bir süre içinde silinir.
+- **Destek**: Yardım, lisans ve gizlilik talepleri için **support@northywonder.download** adresine yazabilirsiniz. Ayrıntılar için [TERMS.md](TERMS.md) ve [PRIVACY.md](PRIVACY.md) dosyalarına bakın.

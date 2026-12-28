@@ -704,6 +704,7 @@
       const proActBtn = el("button", { class: "ytm-fr-btn", type: "button", text: "" });
       const proFormRow = el("div", { class: "ytm-pro-row" }, [proKeyInput, proActBtn]);
       const proBuyBtn = el("button", { class: "ytm-pro-buy-btn", type: "button", text: "" });
+      const proTrialBtn = el("button", { class: "ytm-pro-trial-btn", type: "button", text: "" });
       const proMsg = el("div", { class: "ytm-pro-msg", text: "" });
       const proMasked = el("span", { class: "ytm-pro-masked", text: "" });
       const proRmBtn = el("button", { class: "ytm-pro-rm-btn", type: "button", text: "" });
@@ -714,6 +715,7 @@
           proStatusPill,
         ]),
         proDesc,
+        proTrialBtn,
         proFormRow,
         proBuyBtn,
         proActiveRow,
@@ -956,6 +958,7 @@
       // --- YT Wave Pro License Manager (Authoritative server-verified via Rust host) ---
       let proActiveMem = false;
       let proKeyMem = "";
+      let proTrialEnds = 0; // Unix seconds: 0 = no trial on this PC, in the past = used up
       let activeProMsgEl = null;
 
       function getProKey() {
@@ -963,6 +966,23 @@
       }
       function isProActive() {
         return proActiveMem && !!proKeyMem;
+      }
+      function isTrialActive() {
+        return isProActive() && proTrialEnds > 0;
+      }
+      function canStartTrial() {
+        return !isProActive() && (!proTrialEnds || proTrialEnds * 1000 > Date.now());
+      }
+      function trialDaysLeft() {
+        return Math.min(30, Math.max(1, Math.ceil((proTrialEnds * 1000 - Date.now()) / 86400000)));
+      }
+      function startProTrial(msgEl) {
+        activeProMsgEl = msgEl;
+        msgEl.className = "ytm-pro-msg";
+        msgEl.textContent = proText(loadSettings().lang).trialStarting;
+        if (window.ipc && window.ipc.postMessage) {
+          window.ipc.postMessage(JSON.stringify({ type: "pro_trial" }));
+        }
       }
       function maskProKey(k) {
         if (!k || k.length < 4) return "YTW-••••-••••-••••";
@@ -981,7 +1001,16 @@
           ? {
               free: "Free",
               active: "PRO Active ✓",
-              desc: "One-time $2 — Unlocks Friends Activity, Bluetooth Battery & One-Click Auto-Update.",
+              desc: "One-time $2 — Unlocks Friends, Listen Together, Bluetooth Battery & One-Click Auto-Update.",
+              trialBtn: "Try Pro free for 30 days",
+              trialNote: "The trial needs no card and no account, and it ends by itself.",
+              trialPill: (d) => "Trial: " + d + (d === 1 ? " day left" : " days left"),
+              trialOver: "Trial ended",
+              trialStarting: "Starting your trial…",
+              trialStarted: "Your 30-day Pro trial is on ✓",
+              trialEnded: "Your free trial has ended. A one-time license turns Pro back on and keeps your @nick and friends.",
+              trialUsed: "The free trial was already used on this PC.",
+              trialUnavailable: "The trial could not be started right now. Please try again later.",
               activate: "Activate",
               remove: "Remove",
               errEmpty: "Please enter a license key.",
@@ -995,7 +1024,16 @@
           : {
               free: "Ücretsiz",
               active: "PRO Aktif ✓",
-              desc: "Tek seferlik $2 — Friends Aktivitesi, Bluetooth Şarj ve Otomatik Güncellemeyi açar.",
+              desc: "Tek seferlik $2 — Arkadaşlar, Ortak Dinle, Bluetooth Şarj ve Otomatik Güncellemeyi açar.",
+              trialBtn: "Pro'yu 30 gün ücretsiz dene",
+              trialNote: "Deneme için kart ve hesap gerekmez, süresi dolunca kendiliğinden biter.",
+              trialPill: (d) => "Deneme: " + d + " gün kaldı",
+              trialOver: "Deneme bitti",
+              trialStarting: "Denemeniz başlatılıyor…",
+              trialStarted: "30 günlük Pro denemeniz başladı ✓",
+              trialEnded: "Ücretsiz denemeniz bitti. Tek seferlik lisansla Pro geri açılır, @nick ve arkadaşlarınız korunur.",
+              trialUsed: "Ücretsiz deneme bu bilgisayarda daha önce kullanılmış.",
+              trialUnavailable: "Deneme şu an başlatılamadı. Lütfen daha sonra tekrar deneyin.",
               activate: "Aktif Et",
               remove: "Kaldır",
               errEmpty: "Lütfen bir lisans anahtarı girin.",
@@ -1035,8 +1073,9 @@
         }
       }
 
-      window.__ytmProState = (active, key, status) => {
+      window.__ytmProState = (active, key, status, trialEnds) => {
         proActiveMem = !!active;
+        proTrialEnds = Number(trialEnds) || 0;
         proKeyMem = active ? (key || "") : "";
         const pt = proText(loadSettings().lang);
         if (status === "ok") {
@@ -1054,6 +1093,15 @@
           if (activeProMsgEl) { activeProMsgEl.className = "ytm-pro-msg err"; activeProMsgEl.textContent = pt.errNotFound; }
         } else if (status === "net_error") {
           if (activeProMsgEl) { activeProMsgEl.className = "ytm-pro-msg err"; activeProMsgEl.textContent = pt.errNet; }
+        } else if (status === "trial_started") {
+          if (activeProMsgEl) { activeProMsgEl.className = "ytm-pro-msg ok"; activeProMsgEl.textContent = pt.trialStarted; }
+        } else if (status === "trial_used" || status === "trial_unavailable") {
+          if (activeProMsgEl) { activeProMsgEl.className = "ytm-pro-msg err"; activeProMsgEl.textContent = status === "trial_used" ? pt.trialUsed : pt.trialUnavailable; }
+        } else if (status === "trial_ended" && active) {
+          // An old trial key was typed in while the current license works
+          if (activeProMsgEl) { activeProMsgEl.className = "ytm-pro-msg err"; activeProMsgEl.textContent = pt.trialOver; }
+        } else if (status === "trial_ended") {
+          document.querySelectorAll(".ytm-pro-msg").forEach((n) => { n.className = "ytm-pro-msg"; n.textContent = pt.trialEnded; });
         }
         emitProChange();
       };
@@ -1067,15 +1115,21 @@
       function renderProSettingsCard() {
         const pt = proText(loadSettings().lang);
         const active = isProActive();
-        proDesc.textContent = pt.desc;
+        const trial = isTrialActive();
+        proDesc.textContent = canStartTrial() ? pt.desc + " " + pt.trialNote : pt.desc;
+        proTrialBtn.textContent = pt.trialBtn;
+        proTrialBtn.style.display = canStartTrial() ? "inline-flex" : "none";
         proActBtn.textContent = pt.activate;
         proRmBtn.textContent = pt.remove;
         proBuyBtn.textContent = pt.buyBtn;
-        proStatusPill.textContent = active ? pt.active : pt.free;
+        proStatusPill.textContent = trial
+          ? pt.trialPill(trialDaysLeft())
+          : active ? pt.active : canStartTrial() ? pt.free : pt.trialOver;
         proStatusPill.classList.toggle("active", active);
-        proFormRow.style.display = active ? "none" : "flex";
-        proBuyBtn.style.display = active ? "none" : "inline-flex";
-        proActiveRow.style.display = active ? "flex" : "none";
+        // A trial can be turned into a license at any time
+        proFormRow.style.display = active && !trial ? "none" : "flex";
+        proBuyBtn.style.display = active && !trial ? "none" : "inline-flex";
+        proActiveRow.style.display = active && !trial ? "flex" : "none";
         if (active) proMasked.textContent = maskProKey(getProKey());
       }
       proListeners.push(renderProSettingsCard);
@@ -1089,6 +1143,7 @@
       });
       proActBtn.addEventListener("click", () => activateProKey(proKeyInput.value, proMsg));
       proBuyBtn.addEventListener("click", openShopier);
+      proTrialBtn.addEventListener("click", () => startProTrial(proMsg));
       proRmBtn.addEventListener("click", removeProKey);
       renderProSettingsCard();
 
@@ -1160,6 +1215,7 @@
         const frLockInput = el("input", { class: "ytm-input", placeholder: "YTW-XXXX-XXXX-XXXX" });
         const frLockBtn = el("button", { class: "ytm-fr-btn", type: "button", text: "Aktif Et" });
         const frLockBuyBtn = el("button", { class: "ytm-pro-buy-btn", type: "button", text: "" });
+        const frLockTrialBtn = el("button", { class: "ytm-pro-trial-btn", type: "button", text: "" });
         const frLockDesc = el("div", { class: "ytm-pro-desc", text: "" });
         const frLockMsg = el("div", { class: "ytm-pro-msg", text: "" });
         const frLockCard = el("div", { class: "ytm-pro-card", style: "display:none;" }, [
@@ -1170,6 +1226,7 @@
             ]),
           ]),
           frLockDesc,
+          frLockTrialBtn,
           el("div", { class: "ytm-pro-row" }, [frLockInput, frLockBtn]),
           frLockBuyBtn,
           frLockMsg,
@@ -1219,9 +1276,11 @@
         function renderFriendsProGate() {
           const active = isProActive();
           const pt = proText(loadSettings().lang);
-          frLockDesc.textContent = pt.desc;
+          frLockDesc.textContent = canStartTrial() ? pt.desc + " " + pt.trialNote : pt.desc;
           frLockBtn.textContent = pt.activate;
           frLockBuyBtn.textContent = pt.buyBtn;
+          frLockTrialBtn.textContent = pt.trialBtn;
+          frLockTrialBtn.style.display = canStartTrial() ? "inline-flex" : "none";
           frLockCard.style.display = active ? "none" : "flex";
           frNickCard.style.display = active ? "block" : "none";
           frAddCard.style.display = active ? "block" : "none";
@@ -1236,6 +1295,7 @@
         });
         frLockBtn.addEventListener("click", () => activateProKey(frLockInput.value, frLockMsg));
         frLockBuyBtn.addEventListener("click", openShopier);
+        frLockTrialBtn.addEventListener("click", () => startProTrial(frLockMsg));
         renderFriendsProGate();
 
         const sbHeaders = () => ({
@@ -1726,9 +1786,15 @@
         };
 
         let wasProForNick = false;
+        let nickKey = "";
         function syncNickWithLicense() {
           const nowPro = isProActive();
-          if (nowPro && !wasProForNick) {
+          // A license bought during the trial may have a nick of its own
+          const keyChanged = nowPro && wasProForNick && nickKey !== getProKey();
+          nickKey = getProKey();
+          if (keyChanged) {
+            requestNickSession("");
+          } else if (nowPro && !wasProForNick) {
             // Every page load runs this script again, so skip the request right after a sign-in
             let last = 0;
             try { last = Number(sessionStorage.getItem(NICK_SYNC_KEY)) || 0; } catch (_) {}

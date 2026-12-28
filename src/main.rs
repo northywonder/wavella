@@ -123,6 +123,7 @@ enum UserEvent {
     SetAudioDevice(String),
     RefreshAudioDevices,
     ProActivate(String),
+    ProTrial,
     ProRemove,
     /// Sign in to the Friends nick of the saved license (empty nick) or claim a new one
     NickSession { nick: String, secret: String, share: bool },
@@ -188,6 +189,8 @@ fn parse_ipc_message(body: &str) -> Option<UserEvent> {
     } else if body.contains("\"type\":\"pro_activate\"") {
         let key = extract_json_string(body, "key")?;
         Some(UserEvent::ProActivate(key))
+    } else if body.contains("\"type\":\"pro_trial\"") {
+        Some(UserEvent::ProTrial)
     } else if body.contains("\"type\":\"pro_remove\"") {
         Some(UserEvent::ProRemove)
     } else if body.contains("\"type\":\"nick_session\"") {
@@ -271,9 +274,19 @@ fn open_in_browser(url: &str) {
         .spawn();
 }
 
+/// End of the free Pro trial for the page (0 = none)
+fn trial_ends() -> u64 {
+    #[cfg(windows)]
+    return pro_license::trial_ends();
+    #[cfg(not(windows))]
+    0
+}
+
 #[cfg(windows)]
 mod pro_license {
-    use super::{extract_json_bool, extract_json_string, json_escape_str, UserEvent};
+    use super::{
+        extract_json_bool, extract_json_number, extract_json_string, json_escape_str, UserEvent,
+    };
     use std::os::windows::process::CommandExt;
     use std::path::PathBuf;
     use std::process::Command;
@@ -314,9 +327,43 @@ mod pro_license {
             .unwrap_or(0)
     }
 
+    /// End of the free trial in Unix seconds: 0 = no trial, in the past = trial used up.
+    /// Kept after the trial, so the app does not offer it again.
+    pub fn trial_ends() -> u64 {
+        std::fs::read_to_string(license_dir().join("pro.trial"))
+            .ok()
+            .and_then(|s| s.trim().parse::<u64>().ok())
+            .unwrap_or(0)
+    }
+
+    /// Every valid license answer says when its trial ends; paid licenses have no such date
+    fn save_trial_ends(body: &str) {
+        let path = license_dir().join("pro.trial");
+        match extract_json_number(body, "trial_ends") {
+            Some(ends) if ends > 0.0 => {
+                let _ = std::fs::write(path, (ends as u64).to_string());
+            }
+            _ => {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+
+    /// The server says the trial is over, whatever this PC's clock thinks
+    fn mark_trial_over() {
+        let ends = match trial_ends() {
+            0 => now_secs(),
+            t => t.min(now_secs()),
+        };
+        let _ = std::fs::write(license_dir().join("pro.trial"), ends.to_string());
+    }
+
     fn within_grace_period() -> bool {
         let ts = saved_verified_at();
-        ts > 0 && now_secs().saturating_sub(ts) <= OFFLINE_GRACE_SECS
+        let trial = trial_ends();
+        ts > 0
+            && now_secs().saturating_sub(ts) <= OFFLINE_GRACE_SECS
+            && (trial == 0 || now_secs() < trial)
     }
 
     pub fn save_key(key: &str) {
@@ -362,13 +409,17 @@ mod pro_license {
 
     /// `extra` is appended to the JSON arguments, e.g. `,"p_share":true`
     fn post_rpc_with(fn_name: &str, key: &str, dev: &str, extra: &str) -> Option<String> {
-        let url = format!("{}/rest/v1/rpc/{}", SB_URL, fn_name);
         let payload = format!(
             "{{\"p_key\":{},\"p_device_id\":{}{}}}",
             json_escape_str(key),
             json_escape_str(dev),
             extra
         );
+        post_payload(fn_name, &payload)
+    }
+
+    fn post_payload(fn_name: &str, payload: &str) -> Option<String> {
+        let url = format!("{}/rest/v1/rpc/{}", SB_URL, fn_name);
         let out = Command::new("curl.exe")
             .args([
                 "-sS",
@@ -383,7 +434,7 @@ mod pro_license {
                 "-H",
                 "Content-Type: application/json",
                 "-d",
-                &payload,
+                payload,
                 &url,
             ])
             .creation_flags(CREATE_NO_WINDOW)
@@ -393,6 +444,101 @@ mod pro_license {
             return None;
         }
         Some(String::from_utf8_lossy(&out.stdout).to_string())
+    }
+
+    /// SHA-256 of an app-specific prefix and Windows' machine id. Allows one trial per PC;
+    /// the machine id itself never leaves this PC.
+    fn machine_hash() -> Option<String> {
+        use windows::core::w;
+        use windows::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
+        use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+
+        let mut buf = [0u16; 128];
+        let mut size = std::mem::size_of_val(&buf) as u32;
+        let read = unsafe {
+            RegGetValueW(
+                HKEY_LOCAL_MACHINE,
+                w!("SOFTWARE\\Microsoft\\Cryptography"),
+                w!("MachineGuid"),
+                RRF_RT_REG_SZ,
+                None,
+                Some(buf.as_mut_ptr().cast()),
+                Some(&mut size),
+            )
+        };
+        if read.is_err() {
+            return None;
+        }
+        let len = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
+        let guid = String::from_utf16_lossy(&buf[..len]).trim().to_lowercase();
+        if guid.is_empty() {
+            return None;
+        }
+        let mut hash = [0u8; 32];
+        let text = format!("yt-wave-music/trial/v1:{}", guid);
+        unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, text.as_bytes(), &mut hash) }
+            .ok()
+            .ok()?;
+        Some(hash.iter().map(|b| format!("{:02x}", b)).collect())
+    }
+
+    /// Reports an error without turning off a license that works: during a trial
+    /// a mistyped key must not end the trial.
+    fn send_failure(proxy: &EventLoopProxy<UserEvent>, status: &'static str) {
+        let key = saved_key().filter(|_| within_grace_period());
+        let _ = proxy.send_event(UserEvent::ProVerified {
+            active: key.is_some(),
+            key: key.unwrap_or_default(),
+            status,
+        });
+    }
+
+    pub fn spawn_trial(proxy: EventLoopProxy<UserEvent>) {
+        let before = saved_key();
+        if before.is_some() && trial_ends() == 0 {
+            return; // a paid license needs no trial
+        }
+        std::thread::spawn(move || {
+            let Some(machine) = machine_hash() else {
+                send_failure(&proxy, "trial_unavailable");
+                return;
+            };
+            let payload = format!(
+                "{{\"p_device_id\":{},\"p_machine\":{}}}",
+                json_escape_str(&device_id()),
+                json_escape_str(&machine)
+            );
+            let Some(body) = post_payload("start_pro_trial", &payload) else {
+                send_failure(&proxy, "net_error");
+                return;
+            };
+            // A license entered while the request was running wins
+            if saved_key() != before {
+                return;
+            }
+            match (extract_json_bool(&body, "ok"), extract_json_string(&body, "key")) {
+                (Some(true), Some(key)) => {
+                    save_key(&key);
+                    save_trial_ends(&body);
+                    let _ = proxy.send_event(UserEvent::ProVerified {
+                        active: true,
+                        key,
+                        status: "trial_started",
+                    });
+                }
+                (Some(false), _) => {
+                    let status = match extract_json_string(&body, "error").as_deref() {
+                        Some("trial_used") => {
+                            mark_trial_over();
+                            "trial_used"
+                        }
+                        _ => "trial_unavailable",
+                    };
+                    send_failure(&proxy, status);
+                }
+                _ => send_failure(&proxy, "net_error"),
+            }
+        });
     }
 
     /// Verifies the saved key at startup and then once a day, because the app
@@ -408,8 +554,21 @@ mod pro_license {
         }
         std::thread::spawn(move || loop {
             let answered = saved_key().map_or(true, |key| verify(&proxy, key));
+            // Without a connection the trial still ends on time; the key stays for the next check
+            if !answered && trial_ends() > 0 && now_secs() >= trial_ends() {
+                let _ = proxy.send_event(UserEvent::ProVerified {
+                    active: false,
+                    key: String::new(),
+                    status: "trial_ended",
+                });
+            }
             // Started with Windows, the app is often faster than the network: try again soon
-            let wait = if answered { 24 * 60 * 60 } else { 5 * 60 };
+            let mut wait = if answered { 24 * 60 * 60 } else { 5 * 60 };
+            // Look again right after a trial ends
+            let left = trial_ends().saturating_sub(now_secs());
+            if left > 0 {
+                wait = wait.min(left + 5);
+            }
             std::thread::sleep(std::time::Duration::from_secs(wait));
         });
     }
@@ -428,6 +587,7 @@ mod pro_license {
         }
         if extract_json_bool(&body, "valid").unwrap_or(false) {
             save_key(&key);
+            save_trial_ends(&body);
             let _ = proxy.send_event(UserEvent::ProVerified {
                 active: true,
                 key,
@@ -435,10 +595,14 @@ mod pro_license {
             });
         } else {
             clear_key();
+            let trial_over = extract_json_string(&body, "reason").as_deref() == Some("trial_ended");
+            if trial_over {
+                mark_trial_over();
+            }
             let _ = proxy.send_event(UserEvent::ProVerified {
                 active: false,
                 key: String::new(),
-                status: "revoked",
+                status: if trial_over { "trial_ended" } else { "revoked" },
             });
         }
         true
@@ -498,7 +662,50 @@ mod pro_license {
 
     #[cfg(test)]
     mod tests {
-        use super::nick_session_result;
+        use super::super::{
+            extract_json_bool, extract_json_number, extract_json_string, parse_ipc_message,
+            UserEvent,
+        };
+        use super::{machine_hash, nick_session_result, post_payload, post_rpc};
+
+        #[test]
+        fn trial_button_reaches_the_app() {
+            assert!(matches!(
+                parse_ipc_message(r#"{"type":"pro_trial"}"#),
+                Some(UserEvent::ProTrial)
+            ));
+        }
+
+        #[test]
+        fn machine_hash_is_stable() {
+            let hash = machine_hash().expect("MachineGuid");
+            assert_eq!(hash.len(), 64);
+            assert!(hash.chars().all(|c| c.is_ascii_hexdigit()));
+            assert_eq!(Some(hash), machine_hash());
+        }
+
+        /// Needs the live server and leaves a trial row for a made-up PC behind
+        #[test]
+        #[ignore]
+        fn live_trial() {
+            let payload = format!(
+                r#"{{"p_device_id":"dev-livetest00000001","p_machine":"{}"}}"#,
+                "0123456789abcdef".repeat(4)
+            );
+            let body = post_payload("start_pro_trial", &payload).unwrap();
+            assert_eq!(extract_json_bool(&body, "ok"), Some(true), "{}", body);
+            let ends = extract_json_number(&body, "trial_ends").unwrap() as u64;
+            let days = (ends - super::now_secs()) as f64 / 86400.0;
+            assert!((29.9..30.1).contains(&days));
+            let key = extract_json_string(&body, "key").unwrap();
+            let body = post_rpc("verify_pro_license", &key, "dev-livetest00000001").unwrap();
+            assert_eq!(extract_json_bool(&body, "valid"), Some(true));
+            let body = post_rpc("activate_pro_license", &key, "dev-livetest00000002").unwrap();
+            assert_eq!(
+                extract_json_string(&body, "error").as_deref(),
+                Some("max_activations_reached")
+            );
+        }
 
         #[test]
         fn nick_session_outcomes() {
@@ -518,25 +725,18 @@ mod pro_license {
     pub fn spawn_activate(proxy: EventLoopProxy<UserEvent>, raw_key: String) {
         let key = raw_key.trim().to_uppercase();
         if key.is_empty() {
-            let _ = proxy.send_event(UserEvent::ProVerified {
-                active: false,
-                key: String::new(),
-                status: "empty",
-            });
+            send_failure(&proxy, "empty");
             return;
         }
         std::thread::spawn(move || {
             let dev = device_id();
             let Some(body) = post_rpc("activate_pro_license", &key, &dev) else {
-                let _ = proxy.send_event(UserEvent::ProVerified {
-                    active: false,
-                    key: String::new(),
-                    status: "net_error",
-                });
+                send_failure(&proxy, "net_error");
                 return;
             };
             if extract_json_bool(&body, "ok").unwrap_or(false) {
                 save_key(&key);
+                save_trial_ends(&body);
                 let _ = proxy.send_event(UserEvent::ProVerified {
                     active: true,
                     key,
@@ -546,13 +746,10 @@ mod pro_license {
                 let status = match extract_json_string(&body, "error").as_deref() {
                     Some("revoked") => "revoked",
                     Some("max_activations_reached") => "max_activations_reached",
+                    Some("trial_ended") => "trial_ended",
                     _ => "not_found",
                 };
-                let _ = proxy.send_event(UserEvent::ProVerified {
-                    active: false,
-                    key: String::new(),
-                    status,
-                });
+                send_failure(&proxy, status);
             }
         });
     }
@@ -3320,9 +3517,10 @@ fn main() -> wry::Result<()> {
                     }
                 }
                 let _ = webview.evaluate_script(&format!(
-                    "window.__ytmProState && window.__ytmProState({}, {}, 'sync');",
+                    "window.__ytmProState && window.__ytmProState({}, {}, 'sync', {});",
                     if pro_active { "true" } else { "false" },
-                    json_escape_str(&pro_key_cached)
+                    json_escape_str(&pro_key_cached),
+                    trial_ends()
                 ));
                 // Found before the page was ready, or the page was reloaded since
                 if let Some((ref ver, _, _)) = pending_update.as_ref().filter(|_| pro_active) {
@@ -3335,6 +3533,10 @@ fn main() -> wry::Result<()> {
             Event::UserEvent(UserEvent::ProActivate(key)) => {
                 #[cfg(windows)]
                 pro_license::spawn_activate(main_proxy_for_timer.clone(), key);
+            }
+            Event::UserEvent(UserEvent::ProTrial) => {
+                #[cfg(windows)]
+                pro_license::spawn_trial(main_proxy_for_timer.clone());
             }
             Event::UserEvent(UserEvent::NickSession { nick, secret, share }) => {
                 #[cfg(windows)]
@@ -3358,9 +3560,10 @@ fn main() -> wry::Result<()> {
                 pro_flag.store(false, std::sync::atomic::Ordering::Relaxed);
                 #[cfg(windows)]
                 win_int.update_battery_tooltip(None);
-                let _ = webview.evaluate_script(
-                    "window.__ytmSetBattery && window.__ytmSetBattery('', '', -1); window.__ytmHideUpdateBadge && window.__ytmHideUpdateBadge(); window.__ytmProState && window.__ytmProState(false, '', 'removed');",
-                );
+                let _ = webview.evaluate_script(&format!(
+                    "window.__ytmSetBattery && window.__ytmSetBattery('', '', -1); window.__ytmHideUpdateBadge && window.__ytmHideUpdateBadge(); window.__ytmProState && window.__ytmProState(false, '', 'removed', {});",
+                    trial_ends()
+                ));
                 let _ = mini_webview.evaluate_script(
                     "window.__setMiniBattery && window.__setMiniBattery('', '', -1);",
                 );
@@ -3390,10 +3593,11 @@ fn main() -> wry::Result<()> {
                     );
                 }
                 let _ = webview.evaluate_script(&format!(
-                    "window.__ytmProState && window.__ytmProState({}, {}, {});",
+                    "window.__ytmProState && window.__ytmProState({}, {}, {}, {});",
                     if pro_active { "true" } else { "false" },
                     json_escape_str(&pro_key_cached),
-                    json_escape_str(status)
+                    json_escape_str(status),
+                    trial_ends()
                 ));
             }
             Event::UserEvent(UserEvent::RefreshAudioDevices) => {

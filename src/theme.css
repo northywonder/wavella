@@ -771,6 +771,25 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   border-color: rgba(255, 107, 107, 0.35);
   color: #ff9c9c;
 }
+.ytm-pro-trial-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent-grad, linear-gradient(90deg, #ff5500, #1db954));
+  color: #0b0b0e;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+.ytm-pro-trial-btn:hover {
+  filter: brightness(1.1);
+}
 .ytm-pro-buy-btn {
   display: inline-flex;
   align-items: center;
