@@ -225,6 +225,34 @@ ytmusic-player-bar tp-yt-paper-slider .slider-knob-inner {
   background-color: var(--accent-green) !important;
 }
 
+/* New Miniplayer Bar (ytmusic-miniplayer) */
+ytmusic-miniplayer,
+ytmusic-miniplayer.ytMusicMiniPlayerHost {
+  background: var(--bg-player) !important;
+  backdrop-filter: blur(24px) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  border-top: 1px solid var(--border-subtle) !important;
+}
+
+ytmusic-miniplayer ytmusic-track-info .ytmusicTrackInfoThumbnailWrapper img {
+  border-radius: 6px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5) !important;
+}
+
+ytmusic-miniplayer input[type="range"].ytMusicMiniPlayerProgressBar {
+  accent-color: var(--accent-orange) !important;
+}
+
+ytmusic-miniplayer input[type="range"].ytMusicMiniPlayerProgressBar::-webkit-slider-thumb {
+  background-color: #ffffff !important;
+  border: 2px solid var(--accent-orange) !important;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.55) !important;
+}
+
+ytmusic-miniplayer input#slider.ytSliderShapeVerticalSlider {
+  accent-color: var(--accent-green) !important;
+}
+
 /* Subtle inline live equalizer inside player bar */
 #ytm-inline-eq {
   display: inline-flex;

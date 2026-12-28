@@ -103,7 +103,7 @@ No Rust, no Visual Studio, and no installer needed!
   - **Main window visible** → click tray icon to hide it to the tray.
   - **In tray** → 1st click opens the **Mini-Player**:
     - Smooth **draggable seek bar** with live scrubbing
-    - Elapsed time, **remaining time**, and total duration
+    - **Like button** and elapsed time, **remaining time**, and total duration
     - Smooth **marquee scrolling** for long song titles
     - Native Windows 11 hardware-accelerated rounded corners (`DWMWA_WINDOW_CORNER_PREFERENCE`)
     - Stays pinned on top until you click `✕` or click the tray icon again
@@ -121,6 +121,8 @@ No Rust, no Visual Studio, and no installer needed!
 | Next Track | `Ctrl + Alt + Right` |
 | Previous Track | `Ctrl + Alt + Left` |
 | Mute | `Ctrl + Alt + M` |
+| Volume Up | `Ctrl + Alt + Up` |
+| Volume Down | `Ctrl + Alt + Down` |
 | Toggle Mini-Player | `Ctrl + Alt + Y` |
 | Open Settings (In-App) | `Ctrl + ,` |
 

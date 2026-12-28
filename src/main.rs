@@ -29,6 +29,7 @@ struct MediaMessage {
     album: String,
     thumbnail: String,
     is_playing: bool,
+    liked: bool,
     current_time: u64,
     duration: u64,
     window_title: String,
@@ -40,6 +41,9 @@ const JS_AD_GUARD: &str = "if (document.querySelector('#movie_player.ad-showing'
 /// headset that sends Play while music is playing would stop it.
 const JS_PLAY: &str = "window.__ytmPlayback && window.__ytmPlayback('play');";
 const JS_PAUSE: &str = "window.__ytmPlayback && window.__ytmPlayback('pause');";
+const JS_NEXT: &str = "window.__ytmTrack && window.__ytmTrack('next');";
+const JS_PREV: &str = "window.__ytmTrack && window.__ytmTrack('prev');";
+const JS_MUTE: &str = "window.__ytmMute && window.__ytmMute();";
 const JS_TOGGLE: &str = "window.__ytmPlayback && window.__ytmPlayback('toggle');";
 
 #[derive(Debug, Clone)]
@@ -74,6 +78,8 @@ struct HotkeysConfig {
     prev: String,
     mute: String,
     mini: String,
+    vol_up: String,
+    vol_down: String,
 }
 
 impl Default for HotkeysConfig {
@@ -84,6 +90,8 @@ impl Default for HotkeysConfig {
             prev: "Ctrl+Alt+Left".to_string(),
             mute: "Ctrl+Alt+M".to_string(),
             mini: "Ctrl+Alt+Y".to_string(),
+            vol_up: "Ctrl+Alt+Up".to_string(),
+            vol_down: "Ctrl+Alt+Down".to_string(),
         }
     }
 }
@@ -130,6 +138,7 @@ fn parse_ipc_message(body: &str) -> Option<UserEvent> {
             album: extract_json_string(body, "album").unwrap_or_default(),
             thumbnail: extract_json_string(body, "thumbnail").unwrap_or_default(),
             is_playing: extract_json_bool(body, "is_playing").unwrap_or(false),
+            liked: extract_json_bool(body, "liked").unwrap_or(false),
             current_time: extract_json_number(body, "current_time").unwrap_or(0.0) as u64,
             duration: extract_json_number(body, "duration").unwrap_or(0.0) as u64,
             window_title: extract_json_string(body, "window_title").unwrap_or_default(),
@@ -156,6 +165,8 @@ fn parse_ipc_message(body: &str) -> Option<UserEvent> {
             prev: extract_json_string(body, "prev").unwrap_or_default(),
             mute: extract_json_string(body, "mute").unwrap_or_default(),
             mini: extract_json_string(body, "mini").unwrap_or_default(),
+            vol_up: extract_json_string(body, "vol_up").unwrap_or_default(),
+            vol_down: extract_json_string(body, "vol_down").unwrap_or_default(),
         }))
     } else if body.contains("\"type\":\"do_update\"") {
         Some(UserEvent::DoUpdate)
@@ -181,14 +192,15 @@ fn parse_ipc_message(body: &str) -> Option<UserEvent> {
         match cmd.as_str() {
             "show" => Some(UserEvent::ShowWindow),
             "hide" => Some(UserEvent::HideMiniPlayer),
+            "like" => Some(UserEvent::MediaCommand("window.__ytmLike && window.__ytmLike();")),
             "prev" => Some(UserEvent::MediaCommand(
-                "document.querySelector('.previous-button')?.click();",
+                JS_PREV,
             )),
             "play" => Some(UserEvent::MediaCommand(
                 JS_TOGGLE,
             )),
             "next" => Some(UserEvent::MediaCommand(
-                "document.querySelector('.next-button')?.click();",
+                JS_NEXT,
             )),
             _ => None,
         }
@@ -357,40 +369,48 @@ mod pro_license {
         Some(String::from_utf8_lossy(&out.stdout).to_string())
     }
 
-    pub fn spawn_verify_startup(proxy: EventLoopProxy<UserEvent>) {
-        let Some(key) = saved_key() else {
-            return;
-        };
+    /// Verifies the saved key at startup and then once a day, because the app
+    /// often stays open in the tray for weeks.
+    pub fn spawn_verifier(proxy: EventLoopProxy<UserEvent>) {
         // Keep paying Pro users unlocked during temporary offline / Supabase outages (up to 7 days)
-        if within_grace_period() {
+        if let Some(key) = saved_key().filter(|_| within_grace_period()) {
             let _ = proxy.send_event(UserEvent::ProVerified {
                 active: true,
-                key: key.clone(),
+                key,
                 status: "verified",
             });
         }
-        std::thread::spawn(move || {
-            let dev = device_id();
-            if let Some(body) = post_rpc("verify_pro_license", &key, &dev) {
-                let ok = extract_json_bool(&body, "ok").unwrap_or(false);
-                let valid = extract_json_bool(&body, "valid").unwrap_or(false);
-                if ok && valid {
-                    save_key(&key);
-                    let _ = proxy.send_event(UserEvent::ProVerified {
-                        active: true,
-                        key,
-                        status: "verified",
-                    });
-                } else if ok {
-                    clear_key();
-                    let _ = proxy.send_event(UserEvent::ProVerified {
-                        active: false,
-                        key: String::new(),
-                        status: "revoked",
-                    });
-                }
+        std::thread::spawn(move || loop {
+            if let Some(key) = saved_key() {
+                verify(&proxy, key);
             }
+            std::thread::sleep(std::time::Duration::from_secs(24 * 60 * 60));
         });
+    }
+
+    fn verify(proxy: &EventLoopProxy<UserEvent>, key: String) {
+        let Some(body) = post_rpc("verify_pro_license", &key, &device_id()) else {
+            return;
+        };
+        // The user may have removed or replaced the key while the request was running
+        if !extract_json_bool(&body, "ok").unwrap_or(false) || saved_key().as_ref() != Some(&key) {
+            return;
+        }
+        if extract_json_bool(&body, "valid").unwrap_or(false) {
+            save_key(&key);
+            let _ = proxy.send_event(UserEvent::ProVerified {
+                active: true,
+                key,
+                status: "verified",
+            });
+        } else {
+            clear_key();
+            let _ = proxy.send_event(UserEvent::ProVerified {
+                active: false,
+                key: String::new(),
+                status: "revoked",
+            });
+        }
     }
 
     pub fn spawn_activate(proxy: EventLoopProxy<UserEvent>, raw_key: String) {
@@ -657,6 +677,35 @@ mod bt_battery {
         }
     }
 
+    /// Picks the Bluetooth device that is also an audio output, so a paired
+    /// mouse or keyboard is never mistaken for the headset.
+    fn pick_headset_name(names: &str, outputs: &[(String, String, bool)]) -> Option<String> {
+        names
+            .lines()
+            .map(|n| n.replace(" - Find My", "").trim().to_string())
+            .find(|n| {
+                let lower = n.to_lowercase();
+                !n.is_empty() && outputs.iter().any(|(_, o, _)| o.to_lowercase().contains(&lower))
+            })
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn headset_name_skips_other_bluetooth_devices() {
+            let outputs = vec![(
+                "id".to_string(),
+                "Kulaklık (Mert's AirPods Pro - Find My)".to_string(),
+                true,
+            )];
+            let names = "MX Master 3\r\nMert's AirPods Pro - Find My\r\n";
+            assert_eq!(pick_headset_name(names, &outputs).as_deref(), Some("Mert's AirPods Pro"));
+            assert_eq!(pick_headset_name("MX Master 3\r\n", &outputs), None);
+        }
+    }
+
     fn wait_for_pro(flag: &std::sync::atomic::AtomicBool) {
         while !flag.load(std::sync::atomic::Ordering::Relaxed) {
             std::thread::sleep(std::time::Duration::from_secs(2));
@@ -671,31 +720,40 @@ mod bt_battery {
         let ble_state = Arc::new(Mutex::new(BleState::default()));
         let bt_name = Arc::new(Mutex::new(String::from("AirPods")));
 
-        // Fetch friendly connected Bluetooth headset name once in background (strips "- Find My")
+        // Look up the headset's friendly name whenever the audio devices change (strips "- Find My")
         let bt_name_init = bt_name.clone();
         let pro_flag_name = pro_flag.clone();
+        let audio_cache_name = audio_cache.clone();
         std::thread::spawn(move || {
+            let mut last_devices = Vec::new();
+            loop {
+            std::thread::sleep(std::time::Duration::from_secs(2));
             wait_for_pro(&pro_flag_name);
+            let devices = audio_cache_name.lock().map(|l| l.clone()).unwrap_or_default();
+            if devices == last_devices {
+                continue;
+            }
+            last_devices = devices;
             let output = Command::new("powershell.exe")
                 .args([
                     "-NoProfile",
                     "-WindowStyle",
                     "Hidden",
                     "-Command",
-                    "try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}; Get-PnpDevice -Status OK -Class Bluetooth -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'BTHENUM\\DEV_*' } | Select-Object -First 1 -ExpandProperty FriendlyName",
+                    "try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}; Get-PnpDevice -Status OK -Class Bluetooth -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'BTHENUM\\DEV_*' } | Select-Object -ExpandProperty FriendlyName",
                 ])
                 .creation_flags(CREATE_NO_WINDOW)
                 .output();
             if let Ok(out) = output {
                 if out.status.success() {
-                    let raw = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                    let cleaned = raw.replace(" - Find My", "").trim().to_string();
-                    if !cleaned.is_empty() {
+                    let names = String::from_utf8_lossy(&out.stdout);
+                    if let Some(name) = pick_headset_name(&names, &last_devices) {
                         if let Ok(mut guard) = bt_name_init.lock() {
-                            *guard = cleaned;
+                            *guard = name;
                         }
                     }
                 }
+            }
             }
         });
 
@@ -850,8 +908,14 @@ mod bt_battery {
 
             if watcher.Received(&handler).is_ok() {
                 let _ = watcher.Start();
+                let mut scanning = true;
                 loop {
                     std::thread::sleep(std::time::Duration::from_secs(1));
+                    let pro = pro_flag.load(std::sync::atomic::Ordering::Relaxed);
+                    if pro != scanning {
+                        let _ = if pro { watcher.Start() } else { watcher.Stop() };
+                        scanning = pro;
+                    }
                     let now_ms = now_unix_ms();
                     let dev_hint = ble_name_wd
                         .lock()
@@ -863,7 +927,7 @@ mod bt_battery {
                         .unwrap_or(false);
                     let became_stale = if let Ok(mut st) = ble_state_wd.lock() {
                         let timed_out = st.active && now_ms.saturating_sub(st.last_seen_ms) > BLE_STALE_MS;
-                        let ep_lost = st.active && !bt_ep_present;
+                        let ep_lost = st.active && !(bt_ep_present && pro);
                         if timed_out || ep_lost {
                             st.active = false;
                             st.last_sent.clear();
@@ -1050,10 +1114,33 @@ mod updater {
                 return;
             }
 
-            // Find browser_download_url ending with YT-Wave-Music.exe (fallback: ytm-desktop.exe)
-            // and extract GitHub's automatic SHA-256 digest if present
+            if let Some((url, sha256)) = find_release_exe(&body) {
+                let _ = proxy.send_event(UserEvent::UpdateAvailable {
+                    version: tag.clone(),
+                    url,
+                    sha256,
+                });
+                if manual {
+                    let _ = proxy.send_event(UserEvent::UpdateCheckResult {
+                        status: "available",
+                        version: tag,
+                    });
+                }
+            } else if manual {
+                // Tagged, but the executable has not been uploaded yet
+                let _ = proxy.send_event(UserEvent::UpdateCheckResult {
+                    status: "error",
+                    version: String::new(),
+                });
+            }
+        });
+    }
+
+    /// Finds the download URL of YT-Wave-Music.exe (fallback: ytm-desktop.exe)
+    /// and the SHA-256 digest GitHub publishes for that same asset.
+    fn find_release_exe(body: &str) -> Option<(String, String)> {
             let marker = "\"browser_download_url\":\"";
-            let mut rest = body.as_ref();
+            let mut rest = body;
             let mut exe_url: Option<String> = None;
             let mut exe_sha256: String = String::new();
             while let Some(idx) = rest.find(marker) {
@@ -1065,6 +1152,7 @@ mod updater {
                     let is_fallback = candidate.ends_with("ytm-desktop.exe") && exe_url.is_none();
                     if is_primary || is_fallback {
                         exe_url = Some(candidate.to_string());
+                        exe_sha256.clear();
                         // Look for "digest":"sha256:<64hex>" within the same asset JSON object
                         let d_marker = "\"digest\":\"sha256:";
                         let mut search_start = before_slice.len().saturating_sub(600);
@@ -1091,20 +1179,7 @@ mod updater {
                 }
             }
 
-            if let Some(url) = exe_url {
-                let _ = proxy.send_event(UserEvent::UpdateAvailable {
-                    version: tag.clone(),
-                    url,
-                    sha256: exe_sha256,
-                });
-                if manual {
-                    let _ = proxy.send_event(UserEvent::UpdateCheckResult {
-                        status: "available",
-                        version: tag,
-                    });
-                }
-            }
-        });
+            exe_url.map(|url| (url, exe_sha256))
     }
 
     fn file_sha256_hex(path: &std::path::Path) -> Option<String> {
@@ -1135,9 +1210,9 @@ mod updater {
             "$ErrorActionPreference = 'Stop'; $src = '{src}'; $dst = '{dst}'; $bak = \"$dst.bak\"; \
              Wait-Process -Id {pid} -Timeout 15 -ErrorAction SilentlyContinue; \
              Start-Sleep -Milliseconds 300; \
-             try {{ Copy-Item -LiteralPath $dst -Destination $bak -Force; \
+             $saved = $false; try {{ Copy-Item -LiteralPath $dst -Destination $bak -Force; $saved = $true; \
              Move-Item -LiteralPath $src -Destination $dst -Force }} \
-             catch {{ if (Test-Path -LiteralPath $bak) {{ Copy-Item -LiteralPath $bak -Destination $dst -Force }} }}; \
+             catch {{ if ($saved) {{ try {{ Copy-Item -LiteralPath $bak -Destination $dst -Force }} catch {{}} }} }}; \
              [void][Diagnostics.Process]::Start($dst)"
         )
     }
@@ -1220,6 +1295,81 @@ mod updater {
         fn versions_compare_numerically() {
             assert!(parse_semver("v1.10.0") > parse_semver("1.9.9"));
             assert_eq!(parse_semver("v1.4.0"), (1, 4, 0));
+        }
+
+        #[test]
+        fn release_asset_and_digest_belong_together() {
+            let (a, b) = ("a".repeat(64), "b".repeat(64));
+            let asset = |name: &str, digest: &str| {
+                format!(
+                    "{{\"digest\":{},\"browser_download_url\":\"https://x/{}\"}}",
+                    digest, name
+                )
+            };
+            let sha = |h: &str| format!("\"sha256:{}\"", h);
+            let body = format!(
+                "[{},{}]",
+                asset("ytm-desktop.exe", &sha(&a)),
+                asset("YT-Wave-Music.exe", &sha(&b))
+            );
+            assert_eq!(find_release_exe(&body), Some(("https://x/YT-Wave-Music.exe".into(), b)));
+            assert_eq!(find_release_exe("{\"assets\":[]}"), None);
+            // A missing digest is never filled in from the neighbouring asset
+            let body = format!(
+                "[{},{}]",
+                asset("other.zip", &sha(&a)),
+                asset("YT-Wave-Music.exe", "null")
+            );
+            assert_eq!(
+                find_release_exe(&body),
+                Some(("https://x/YT-Wave-Music.exe".into(), String::new()))
+            );
+        }
+
+        #[test]
+        fn swap_script_still_restarts_when_the_file_is_locked() {
+            let dir = std::env::temp_dir().join(format!("ytw-locked-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let sys = std::path::PathBuf::from(std::env::var("SystemRoot").unwrap()).join("System32");
+            let (src, dst) = (dir.join("new.exe"), dir.join("app.exe"));
+            std::fs::copy(sys.join("whoami.exe"), &src).unwrap();
+            std::fs::copy(sys.join("waitfor.exe"), &dst).unwrap();
+            // A running executable cannot be overwritten, neither by the update nor the rollback
+            let mut running = Command::new(&dst).args(["/t", "20", "YtwTestSignal"]).spawn().unwrap();
+            let script = swap_script(0, src.to_str().unwrap(), dst.to_str().unwrap());
+            let out = Command::new("powershell.exe")
+                .args(["-NoProfile", "-Command", &(script + "; 'STARTED'")])
+                .output()
+                .unwrap();
+            let _ = running.kill();
+            let _ = running.wait();
+            assert!(String::from_utf8_lossy(&out.stdout).contains("STARTED"));
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        #[test]
+        fn swap_script_never_restores_a_stale_backup() {
+            use std::os::windows::fs::OpenOptionsExt;
+            let dir = std::env::temp_dir().join(format!("ytw-stale-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let sys = std::path::PathBuf::from(std::env::var("SystemRoot").unwrap()).join("System32");
+            let (src, dst, bak) = (dir.join("new.exe"), dir.join("app.exe"), dir.join("app.exe.bak"));
+            std::fs::copy(sys.join("whoami.exe"), &src).unwrap();
+            std::fs::copy(sys.join("hostname.exe"), &dst).unwrap();
+            std::fs::write(&bak, b"left over from an older update").unwrap();
+            let current = std::fs::read(&dst).unwrap();
+            // Readable but not writable, so taking the new backup fails
+            let lock = std::fs::OpenOptions::new().read(true).share_mode(1).open(&bak).unwrap();
+            let script = swap_script(0, src.to_str().unwrap(), dst.to_str().unwrap());
+            let _ = Command::new("powershell.exe")
+                .args(["-NoProfile", "-Command", &script])
+                .output()
+                .unwrap();
+            drop(lock);
+            assert_eq!(std::fs::read(&dst).unwrap(), current);
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            let _ = std::fs::remove_dir_all(&dir);
         }
 
         #[test]
@@ -1326,6 +1476,10 @@ mod win_integration {
     const HK_PREV: i32 = 3003;
     const HK_MUTE: i32 = 3004;
     const HK_MINI: i32 = 3005;
+    const HK_VOL_UP: i32 = 3006;
+    const HK_VOL_DOWN: i32 = 3007;
+    const ALL_HOTKEYS: [i32; 7] =
+        [HK_PLAY_PAUSE, HK_NEXT, HK_PREV, HK_MUTE, HK_MINI, HK_VOL_UP, HK_VOL_DOWN];
 
     fn parse_hotkey_combo(combo: &str) -> Option<(HOT_KEY_MODIFIERS, u32)> {
         let trimmed = combo.trim();
@@ -1858,7 +2012,7 @@ mod win_integration {
         pub fn apply_hotkeys(&self, cfg: &HotkeysConfig) -> Vec<&'static str> {
             let mut failed = Vec::new();
             unsafe {
-                for id in [HK_PLAY_PAUSE, HK_NEXT, HK_PREV, HK_MUTE, HK_MINI] {
+                for id in ALL_HOTKEYS {
                     let _ = UnregisterHotKey(self.hwnd, id);
                 }
                 let is_en = LANG_IS_EN.load(Ordering::Relaxed);
@@ -1869,6 +2023,8 @@ mod win_integration {
                         (HK_PREV, "Previous", cfg.prev.as_str()),
                         (HK_MUTE, "Mute", cfg.mute.as_str()),
                         (HK_MINI, "Mini-Player", cfg.mini.as_str()),
+                        (HK_VOL_UP, "Volume Up", cfg.vol_up.as_str()),
+                        (HK_VOL_DOWN, "Volume Down", cfg.vol_down.as_str()),
                     ]
                 } else {
                     [
@@ -1877,6 +2033,8 @@ mod win_integration {
                         (HK_PREV, "Önceki", cfg.prev.as_str()),
                         (HK_MUTE, "Sessiz", cfg.mute.as_str()),
                         (HK_MINI, "Mini Oynatıcı", cfg.mini.as_str()),
+                        (HK_VOL_UP, "Sesi Aç", cfg.vol_up.as_str()),
+                        (HK_VOL_DOWN, "Sesi Kıs", cfg.vol_down.as_str()),
                     ]
                 };
                 for (id, label, combo) in entries {
@@ -1934,10 +2092,10 @@ mod win_integration {
                             SystemMediaTransportControlsButton::Play => Some(super::JS_PLAY),
                             SystemMediaTransportControlsButton::Pause => Some(super::JS_PAUSE),
                             SystemMediaTransportControlsButton::Next => {
-                                Some("document.querySelector('.next-button')?.click();")
+                                Some(super::JS_NEXT)
                             }
                             SystemMediaTransportControlsButton::Previous => {
-                                Some("document.querySelector('.previous-button')?.click();")
+                                Some(super::JS_PREV)
                             }
                             _ => None,
                         };
@@ -2167,7 +2325,7 @@ mod win_integration {
 
         pub fn cleanup(&self) {
             unsafe {
-                for id in [HK_PLAY_PAUSE, HK_NEXT, HK_PREV, HK_MUTE, HK_MINI] {
+                for id in ALL_HOTKEYS {
                     let _ = UnregisterHotKey(self.hwnd, id);
                 }
                 let nid = NOTIFYICONDATAW {
@@ -2330,15 +2488,21 @@ mod win_integration {
                     super::JS_TOGGLE,
                 )),
                 HK_NEXT => send_event(UserEvent::MediaCommand(
-                    "document.querySelector('.next-button')?.click();",
+                    super::JS_NEXT,
                 )),
                 HK_PREV => send_event(UserEvent::MediaCommand(
-                    "document.querySelector('.previous-button')?.click();",
+                    super::JS_PREV,
                 )),
                 HK_MUTE => send_event(UserEvent::MediaCommand(
-                    "document.querySelector('.volume')?.click();",
+                    super::JS_MUTE,
                 )),
                 HK_MINI => send_event(UserEvent::ToggleMiniPlayer),
+                HK_VOL_UP => send_event(UserEvent::MediaCommand(
+                    "window.__ytmVolume && window.__ytmVolume(5);",
+                )),
+                HK_VOL_DOWN => send_event(UserEvent::MediaCommand(
+                    "window.__ytmVolume && window.__ytmVolume(-5);",
+                )),
                 _ => {}
             }
             return LRESULT(0);
@@ -2370,13 +2534,13 @@ mod win_integration {
             if code == THBN_CLICKED {
                 match id {
                     THUMB_PREV => send_event(UserEvent::MediaCommand(
-                        "document.querySelector('.previous-button')?.click();",
+                        super::JS_PREV,
                     )),
                     THUMB_PLAY => send_event(UserEvent::MediaCommand(
                         super::JS_TOGGLE,
                     )),
                     THUMB_NEXT => send_event(UserEvent::MediaCommand(
-                        "document.querySelector('.next-button')?.click();",
+                        super::JS_NEXT,
                     )),
                     _ => {}
                 }
@@ -2388,10 +2552,10 @@ mod win_integration {
                         super::JS_TOGGLE,
                     )),
                     CMD_PREV => send_event(UserEvent::MediaCommand(
-                        "document.querySelector('.previous-button')?.click();",
+                        super::JS_PREV,
                     )),
                     CMD_NEXT => send_event(UserEvent::MediaCommand(
-                        "document.querySelector('.next-button')?.click();",
+                        super::JS_NEXT,
                     )),
                     CMD_SETTINGS => send_event(UserEvent::OpenSettings),
                     CMD_QUIT => send_event(UserEvent::QuitApp),
@@ -2609,7 +2773,7 @@ fn main() -> wry::Result<()> {
     );
 
     #[cfg(windows)]
-    pro_license::spawn_verify_startup(main_proxy_for_timer.clone());
+    pro_license::spawn_verifier(main_proxy_for_timer.clone());
 
     #[cfg(windows)]
     {
@@ -2659,11 +2823,12 @@ fn main() -> wry::Result<()> {
                 }
 
                 let mini_json = format!(
-                    "{{\"title\":{},\"artist\":{},\"thumbnail\":{},\"is_playing\":{},\"current_time\":{},\"duration\":{}}}",
+                    "{{\"title\":{},\"artist\":{},\"thumbnail\":{},\"is_playing\":{},\"liked\":{},\"current_time\":{},\"duration\":{}}}",
                     json_escape_str(&msg.title),
                     json_escape_str(&msg.artist),
                     json_escape_str(&msg.thumbnail),
-                    if msg.is_playing { "true" } else { "false" },
+                    msg.is_playing,
+                    msg.liked,
                     msg.current_time,
                     msg.duration
                 );
@@ -2671,7 +2836,7 @@ fn main() -> wry::Result<()> {
                     format!("window.__updateMini && window.__updateMini({});", mini_json);
                 // While the mini-player is hidden, skip the once-a-second progress updates
                 let mini_state =
-                    format!("{}\n{}\n{}\n{}", msg.title, msg.artist, msg.thumbnail, msg.is_playing);
+                    format!("{}\n{}\n{}\n{}\n{}", msg.title, msg.artist, msg.thumbnail, msg.is_playing, msg.liked);
                 if mini_visible || mini_state != last_mini_state {
                     last_mini_state = mini_state;
                     let _ = mini_webview.evaluate_script(&last_mini_script);

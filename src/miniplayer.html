@@ -233,6 +233,7 @@
 
     /* Perfectly Symmetrical Controls */
     .controls {
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -268,6 +269,22 @@
     .ctrl-btn.play:hover {
       background: var(--play-hover);
       transform: scale(1.06);
+    }
+    .ctrl-btn.like {
+      position: absolute;
+      right: 0;
+    }
+    .ctrl-btn.like svg path {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linejoin: round;
+    }
+    .ctrl-btn.like.liked {
+      color: var(--play-bg);
+    }
+    .ctrl-btn.like.liked svg path {
+      fill: currentColor;
     }
 
     /* Toast Mode: same window size, only large balanced album art + song info */
@@ -364,6 +381,11 @@
           <path d="M16 5h2v14h-2V5zM5 18l9.5-6L5 6v12z"/>
         </svg>
       </button>
+      <button class="ctrl-btn like" id="like-btn" title="Beğen" aria-pressed="false">
+        <svg width="18" height="18" viewBox="0 0 24 24">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+        </svg>
+      </button>
     </div>
   </div>
 
@@ -391,6 +413,8 @@
         prev: "Önceki",
         playPause: "Oynat / Duraklat",
         next: "Sonraki",
+        like: "Beğen",
+        unlike: "Beğeniyi kaldır",
         seek: "Konuma atlamak için tıklayın veya sürükleyin",
       },
       en: {
@@ -402,10 +426,22 @@
         prev: "Previous",
         playPause: "Play / Pause",
         next: "Next",
+        like: "Like",
+        unlike: "Unlike",
         seek: "Click or drag to seek",
       },
     };
     let currentLang = "tr";
+    let isLiked = false;
+
+    function updateLikeBtn() {
+      const btn = document.getElementById("like-btn");
+      if (!btn) return;
+      const t = I18N[currentLang];
+      btn.classList.toggle("liked", isLiked);
+      btn.setAttribute("aria-pressed", isLiked ? "true" : "false");
+      btn.title = isLiked ? t.unlike : t.like;
+    }
 
     window.__setMiniLang = function (lang) {
       currentLang = lang === "en" ? "en" : "tr";
@@ -419,6 +455,7 @@
       document.getElementById("prev-btn").title = t.prev;
       document.getElementById("play-btn").title = t.playPause;
       document.getElementById("next-btn").title = t.next;
+      updateLikeBtn();
       document.getElementById("seek-track").title = t.seek;
       const artistEl = document.getElementById("artist");
       if (artistEl && (artistEl.textContent === I18N.tr.waiting || artistEl.textContent === I18N.en.waiting || artistEl.textContent === I18N.tr.ready || artistEl.textContent === I18N.en.ready)) {
@@ -510,6 +547,8 @@
       }
       document.getElementById("play-icon").style.display = data.is_playing ? "none" : "block";
       document.getElementById("pause-icon").style.display = data.is_playing ? "block" : "none";
+      isLiked = Boolean(data.liked);
+      updateLikeBtn();
       const dur = data.duration || 0;
       const cur = data.current_time || 0;
       lastDuration = dur;
@@ -527,6 +566,7 @@
     document.getElementById("prev-btn").addEventListener("click", () => post({ type: "mini_cmd", cmd: "prev" }));
     document.getElementById("play-btn").addEventListener("click", () => post({ type: "mini_cmd", cmd: "play" }));
     document.getElementById("next-btn").addEventListener("click", () => post({ type: "mini_cmd", cmd: "next" }));
+    document.getElementById("like-btn").addEventListener("click", () => post({ type: "mini_cmd", cmd: "like" }));
 
     const track = document.getElementById("seek-track");
     const fill = document.getElementById("seek-fill");

@@ -127,7 +127,7 @@ fn run(rx: Receiver<Command>) {
 
         last_send = Some(Instant::now());
         let payload = activity_payload(wanted.as_ref());
-        if write_frame(f, 1, &payload).and_then(|_| read_frame(f)).is_ok() {
+        if write_frame(f, 1, &payload).and_then(|_| read_reply(f)).is_ok() {
             shown = wanted.clone();
         } else {
             pipe = None;
@@ -142,7 +142,7 @@ fn connect() -> Option<File> {
         let path = format!("\\\\.\\pipe\\discord-ipc-{}", i);
         let mut f = OpenOptions::new().read(true).write(true).open(path).ok()?;
         write_frame(&mut f, 0, &hello).ok()?;
-        read_frame(&mut f).ok()?;
+        read_reply(&mut f).ok()?;
         Some(f)
     })
 }
@@ -155,9 +155,15 @@ fn write_frame(f: &mut File, op: u32, payload: &str) -> std::io::Result<()> {
     f.write_all(&buf)
 }
 
-fn read_frame(f: &mut File) -> std::io::Result<()> {
+/// Reads one reply. Discord answers with opcode 2 (CLOSE) when it drops us,
+/// e.g. while it is shutting down; that must trigger a reconnect.
+fn read_reply(f: &mut impl Read) -> std::io::Result<()> {
+    const OP_CLOSE: u32 = 2;
     let mut hdr = [0u8; 8];
     f.read_exact(&mut hdr)?;
+    if u32::from_le_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]) == OP_CLOSE {
+        return Err(std::io::ErrorKind::ConnectionAborted.into());
+    }
     let len = u32::from_le_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]);
     if len > 1024 * 1024 {
         return Err(std::io::ErrorKind::InvalidData.into());
@@ -233,6 +239,14 @@ mod tests {
     fn text_is_kept_within_discord_limits() {
         assert_eq!(discord_text("X", "").chars().count(), 4); // 2 chars + quotes
         assert_eq!(discord_text(&"a".repeat(300), "").len(), 130);
+    }
+
+    #[test]
+    fn close_frame_is_an_error() {
+        let frame = |op: u8| [op, 0, 0, 0, 2, 0, 0, 0, b'{', b'}'];
+        assert!(read_reply(&mut &frame(1)[..]).is_ok());
+        assert!(read_reply(&mut &frame(2)[..]).is_err());
+        assert!(read_reply(&mut &frame(1)[..5]).is_err());
     }
 
     #[test]

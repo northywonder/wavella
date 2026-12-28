@@ -12,6 +12,8 @@
     prev: "Ctrl+Alt+Left",
     mute: "Ctrl+Alt+M",
     mini: "Ctrl+Alt+Y",
+    vol_up: "Ctrl+Alt+Up",
+    vol_down: "Ctrl+Alt+Down",
   };
 
   const I18N = {
@@ -39,6 +41,8 @@
       hkPrev: "Önceki Şarkı",
       hkMute: "Sessiz",
       hkMini: "Mini Oynatıcı Aç/Kapat",
+      hkVolUp: "Sesi Aç",
+      hkVolDown: "Sesi Kıs",
       hkUnbound: "Atanmadı",
       hkPressKey: "Tuşa basın…",
       hkSave: "Kısayolları Kaydet",
@@ -119,6 +123,8 @@
       hkPrev: "Previous Track",
       hkMute: "Mute",
       hkMini: "Toggle Mini-Player",
+      hkVolUp: "Volume Up",
+      hkVolDown: "Volume Down",
       hkUnbound: "Unbound",
       hkPressKey: "Press a key…",
       hkSave: "Save Hotkeys",
@@ -227,6 +233,8 @@
             prev: hk.prev || "",
             mute: hk.mute || "",
             mini: hk.mini || "",
+            vol_up: hk.vol_up || "",
+            vol_down: hk.vol_down || "",
           })
         );
       }
@@ -507,6 +515,8 @@
         { key: "prev", labelKey: "hkPrev" },
         { key: "mute", labelKey: "hkMute" },
         { key: "mini", labelKey: "hkMini" },
+        { key: "vol_up", labelKey: "hkVolUp" },
+        { key: "vol_down", labelKey: "hkVolDown" },
       ];
       const hkButtons = {};
       const hkLabelNodes = {};
@@ -1239,6 +1249,7 @@
             const rels = frData && frData.ok && Array.isArray(frData.friendships) ? frData.friendships : [];
             const profsAll = frData && frData.ok && Array.isArray(frData.profiles) ? frData.profiles : [];
             if (rels.length === 0) {
+              fBtn.classList.remove("has-invite");
               listEl.appendChild(el("div", { class: "ytm-fr-status", text: t.frEmpty }));
               return;
             }
@@ -1404,6 +1415,36 @@
         setInterval(() => {
           if (fPanel.classList.contains("open") && isProActive() && !document.hidden) refreshFriends();
         }, 15000);
+
+        // Background poll for incoming friend invites when the panel is closed (Pro only)
+        async function pollIncomingInvites() {
+          if (!isProActive() || fPanel.classList.contains("open") || document.hidden) return;
+          const s = loadSettings();
+          if (!s.friend_nick || !s.device_secret) return;
+          try {
+            const frRes = await fetch(`${BUILTIN_SB_URL}/rest/v1/rpc/get_my_friends`, {
+              method: "POST",
+              headers: sbHeaders(),
+              body: JSON.stringify({ p_nick: s.friend_nick, p_secret: s.device_secret }),
+            });
+            if (!frRes.ok) return;
+            const frData = await frRes.json().catch(() => null);
+            if (!frData || !frData.ok || !Array.isArray(frData.friendships)) return;
+            if (fPanel.classList.contains("open")) return;
+            const hasInvite = frData.friendships.some(
+              (r) => r.status === "pending" && r.addressee_nick === s.friend_nick
+            );
+            fBtn.classList.toggle("has-invite", hasInvite);
+          } catch (_) {}
+        }
+        setInterval(pollIncomingInvites, 120000);
+
+        let wasProForInvitePoll = isProActive();
+        proListeners.push(() => {
+          const nowPro = isProActive();
+          if (nowPro && !wasProForInvitePoll) pollIncomingInvites();
+          wasProForInvitePoll = nowPro;
+        });
 
         let lastPresenceSend = 0;
         let presenceTimer = null;
@@ -1699,10 +1740,36 @@
             return;
           }
           const rc = document.querySelector("ytmusic-player-bar .right-controls-buttons");
-          if (rc && aBtn.parentElement !== rc) {
-            rc.insertBefore(aBtn, rc.firstChild);
+          if (rc) {
+            if (aBtn.parentElement !== rc) {
+              rc.insertBefore(aBtn, rc.firstChild);
+            }
+            return;
+          }
+          const mini = document.querySelector("ytmusic-miniplayer");
+          if (!mini) return;
+          let container = null;
+          const likeVm = mini.querySelector("like-button-view-model");
+          if (likeVm) {
+            let cur = likeVm.parentElement;
+            while (cur && cur !== mini) {
+              const tag = (cur.tagName || "").toLowerCase();
+              if (!tag.includes("like") && !tag.includes("dislike") && cur.children.length >= 2) {
+                container = cur;
+                break;
+              }
+              cur = cur.parentElement;
+            }
+            if (!container && likeVm.parentElement && likeVm.parentElement !== mini) {
+              container = likeVm.parentElement;
+            }
+          }
+          if (!container) container = mini;
+          if (aBtn.parentElement !== container) {
+            container.appendChild(aBtn);
           }
         }
+        window.__ytmRefreshAudioBtn = mountAudioBtn;
         mountAudioBtn();
 
         let audioDevices = [];
@@ -1810,14 +1877,42 @@
   function injectInlineEq() {
     try {
       if (document.getElementById("ytm-inline-eq")) return;
-      const titleEl = document.querySelector("ytmusic-player-bar yt-formatted-string.title");
-      if (!titleEl || !titleEl.parentElement) return;
       const eq = el("span", { id: "ytm-inline-eq" }, [
         el("span"), el("span"), el("span"), el("span"),
       ]);
-      titleEl.parentElement.style.display = "flex";
-      titleEl.parentElement.style.alignItems = "center";
-      titleEl.parentElement.appendChild(eq);
+      const oldTitleEl = document.querySelector("ytmusic-player-bar yt-formatted-string.title");
+      if (oldTitleEl && oldTitleEl.parentElement) {
+        oldTitleEl.parentElement.style.display = "flex";
+        oldTitleEl.parentElement.style.alignItems = "center";
+        oldTitleEl.parentElement.appendChild(eq);
+        return;
+      }
+      const trackInfo = document.querySelector("ytmusic-miniplayer ytmusic-track-info");
+      if (!trackInfo) return;
+      const newTitleEl = trackInfo.querySelector(".ytmusicTrackInfoTitle");
+      if (newTitleEl) {
+        newTitleEl.style.display = "flex";
+        newTitleEl.style.alignItems = "center";
+        newTitleEl.appendChild(eq);
+        return;
+      }
+      const candidates = trackInfo.querySelectorAll(
+        "[class*='title' i], [class*='Title'], yt-formatted-string, [class*='Content' i] a, [class*='Content' i] span"
+      );
+      let miniTitleEl = null;
+      for (const node of candidates) {
+        if (!node.closest(".ytmusicTrackInfoThumbnailWrapper")) {
+          miniTitleEl = node;
+          break;
+        }
+      }
+      if (miniTitleEl && miniTitleEl.parentElement && trackInfo.contains(miniTitleEl.parentElement)) {
+        miniTitleEl.parentElement.style.display = "flex";
+        miniTitleEl.parentElement.style.alignItems = "center";
+        miniTitleEl.parentElement.appendChild(eq);
+      } else {
+        trackInfo.appendChild(eq);
+      }
     } catch (_) {}
   }
 
@@ -1845,11 +1940,15 @@
     } catch (_) {}
 
     if (!title) {
-      const titleEl = document.querySelector("ytmusic-player-bar yt-formatted-string.title, ytmusic-player-bar .title");
+      const titleEl = document.querySelector(
+        "ytmusic-player-bar yt-formatted-string.title, ytmusic-player-bar .title, ytmusic-miniplayer ytmusic-track-info [class*='title' i], ytmusic-miniplayer ytmusic-track-info [class*='Title'], ytmusic-miniplayer ytmusic-track-info yt-formatted-string"
+      );
       if (titleEl) title = titleEl.textContent.trim();
     }
     if (!artist) {
-      const bylineEl = document.querySelector("ytmusic-player-bar yt-formatted-string.byline, ytmusic-player-bar .byline");
+      const bylineEl = document.querySelector(
+        "ytmusic-player-bar yt-formatted-string.byline, ytmusic-player-bar .byline, ytmusic-miniplayer ytmusic-track-info [class*='byline' i], ytmusic-miniplayer ytmusic-track-info [class*='subtitle' i], ytmusic-miniplayer ytmusic-track-info [class*='artist' i]"
+      );
       if (bylineEl) {
         const parts = bylineEl.textContent.trim().split("•").map((s) => s.trim()).filter(Boolean);
         artist = parts[0] || "";
@@ -1857,7 +1956,9 @@
       }
     }
     if (!thumbnail) {
-      const thumbEl = document.querySelector("ytmusic-player-bar img.image");
+      const thumbEl = document.querySelector(
+        "ytmusic-player-bar img.image, ytmusic-miniplayer ytmusic-track-info .ytmusicTrackInfoThumbnailWrapper img, ytmusic-miniplayer img"
+      );
       if (thumbEl) thumbnail = thumbEl.getAttribute("src") || "";
     }
 
@@ -1879,7 +1980,8 @@
         }
       }
     } catch (_) {}
-    return { title, artist, album, thumbnail, isPlaying, currentTime, duration, videoId };
+    const liked = isTrackLiked();
+    return { title, artist, album, thumbnail, isPlaying, currentTime, duration, videoId, liked };
   }
 
   // --- Sleep timer (kept in sessionStorage so a page reload does not cancel it) ---
@@ -2059,6 +2161,7 @@
       }
       if (window.__ytmRefreshUpdateUI) window.__ytmRefreshUpdateUI();
       if (window.__ytmRefreshFriendsBtn) window.__ytmRefreshFriendsBtn();
+      if (window.__ytmRefreshAudioBtn) window.__ytmRefreshAudioBtn();
 
       const state = getMediaState();
       if (state.thumbnail) applyAmbientColor(state.thumbnail, curSettings.ambient_mode);
@@ -2094,6 +2197,7 @@
         is_playing: state.isPlaying,
         current_time: state.currentTime,
         duration: state.duration,
+        liked: Boolean(state.liked),
         window_title: windowTitle,
       });
 
@@ -2126,6 +2230,100 @@
   }
   window.__ytmPlayback = playback;
 
+  function adjustVolume(delta) {
+    try {
+      const step = Number(delta);
+      if (!Number.isFinite(step) || step === 0) return;
+      const p = document.querySelector("#movie_player");
+      if (!p || typeof p.getVolume !== "function" || typeof p.setVolume !== "function") return;
+      const cur = Number(p.getVolume());
+      const next = Math.max(0, Math.min(100, Math.round((Number.isFinite(cur) ? cur : 0) + step)));
+      if (step > 0 && typeof p.isMuted === "function" && p.isMuted() && typeof p.unMute === "function") {
+        p.unMute();
+      }
+      p.setVolume(next);
+      const slider = document.querySelector(
+        "ytmusic-player-bar #volume-slider, ytmusic-player-bar #expand-volume-slider, ytmusic-miniplayer input#slider"
+      );
+      if (slider) {
+        slider.value = next;
+      }
+    } catch (_) {}
+  }
+  window.__ytmVolume = adjustVolume;
+
+  function trackControl(dir) {
+    try {
+      if (dir !== "next" && dir !== "prev") return;
+      const btn = document.querySelector(dir === "prev" ? ".previous-button" : ".next-button");
+      if (btn) {
+        btn.click();
+        return;
+      }
+      const p = document.querySelector("#movie_player");
+      if (!p) return;
+      if (dir === "prev" && typeof p.previousVideo === "function") p.previousVideo();
+      else if (dir === "next" && typeof p.nextVideo === "function") p.nextVideo();
+    } catch (_) {}
+  }
+  window.__ytmTrack = trackControl;
+
+  function toggleMute() {
+    try {
+      const btn = document.querySelector(".volume");
+      if (btn) {
+        btn.click();
+        return;
+      }
+      const p = document.querySelector("#movie_player");
+      if (!p || typeof p.isMuted !== "function") return;
+      if (p.isMuted()) {
+        if (typeof p.unMute === "function") p.unMute();
+      } else {
+        if (typeof p.mute === "function") p.mute();
+      }
+    } catch (_) {}
+  }
+  window.__ytmMute = toggleMute;
+
+  function getLikeRenderer() {
+    return (
+      document.querySelector("ytmusic-player-bar ytmusic-like-button-renderer") ||
+      document.querySelector("ytmusic-miniplayer like-button-view-model")
+    );
+  }
+
+  function isTrackLiked() {
+    try {
+      const likeRenderer = getLikeRenderer();
+      if (!likeRenderer) return false;
+      if (likeRenderer.tagName && likeRenderer.tagName.toLowerCase() === "like-button-view-model") {
+        const btn = likeRenderer.querySelector("button[aria-pressed]");
+        return Boolean(btn && btn.getAttribute("aria-pressed") === "true");
+      }
+      return likeRenderer.getAttribute("like-status") === "LIKE";
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function toggleLike() {
+    try {
+      const likeRenderer = getLikeRenderer();
+      if (!likeRenderer) return;
+      if (likeRenderer.tagName && likeRenderer.tagName.toLowerCase() === "like-button-view-model") {
+        const btn = likeRenderer.querySelector("button[aria-pressed], button");
+        if (btn) btn.click();
+        return;
+      }
+      const btn = likeRenderer.querySelector(
+        "#button-shape-like button, .like button, button.like, tp-yt-paper-icon-button.like, yt-button-shape#button-shape-like button"
+      );
+      if (btn) btn.click();
+    } catch (_) {}
+  }
+  window.__ytmLike = toggleLike;
+
   function clickButton(selector) {
     const btn = document.querySelector(selector);
     if (btn) btn.click();
@@ -2147,17 +2345,17 @@
         case "ArrowRight":
           if (isTyping) break;
           e.preventDefault();
-          clickButton(".next-button");
+          trackControl("next");
           break;
         case "ArrowLeft":
           if (isTyping) break;
           e.preventDefault();
-          clickButton(".previous-button");
+          trackControl("prev");
           break;
         case "m":
         case "M":
           e.preventDefault();
-          clickButton(".volume");
+          toggleMute();
           break;
       }
     } else if (!isTyping && e.code === "Space") {
