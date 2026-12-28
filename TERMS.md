@@ -1,6 +1,6 @@
 # Wavella Pro — Terms of Service & License / Kullanım ve Lisans Koşulları
 
-*Last updated / Son güncelleme: 2026-12-28 (v2.1.0)*
+*Last updated / Son güncelleme: 2026-12-28 (v3.0.0)*
 
 ## English
 
@@ -9,7 +9,7 @@
    - **Friends list & friends' activity** (hosted on Supabase)
    - **Bluetooth / AirPods battery indicator** (local Windows BLE / PnP reader)
    - **In-app updates** (automatic update checks & in-app installation)
-   - Joining a Listen Together room as a **guest with a room code** is **free** in **v2.1.0 or later** and does not require Pro, a trial, a nickname, or a friend request.
+   - Joining a Listen Together room as a **guest with a room code** is **free** in **v3.0.0 or later** and does not require Pro, a trial, a nickname, or a friend request.
 2. **Not a YouTube Music Subscription**: Payment is **strictly NOT** for access to YouTube Music, copyrighted music/video content, ad removal, downloading, DRM bypass, or any Google LLC service. YouTube Music remains governed exclusively by Google's Terms of Service.
 3. **License, Free Trial & Activation**:
    - Each paid Pro license key is valid for personal use up to its configured device activation limit (default: **1 device**) and can be moved to a new PC once every 30 days. Keys are verified securely against the Supabase backend. Complimentary/gift keys may be issued by the author at any time.
@@ -31,7 +31,7 @@
    - **Arkadaş listesi ve arkadaş aktivitesi** (Supabase üzerinde barındırılır)
    - **Bluetooth / AirPods pil göstergesi** (yerel Windows BLE / PnP okuyucu)
    - **Uygulama içi güncellemeler** (otomatik sürüm kontrolü ve uygulama içi kurulum)
-   - **v2.1.0 veya sonraki** sürümlerde bir Ortak Dinle odasına **kodla misafir olarak katılmak ücretsizdir**; Pro, deneme, `@nick` veya arkadaşlık isteği gerekmez.
+   - **v3.0.0 veya sonraki** sürümlerde bir Ortak Dinle odasına **kodla misafir olarak katılmak ücretsizdir**; Pro, deneme, `@nick` veya arkadaşlık isteği gerekmez.
 2. **YouTube Music Aboneliği Değildir**: Ödeme **kesinlikle** YouTube Music erişimi, telifli içerik, reklam engelleme, indirme, DRM aşma veya herhangi bir Google LLC hizmeti için **değildir**. YouTube Music yalnızca Google'ın kendi Kullanım Koşullarına tabidir.
 3. **Lisans, Ücretsiz Deneme ve Aktivasyon**:
    - Her ücretli Pro lisans anahtarı, belirlenen cihaz aktivasyon limiti kadar (varsayılan: **1 cihaz**) kişisel kullanım içindir ve 30 günde bir yeni bir bilgisayara taşınabilir. Anahtarlar Supabase sunucusu üzerinde doğrulanır. Geliştirici tarafından ücretsiz/hediye anahtarlar verilebilir.

@@ -59,14 +59,14 @@
 
 ## Listen Together
 
-Listen to the same YouTube Music track with friends in real time. **Guests join free in v2.1.0 or later.**
+Listen to the same YouTube Music track with friends in real time. **Guests join free in v3.0.0 or later.**
 
 ![Wavella Listen Together host and invited guest view](docs/v170-listen-together.png)
 
 ### Join with a code (free for guests)
 
 1. The **host** needs **Wavella Pro** (paid or the 30-day free trial) and starts a room to get a **6-character room code**.
-2. A **guest** on **v2.1.0 or later** opens the **Friends** panel, chooses **Join with a code** (*Kodla katıl*), enters a name and the code, and joins. No Pro, no trial, no nickname, and no friend request needed.
+2. A **guest** on **v3.0.0 or later** opens the **Friends** panel, chooses **Join with a code** (*Kodla katıl*), enters a name and the code, and joins. No Pro, no trial, no nickname, and no friend request needed.
 3. Up to **5 guests by code** can join a room, plus up to **5 invited friends** as before.
 4. Only the host controls playback. Track changes, position, and play/pause stay synchronized. The code stops working when the room ends.
 
@@ -96,7 +96,7 @@ The device name and battery level appear in the top bar, the mini-player, and th
 
 On first start, the app uses **Turkish** on Turkish Windows systems and **English** everywhere else. You can switch live between **Turkish (`TR`)** and **English (`EN`)** in Settings without restarting. Choose between **Wave**, **Green**, and **Orange** accent themes, toggle dynamic album-art ambient colors, configure the sleep timer, rebind global hotkeys, manage **Discord Rich Presence**, and activate **Wavella Pro**.
 
-![Wavella settings panel with themes, language, hotkeys, and Pro options](docs/v210-settings.png)
+![Wavella settings panel with themes, language, hotkeys, and Pro options](docs/v300-settings.png)
 
 ---
 
@@ -134,7 +134,7 @@ No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 us
 | Global hotkeys, Windows media controls, tray & taskbar buttons | ✅ | ✅ |
 | Discord Rich Presence & audio output device switcher | ✅ | ✅ |
 | Sleep timer, audio compressor, window memory & `TR` / `EN` UI | ✅ | ✅ |
-| **Join Listen Together with a room code** *(v2.1.0+)* | ✅ | ✅ |
+| **Join Listen Together with a room code** *(v3.0.0+)* | ✅ | ✅ |
 | **Host Listen Together rooms** *(code for up to 5 guests + up to 5 invited friends)* | — | ✅ |
 | **Friends list & friends' activity** (`@nick` & live listening status) | — | ✅ |
 | **Bluetooth / AirPods battery indicator** | — | ✅ |
@@ -183,8 +183,8 @@ Global hotkeys work even when the app is minimized to the tray or behind full-sc
 - **Windows shell integration**: Native media controls via `SystemMediaTransportControls` (title, artist, album, cover art, seekable timeline), taskbar thumbnail buttons (`ITaskbarList3`), global hotkeys (`RegisterHotKey`), and audio output switching (`IMMDeviceEnumerator` + `IPolicyConfig`).
 - **Bluetooth battery indicator (Pro)**: Supports Apple AirPods / Beats via Windows WinRT BLE Proximity Pairing advertisements (`L` / `R` and charging case levels when broadcast) and standard Bluetooth headsets via Windows `cfgmgr32` device properties (no PowerShell polling). Battery clears when disconnected and is only shown for active Bluetooth audio outputs.
 - **Discord Rich Presence**: Optional local named-pipe client (`\\.\pipe\discord-ipc-0`) showing track, artist, album art, and elapsed/remaining time. Ads are skipped so Discord keeps the last real track.
-- **Friends & Listen Together**: Hosting Listen Together rooms and the Friends list/activity require Pro (or active trial): `@nick` linked to your license, friend requests with Accept / Decline / Cancel / Remove, retry on connection errors, privacy toggle (*"Share what I'm listening to"*), live timestamp/progress bar, pending request and invite counter badge, Windows background notification that opens Friends on click, and rooms for up to 5 guests by 6-character code (free in v2.1.0+) plus up to 5 invited friends with Pro/trial. Only the host controls playback.
-- **In-app updates (Pro) & v2.1.0 hardening**: Checks GitHub Releases at startup and once a day (retries every 15 minutes on network failure), verifies the SHA-256 digest from the release metadata before replacing the binary, and restarts automatically. v2.1.0 includes safer in-app updates, fewer background requests, and keeps license data hidden from other programs on the PC while it is being checked.
+- **Friends & Listen Together**: Hosting Listen Together rooms and the Friends list/activity require Pro (or active trial): `@nick` linked to your license, friend requests with Accept / Decline / Cancel / Remove, retry on connection errors, privacy toggle (*"Share what I'm listening to"*), live timestamp/progress bar, pending request and invite counter badge, Windows background notification that opens Friends on click, and rooms for up to 5 guests by 6-character code (free in v3.0.0+) plus up to 5 invited friends with Pro/trial. Only the host controls playback.
+- **In-app updates (Pro) & v3.0.0 hardening**: Checks GitHub Releases at startup and once a day (retries every 15 minutes on network failure), verifies the SHA-256 digest from the release metadata before replacing the binary, and restarts automatically. v3.0.0 includes safer in-app updates, fewer background requests, and keeps license data hidden from other programs on the PC while it is being checked.
 
 </details>
 
@@ -196,7 +196,7 @@ In **v1.7.0**, hardware-accelerated GPU rendering is enabled for WebView2 so scr
 
 - **Memory usage**: Approximately **590 MB** total private memory during active music playback (with GPU memory capped via `--force-gpu-mem-available-mb=96`).
 - **Background behavior**: When minimized or hidden to the tray, the app lowers WebView2 memory usage level and trims the working set periodically.
-- **Less background traffic (v2.1.0)**: Fewer background requests than earlier versions.
+- **Less background traffic (v3.0.0)**: Fewer background requests than earlier versions.
 
 ---
 
@@ -209,7 +209,7 @@ No. It displays the official `https://music.youtube.com` web app and does not bl
 No. You can use it with either a free or Premium account, and YouTube Music's own rules and limitations apply.
 
 **Do my friends need Pro to join Listen Together?**
-No. In **v2.1.0 or later**, guests join free using the host's 6-character room code (**Friends → Join with a code** / *Kodla katıl*). Only the host needs Pro (or the 30-day free trial). Guests do not need Pro, a trial, a nickname, or a friend request. Friends with Pro can still be invited from the friends list.
+No. In **v3.0.0 or later**, guests join free using the host's 6-character room code (**Friends → Join with a code** / *Kodla katıl*). Only the host needs Pro (or the 30-day free trial). Guests do not need Pro, a trial, a nickname, or a friend request. Friends with Pro can still be invited from the friends list.
 
 **Why does Windows SmartScreen show a warning?**
 The executable is an open-source, unsigned binary. Windows SmartScreen warns about apps without a paid code-signing certificate. Click **More info → Run anyway** if you trust the release downloaded from this repository.
@@ -229,7 +229,7 @@ You can move a paid Pro license to a new PC once every **30 days** (a free trial
 
 - **Local Google session**: When you sign in to `https://music.youtube.com`, your cookies and browser storage stay on your computer in `%LOCALAPPDATA%\ytm-desktop\webview`. Your Google password and email are not read or uploaded by this app.
 - **Local preferences**: Theme, language, hotkeys, and window placement are stored locally.
-- **Pro license verification (Supabase)**: Activating or verifying a **Wavella Pro** key sends your license key and a local device ID to **Supabase** solely to verify the license and enforce device limits. In v2.1.0+, license data is no longer visible to other programs on the PC while it is being checked.
+- **Pro license verification (Supabase)**: Activating or verifying a **Wavella Pro** key sends your license key and a local device ID to **Supabase** solely to verify the license and enforce device limits. In v3.0.0+, license data is no longer visible to other programs on the PC while it is being checked.
 - **Optional 30-day free trial (Supabase)**: This information is sent only when you start a trial. Starting a trial sends the local device ID and a SHA-256 hash made from Windows' machine ID with an app-specific prefix (the raw machine ID never leaves your PC), used only to allow one trial per PC. It is stored in Supabase with the trial's start and end dates, and the hash is kept after the trial so it cannot be started again. A trial's `@nick`, profile, and friends list are deleted some time after 90 days past the trial end if no license was bought.
 - **Optional Friends & Listen Together (Supabase)**: Only when you are a Pro or trial user and create a `@nick`, your `@nick`, online status, and — if sharing is turned on — your currently playing track (title, artist, public artwork URL, play/pause state) are sent to **Supabase** (`eu-central-1`). You can turn off *"Share what I'm listening to"* anytime in the Friends panel. While you are in a **Listen Together** room, its current track, playback position, and member list are also stored there so everyone stays in sync, even if activity sharing is off.
 - **Joining Listen Together by code (Supabase)**: When a guest joins with a room code, Supabase stores the entered display name, a hashed random secret, and the guest's last-seen time while in the room. This data is deleted when the room ends or shortly after leaving.
@@ -301,14 +301,14 @@ This project is an independent, unofficial open-source project and is **not** af
 
 ### Öne çıkan özellikler
 
-- **Ortak Dinle (misafirler için ücretsiz)**: Oda sahibi **Wavella Pro** (ücretli veya 30 günlük ücretsiz deneme) ile 6 karakterli bir oda kodu alır. **v2.1.0 veya sonraki** sürümdeki bir misafir, **Arkadaşlar** panelinden **Kodla katıl** seçeneğine girip bir ad ve kod yazar; Pro, deneme, `@nick` veya arkadaşlık isteği gerekmez. Kodla en fazla **5 misafir**, ek olarak önceki gibi en fazla **5 davetli arkadaş** katılabilir. Pro sahibi arkadaşlar listeden davet edilmeye devam edilebilir. Oynatmayı yalnızca oda sahibi yönetir; oda bitince kod geçersiz olur.
+- **Ortak Dinle (misafirler için ücretsiz)**: Oda sahibi **Wavella Pro** (ücretli veya 30 günlük ücretsiz deneme) ile 6 karakterli bir oda kodu alır. **v3.0.0 veya sonraki** sürümdeki bir misafir, **Arkadaşlar** panelinden **Kodla katıl** seçeneğine girip bir ad ve kod yazar; Pro, deneme, `@nick` veya arkadaşlık isteği gerekmez. Kodla en fazla **5 misafir**, ek olarak önceki gibi en fazla **5 davetli arkadaş** katılabilir. Pro sahibi arkadaşlar listeden davet edilmeye devam edilebilir. Oynatmayı yalnızca oda sahibi yönetir; oda bitince kod geçersiz olur.
 - **Akıcı arayüz**: Donanım hızlandırmalı çizim sayesinde yüksek yenileme hızlı ekranlarda kaydırma akıcıdır (v1.7.0'da çalarken yaklaşık 590 MB toplam özel bellek; 240 Hz test PC'sinde ölçüldü).
 - **Mini oynatıcı ve bildirim**: Sistem tepsisindeyken tek tıkla (veya `Ctrl + Alt + Y` ile) üstte kalan mini oynatıcı açılır; arka planda şarkı değişince odak çalmayan 3 saniyelik bildirim görünür.
 - **Arkadaşlar ve bildirim sayacı**: `@nick` ile arkadaşlarınızın ne dinlediğini görün; bekleyen arkadaşlık istekleri ve Ortak Dinle davetleri tek sayaçla gösterilir, pencere arka plandayken Windows bildirimi gelir.
 - **Bluetooth / AirPods pil göstergesi (Pro)**: Bağlı kulaklıkların pil yüzdesi (AirPods/Beats için `L` / `R` ve yayınlanıyorsa kutu pili dahil) üst çubukta, mini oynatıcıda ve tepsi ipucunda gösterilir.
 - **Windows entegrasyonu**: Sistem tepsisi, görev çubuğu düğmeleri, Windows medya kartı, küresel kısayollar, ses çıkış değiştirici ve isteğe bağlı Discord Rich Presence.
 - **Dil ve tema**: İlk açılışta Türkçe sistemlerde Türkçe, diğer tüm sistemlerde İngilizce açılır; **Ayarlar**'dan yeniden başlatmadan `TR` / `EN` ve `Wave` / `Yeşil` / `Turuncu` temaları değiştirilebilir.
-- **v2.1.0 iyileştirmeleri**: WebView2 eksikse uygulama bunu bildirir. Daha güvenli uygulama içi güncellemeler, daha az arka plan isteği ve lisans doğrulaması sırasında lisans verilerinin bilgisayardaki diğer programlara görünmemesi sağlanmıştır.
+- **v3.0.0 iyileştirmeleri**: WebView2 eksikse uygulama bunu bildirir. Daha güvenli uygulama içi güncellemeler, daha az arka plan isteği ve lisans doğrulaması sırasında lisans verilerinin bilgisayardaki diğer programlara görünmemesi sağlanmıştır.
 
 ### Kurulum
 
