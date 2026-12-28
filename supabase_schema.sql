@@ -1,4 +1,4 @@
--- YT Wave Music — Production Supabase Schema (Zero Public Access — Hashed Secrets + Verified RPCs)
+-- Wavella — Production Supabase Schema (Zero Public Access — Hashed Secrets + Verified RPCs)
 
 -- 1. Profiles (NO public SELECT/INSERT/UPDATE/DELETE; NO device_secret column)
 create table if not exists public.profiles (
@@ -1023,7 +1023,7 @@ grant execute on function public.activate_pro_license(text, text) to anon, authe
 grant execute on function public.verify_pro_license(text, text) to anon, authenticated;
 grant execute on function public.nick_session(text, text, text, text, boolean) to anon, authenticated;
 
--- YT Wave Music — Operations migration (safe to run multiple times)
+-- Wavella — Operations migration (safe to run multiple times)
 --
 -- 1. Daily in-database backup via pg_cron into a private schema.
 --    IMPORTANT: This protects against wrong deletes or accidental updates inside

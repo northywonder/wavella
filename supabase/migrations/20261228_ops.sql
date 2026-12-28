@@ -1,4 +1,4 @@
--- YT Wave Music — Operations migration (safe to run multiple times)
+-- Wavella — Operations migration (safe to run multiple times)
 --
 -- 1. Daily in-database backup via pg_cron into a private schema.
 --    IMPORTANT: This protects against wrong deletes or accidental updates inside

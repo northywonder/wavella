@@ -14,6 +14,7 @@
   let draftGuestName = null;
   let draftJoinCode = "";
   let copiedUntil = 0;
+  let copiedKind = "";
   let lastRole = "none";
 
   function getLang() {
@@ -96,6 +97,7 @@
     const en = window.__ytmI18n && window.__ytmI18n.strings && window.__ytmI18n.strings.en;
     showNotice("error", en && en["lt_" + key] ? key : "err_generic");
   }
+  window.__ytmHandleListenResult = handleActionResult;
 
   function callApi(method, args) {
     const api = window.__ytmListen;
@@ -276,6 +278,32 @@
     ]);
   }
 
+  function copyText(text) {
+    const fallback = () => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "-9999px";
+        ta.style.left = "-9999px";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return Boolean(ok);
+      } catch (_) {
+        return false;
+      }
+    };
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      return navigator.clipboard.writeText(text).then(() => true, () => fallback());
+    }
+    return Promise.resolve(fallback());
+  }
+
   function buildHostCodeSection(joinCode, pending) {
     if (!joinCode) {
       const getBtn = el("button", {
@@ -287,25 +315,41 @@
       getBtn.addEventListener("click", () => callApi("getRoomCode"));
       return el("div", { class: "ytm-lt-code-actions" }, [getBtn]);
     }
-    const isCopied = Date.now() < copiedUntil;
+    const isInviteCopied = Date.now() < copiedUntil && copiedKind === "invite";
+    const isCodeCopied = Date.now() < copiedUntil && copiedKind === "code";
+    const doCopy = (text, kind) => {
+      copyText(text).then((ok) => {
+        if (!ok) {
+          copiedUntil = 0;
+          copiedKind = "";
+          showNotice("error", "err_copy_failed");
+          return;
+        }
+        copiedUntil = Date.now() + 2500;
+        copiedKind = kind;
+        renderAll();
+        setTimeout(() => renderAll(), 2600);
+      });
+    };
     const copyBtn = el("button", {
       type: "button",
       class: "ytm-fr-btn ytm-lt-btn-sm ytm-lt-copy-btn",
-      text: isCopied ? t("copied") : t("copyInvite"),
+      text: isInviteCopied ? t("copied") : t("copyInvite"),
       disabled: pending,
     });
-    copyBtn.addEventListener("click", () => {
-      const msg = t("inviteCopyText", { code: joinCode });
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-        navigator.clipboard.writeText(msg).catch(() => {});
-      }
-      copiedUntil = Date.now() + 2500;
-      renderAll();
-      setTimeout(() => renderAll(), 2600);
+    copyBtn.addEventListener("click", () => doCopy(t("inviteCopyText", { code: joinCode }), "invite"));
+
+    const copyCodeBtn = el("button", {
+      type: "button",
+      class: "ytm-fr-btn ghost ytm-lt-btn-sm ytm-lt-copy-code-btn",
+      text: isCodeCopied ? t("copied") : t("copyCode"),
+      disabled: pending,
     });
+    copyCodeBtn.addEventListener("click", () => doCopy(joinCode, "code"));
+
     return el("div", { class: "ytm-lt-code-box" }, [
       el("div", { class: "ytm-lt-code-value", text: joinCode }),
-      copyBtn,
+      el("div", { class: "ytm-lt-code-btns" }, [copyBtn, copyCodeBtn]),
     ]);
   }
 
@@ -385,7 +429,7 @@
     const isCodeGuest = Boolean(state && state.isCodeGuest);
     const role = (state && state.role) || "none";
     const joinCode = String((state && state.joinCode) || "");
-    const copied = Date.now() < copiedUntil;
+    const copied = Date.now() < copiedUntil ? copiedKind : "";
     const snapshot = JSON.stringify({
       lang,
       enabled,

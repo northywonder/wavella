@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /join.html
+
+Sitemap: https://northywonder.github.io/wavella/sitemap.xml

@@ -392,13 +392,18 @@
 
 .ytm-lt-code-box {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
   padding: 8px 10px;
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.05);
+}
+
+.ytm-lt-code-btns {
+  display: flex;
+  gap: 6px;
 }
 
 .ytm-lt-code-value {
@@ -415,7 +420,10 @@
   unicode-bidi: isolate;
 }
 
-.ytm-lt-copy-btn {
+.ytm-lt-copy-btn,
+.ytm-lt-copy-code-btn {
   height: 28px;
   padding: 0 10px;
+  flex: 1;
+  justify-content: center;
 }

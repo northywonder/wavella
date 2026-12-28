@@ -66,7 +66,7 @@ Listen to the same YouTube Music track with friends in real time. **Guests join 
 ### Join with a code (free for guests)
 
 1. The **host** needs **Wavella Pro** (paid or the 30-day free trial) and starts a room to get a **6-character room code**.
-2. A **guest** on **v3.0.0 or later** opens the **Friends** panel, chooses **Join with a code** (*Kodla katıl*), enters a name and the code, and joins. No Pro, no trial, no nickname, and no friend request needed.
+2. A **guest** on **v3.0.0 or later** opens the **Friends** panel, chooses **Join with a code** (*Kodla katıl*), enters a name and the code, and joins — or in **v4.1.0+** opens the host's invite link (`https://northywonder.github.io/wavella/join.html#CODE` / `wavella://join/CODE`) and confirms. No Pro, no trial, no nickname, and no friend request needed.
 3. Up to **5 guests by code** can join a room, plus up to **5 invited friends** as before.
 4. Only the host controls playback. Track changes, position, and play/pause stay synchronized. The code stops working when the room ends.
 
@@ -139,7 +139,7 @@ No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 us
 | Mini-player & 3-second track-change notification | ✅ | ✅ |
 | Global hotkeys, Windows media controls, tray & taskbar buttons | ✅ | ✅ |
 | Discord Rich Presence & audio output device switcher | ✅ | ✅ |
-| Sleep timer, audio compressor, window memory & `TR` / `EN` UI | ✅ | ✅ |
+| Sleep timer, audio compressor, window memory & 12-language UI | ✅ | ✅ |
 | **Join Listen Together with a room code** *(v3.0.0+)* | ✅ | ✅ |
 | **Host Listen Together rooms** *(code for up to 5 guests + up to 5 invited friends)* | — | ✅ |
 | **Friends list & friends' activity** (`@nick` & live listening status) | — | ✅ |
@@ -201,7 +201,7 @@ Global hotkeys work even when the app is minimized to the tray or behind full-sc
 In **v1.7.0**, hardware-accelerated GPU rendering is enabled for WebView2 so scrolling stays smooth on high-refresh-rate displays (measured on a 240 Hz test PC).
 
 - **Memory usage**: Approximately **590 MB** total private memory during active music playback (with GPU memory capped via `--force-gpu-mem-available-mb=96`).
-- **Background behavior**: When minimized or hidden to the tray, the app lowers WebView2 memory usage level and trims the working set periodically.
+- **Background behavior**: When minimized or hidden to the tray, the app lowers WebView2 memory usage level and throttles background DOM updates without affecting playback, Listen Together sync, or Discord status.
 - **Less background traffic (v3.0.0)**: Fewer background requests than earlier versions.
 
 ---
@@ -307,7 +307,7 @@ This project is an independent, unofficial open-source project and is **not** af
 
 ### Öne çıkan özellikler
 
-- **Ortak Dinle (misafirler için ücretsiz)**: Oda sahibi **Wavella Pro** (ücretli veya 30 günlük ücretsiz deneme) ile 6 karakterli bir oda kodu alır. **v3.0.0 veya sonraki** sürümdeki bir misafir, **Arkadaşlar** panelinden **Kodla katıl** seçeneğine girip bir ad ve kod yazar; Pro, deneme, `@nick` veya arkadaşlık isteği gerekmez. Kodla en fazla **5 misafir**, ek olarak önceki gibi en fazla **5 davetli arkadaş** katılabilir. Pro sahibi arkadaşlar listeden davet edilmeye devam edilebilir. Oynatmayı yalnızca oda sahibi yönetir; oda bitince kod geçersiz olur.
+- **Ortak Dinle (misafirler için ücretsiz)**: Oda sahibi **Wavella Pro** (ücretli veya 30 günlük ücretsiz deneme) ile 6 karakterli bir oda kodu alır. **v3.0.0 veya sonraki** sürümdeki bir misafir, **Arkadaşlar** panelinden **Kodla katıl** seçeneğine girip bir ad ve kod yazar — veya **v4.1.0+** ile davet bağlantısını (`https://northywonder.github.io/wavella/join.html#KOD` / `wavella://join/KOD`) açıp onaylar; Pro, deneme, `@nick` veya arkadaşlık isteği gerekmez. Kodla en fazla **5 misafir**, ek olarak önceki gibi en fazla **5 davetli arkadaş** katılabilir. Pro sahibi arkadaşlar listeden davet edilmeye devam edilebilir. Oynatmayı yalnızca oda sahibi yönetir; oda bitince kod geçersiz olur.
 - **Akıcı arayüz**: Donanım hızlandırmalı çizim sayesinde yüksek yenileme hızlı ekranlarda kaydırma akıcıdır (v1.7.0'da çalarken yaklaşık 590 MB toplam özel bellek; 240 Hz test PC'sinde ölçüldü).
 - **Mini oynatıcı ve bildirim**: Sistem tepsisindeyken tek tıkla (veya `Ctrl + Alt + Y` ile) üstte kalan mini oynatıcı açılır; arka planda şarkı değişince odak çalmayan 3 saniyelik bildirim görünür.
 - **Arkadaşlar ve bildirim sayacı**: `@nick` ile arkadaşlarınızın ne dinlediğini görün; bekleyen arkadaşlık istekleri ve Ortak Dinle davetleri tek sayaçla gösterilir, pencere arka plandayken Windows bildirimi gelir.

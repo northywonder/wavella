@@ -478,7 +478,7 @@
         return { ok: false, error: "invalid_name" };
       }
       if (!/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/.test(cleanCode)) {
-        return { ok: false, error: "not_found" };
+        return { ok: false, error: "invalid_code" };
       }
       pending++;
       notify();

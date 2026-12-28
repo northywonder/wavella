@@ -565,7 +565,7 @@
         ]),
       ]);
 
-      const modal = el("div", { id: "ytm-settings-modal" }, [
+      const modal = el("div", { id: "ytm-settings-modal", role: "dialog", "aria-modal": "true" }, [
         el("div", { class: "ytm-modal-header", style: "margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.07);" }, [
           el("div", { class: "ytm-modal-title" }, [modalTitleAccent, modalTitleBrand, modalTitleSub]),
           closeBtn,
@@ -576,7 +576,79 @@
       const overlay = el("div", { id: "ytm-settings-overlay" }, [modal]);
       document.body.appendChild(overlay);
 
-      const closeModal = () => overlay.classList.remove("open");
+      // Shared accessible dialog focus-trap & Escape-to-close helpers
+      let lastFocusBeforeDialog = null;
+      const FOCUSABLE_SEL = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+      function getOpenDialog() {
+        const j = document.getElementById("ytm-join-confirm-overlay");
+        if (j && j.classList.contains("open")) return j.querySelector("#ytm-join-confirm-modal");
+        const u = document.getElementById("ytm-update-overlay");
+        if (u && u.classList.contains("open")) return u.querySelector("#ytm-update-modal");
+        if (overlay.classList.contains("open")) return modal;
+        const fp = document.getElementById("ytm-friends-panel");
+        if (fp && fp.classList.contains("open")) return fp;
+        return null;
+      }
+      function focusFirstIn(container) {
+        if (!container) return;
+        const els = Array.from(container.querySelectorAll(FOCUSABLE_SEL)).filter((n) => n.offsetParent !== null);
+        if (els.length > 0) els[0].focus();
+      }
+      function restoreDialogFocus() {
+        const prev = lastFocusBeforeDialog;
+        lastFocusBeforeDialog = null;
+        if (prev && typeof prev.focus === "function" && prev.isConnected) {
+          try { prev.focus(); } catch (_) {}
+        }
+      }
+      document.addEventListener("keydown", (e) => {
+        const dlg = getOpenDialog();
+        if (!dlg) return;
+        if (e.key === "Escape") {
+          if (dlg.id === "ytm-join-confirm-modal") {
+            const ov = document.getElementById("ytm-join-confirm-overlay");
+            if (ov) ov.classList.remove("open");
+            restoreDialogFocus();
+            e.preventDefault();
+          } else if (dlg.id === "ytm-update-modal") {
+            const ov = document.getElementById("ytm-update-overlay");
+            const cancel = document.getElementById("ytm-upd-cancel");
+            if (ov && (!cancel || !cancel.disabled)) {
+              ov.classList.remove("open");
+              restoreDialogFocus();
+              e.preventDefault();
+            }
+          } else if (dlg.id === "ytm-settings-modal") {
+            closeModal();
+            e.preventDefault();
+          } else if (dlg.id === "ytm-friends-panel") {
+            dlg.classList.remove("open");
+            restoreDialogFocus();
+            e.preventDefault();
+          }
+          return;
+        }
+        if (e.key === "Tab") {
+          const items = Array.from(dlg.querySelectorAll(FOCUSABLE_SEL)).filter((n) => n.offsetParent !== null);
+          if (items.length === 0) return;
+          const first = items[0];
+          const last = items[items.length - 1];
+          if (e.shiftKey) {
+            if (document.activeElement === first || !dlg.contains(document.activeElement)) {
+              e.preventDefault();
+              last.focus();
+            }
+          } else if (document.activeElement === last || !dlg.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }, true);
+
+      const closeModal = () => {
+        overlay.classList.remove("open");
+        restoreDialogFocus();
+      };
       overlay.addEventListener("click", (e) => {
         if (e.target === overlay) closeModal();
       });
@@ -707,8 +779,10 @@
       });
 
       window.__ytmOpenSettings = () => {
+        lastFocusBeforeDialog = document.activeElement;
         syncModalControls();
         overlay.classList.add("open");
+        setTimeout(() => focusFirstIn(modal), 0);
       };
 
       btn.addEventListener("click", () => window.__ytmOpenSettings());
@@ -738,7 +812,9 @@
               ov.querySelector("#ytm-upd-yes").disabled = false;
               ov.querySelector("#ytm-upd-cancel").disabled = false;
               ov.querySelector("#ytm-upd-cancel").textContent = tt.updateCancel;
+              lastFocusBeforeDialog = document.activeElement;
               ov.classList.add("open");
+              setTimeout(() => focusFirstIn(ov.querySelector("#ytm-update-modal")), 0);
             }
           });
         } else {
@@ -755,16 +831,22 @@
           const cancelBtn = el("button", { id: "ytm-upd-cancel", class: "ytm-hk-reset", text: t.updateCancel });
           const msgEl = el("div", { class: "ytm-update-msg", text: t.updateConfirm.replace("{v}", pendingVersion) });
           const uOverlay = el("div", { id: "ytm-update-overlay" }, [
-            el("div", { id: "ytm-update-modal", dir: langDir(loadSettings().lang) }, [
+            el("div", { id: "ytm-update-modal", role: "dialog", "aria-modal": "true", dir: langDir(loadSettings().lang) }, [
               el("div", { class: "ytm-modal-title", text: t.updateTitle }),
               msgEl,
               el("div", { class: "ytm-update-actions" }, [yesBtn, cancelBtn]),
             ]),
           ]);
           uOverlay.addEventListener("click", (e) => {
-            if (e.target === uOverlay) uOverlay.classList.remove("open");
+            if (e.target === uOverlay) {
+              uOverlay.classList.remove("open");
+              restoreDialogFocus();
+            }
           });
-          cancelBtn.addEventListener("click", () => uOverlay.classList.remove("open"));
+          cancelBtn.addEventListener("click", () => {
+            uOverlay.classList.remove("open");
+            restoreDialogFocus();
+          });
           yesBtn.addEventListener("click", () => {
             const tt = getT(loadSettings().lang);
             msgEl.textContent = tt.updateDownloading;
@@ -786,10 +868,12 @@
         const b = document.getElementById("ytm-update-btn");
         if (b) b.remove();
       };
-      window.__ytmUpdateFailed = () => {
+      window.__ytmUpdateFailed = (reason) => {
         const ov = document.getElementById("ytm-update-overlay");
         if (!ov) return;
-        ov.querySelector(".ytm-update-msg").textContent = getT(loadSettings().lang).updateFailed;
+        const tt = getT(loadSettings().lang);
+        ov.querySelector(".ytm-update-msg").textContent =
+          reason === "verify" ? (tt.updateFailedVerify || tt.updateFailed) : tt.updateFailed;
         ov.querySelector("#ytm-upd-yes").disabled = false;
         ov.querySelector("#ytm-upd-cancel").disabled = false;
       };
@@ -1071,7 +1155,7 @@
           listEl,
         ]);
 
-        const fPanel = el("div", { id: "ytm-friends-panel", dir: langDir(sInit.lang) }, [
+        const fPanel = el("div", { id: "ytm-friends-panel", role: "dialog", "aria-modal": "true", dir: langDir(sInit.lang) }, [
           el("div", { class: "ytm-fr-head" }, [fTitle, fClose]),
           frLockCard,
           frNickCard,
@@ -1710,15 +1794,160 @@
         });
 
         fBtn.addEventListener("click", () => {
+          const opening = !fPanel.classList.contains("open");
+          if (opening) lastFocusBeforeDialog = document.activeElement;
           fPanel.classList.toggle("open");
-          if (fPanel.classList.contains("open")) refreshFriends();
+          if (opening) {
+            refreshFriends();
+            setTimeout(() => focusFirstIn(fPanel), 0);
+          } else {
+            restoreDialogFocus();
+          }
         });
-        fClose.addEventListener("click", () => fPanel.classList.remove("open"));
+        fClose.addEventListener("click", () => {
+          fPanel.classList.remove("open");
+          restoreDialogFocus();
+        });
         window.__ytmRefreshFriendsBtn = () => {
           const nr2 = document.querySelector("ytmusic-nav-bar .right-content");
           const gb2 = document.getElementById("ytm-settings-btn");
           insertBeforeIfNeeded(nr2, fBtn, gb2);
         };
+
+        // Deep-link confirmation dialog (wavella://join/CODE) — never joins silently
+        let joinConfirmCode = "";
+        window.__ytmPromptJoinCode = (rawCode) => {
+          const code = String(rawCode || "").trim().toUpperCase();
+          if (!/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/.test(code)) return;
+          joinConfirmCode = code;
+          const t = getT(loadSettings().lang);
+          let jOv = document.getElementById("ytm-join-confirm-overlay");
+          if (!jOv) {
+            const titleEl = el("div", { class: "ytm-modal-title", id: "ytm-jc-title" });
+            const hintEl = el("div", { class: "ytm-jc-hint", id: "ytm-jc-hint" });
+            const nameInput = el("input", {
+              type: "text",
+              id: "ytm-jc-name",
+              class: "ytm-input",
+              maxlength: "24",
+            });
+            const yesBtn = el("button", { type: "button", id: "ytm-jc-yes", class: "ytm-hk-save" });
+            const noBtn = el("button", { type: "button", id: "ytm-jc-no", class: "ytm-hk-reset" });
+            const jModal = el("div", {
+              id: "ytm-join-confirm-modal",
+              role: "dialog",
+              "aria-modal": "true",
+              "aria-labelledby": "ytm-jc-title",
+            }, [
+              titleEl,
+              hintEl,
+              nameInput,
+              el("div", { class: "ytm-update-actions" }, [yesBtn, noBtn]),
+            ]);
+            jOv = el("div", { id: "ytm-join-confirm-overlay" }, [jModal]);
+            jOv.addEventListener("click", (e) => {
+              if (e.target === jOv) {
+                jOv.classList.remove("open");
+                restoreDialogFocus();
+              }
+            });
+            noBtn.addEventListener("click", () => {
+              jOv.classList.remove("open");
+              restoreDialogFocus();
+            });
+            const doConfirm = () => {
+              const nm = nameInput.value.trim();
+              if (!nm) {
+                nameInput.focus();
+                return;
+              }
+              jOv.classList.remove("open");
+              try { localStorage.setItem("ytm_join_hint_dismissed", "1"); } catch (_) {}
+              const h = document.getElementById("ytm-join-hint");
+              if (h) h.remove();
+              if (!fPanel.classList.contains("open")) {
+                fPanel.classList.add("open");
+                refreshFriends();
+              }
+              if (window.__ytmListen && typeof window.__ytmListen.joinByCode === "function") {
+                const reportErr = (res) => {
+                  if (window.__ytmHandleListenResult) window.__ytmHandleListenResult(res);
+                };
+                try {
+                  Promise.resolve(window.__ytmListen.joinByCode(joinConfirmCode, nm))
+                    .then(reportErr, () => reportErr({ ok: false, error: "net_error" }));
+                } catch (_) {
+                  reportErr({ ok: false, error: "net_error" });
+                }
+              }
+            };
+            yesBtn.addEventListener("click", doConfirm);
+            nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") doConfirm(); });
+            document.body.appendChild(jOv);
+          }
+          const jModal = jOv.querySelector("#ytm-join-confirm-modal");
+          jModal.setAttribute("dir", langDir(loadSettings().lang));
+          jOv.querySelector("#ytm-jc-title").textContent = (t.lt_joinConfirmTitle || "Join room {code}?").replace("{code}", code);
+          jOv.querySelector("#ytm-jc-hint").textContent = t.lt_joinConfirmHint || "Free for guests, no Pro needed.";
+          const nameInput = jOv.querySelector("#ytm-jc-name");
+          nameInput.placeholder = t.lt_joinNamePlaceholder || "Your name";
+          nameInput.setAttribute("aria-label", t.lt_joinNamePlaceholder || "Your name");
+          try {
+            nameInput.value = localStorage.getItem("ytm_listen_guest_name") || "";
+          } catch (_) {}
+          jOv.querySelector("#ytm-jc-yes").textContent = t.lt_join || "Join";
+          jOv.querySelector("#ytm-jc-no").textContent = t.updateCancel || "Cancel";
+          lastFocusBeforeDialog = document.activeElement;
+          jOv.classList.add("open");
+          setTimeout(() => nameInput.focus(), 0);
+        };
+
+        // Small dismissible first-run hint (no full-screen welcome or language picker)
+        const HINT_KEY = "ytm_join_hint_dismissed";
+        let hintDismissed = false;
+        try { hintDismissed = localStorage.getItem(HINT_KEY) === "1"; } catch (_) {}
+        if (!hintDismissed && !document.getElementById("ytm-join-hint")) {
+          const hintLabel = el("button", {
+            type: "button",
+            class: "ytm-join-hint-btn",
+            text: getT(loadSettings().lang).joinHintText || "Have a friend's code? Join free",
+          });
+          const hintClose = el("button", {
+            type: "button",
+            class: "ytm-join-hint-close",
+            text: "×",
+            "aria-label": getT(loadSettings().lang).closeLabel || "Close",
+          });
+          const hintEl = el("div", {
+            id: "ytm-join-hint",
+            role: "status",
+            dir: langDir(loadSettings().lang),
+          }, [hintLabel, hintClose]);
+          const dismissHint = () => {
+            try { localStorage.setItem(HINT_KEY, "1"); } catch (_) {}
+            hintEl.remove();
+          };
+          hintClose.addEventListener("click", (e) => {
+            e.stopPropagation();
+            dismissHint();
+          });
+          hintLabel.addEventListener("click", () => {
+            dismissHint();
+            if (!fPanel.classList.contains("open")) fBtn.click();
+            setTimeout(() => {
+              const codeIn = fPanel.querySelector(".ytm-lt-join-code");
+              if (codeIn) codeIn.focus();
+            }, 100);
+          });
+          langListeners.push(() => {
+            if (!hintEl.isConnected) return;
+            const tt = getT(loadSettings().lang);
+            hintEl.setAttribute("dir", langDir(loadSettings().lang));
+            hintLabel.textContent = tt.joinHintText || "Have a friend's code? Join free";
+            hintClose.setAttribute("aria-label", tt.closeLabel || "Close");
+          });
+          document.body.appendChild(hintEl);
+        }
       }
 
       // Bluetooth Headset Battery Pill (auto-hidden when disconnected)
@@ -2472,6 +2701,12 @@
     }
   }
 
+  let miniVisible = false;
+  window.__ytmSetMiniVisible = (v) => {
+    miniVisible = Boolean(v);
+    if (miniVisible) syncState();
+  };
+
   function start() {
     const s = loadSettings();
     applySettings(s);
@@ -2479,10 +2714,24 @@
     sendHotkeys(s.hotkeys);
     syncState();
     attachVideoEvents();
+    let hiddenTicks = 0;
     setInterval(() => {
+      if (document.hidden && !miniVisible) {
+        hiddenTicks = (hiddenTicks + 1) % 5;
+        if (hiddenTicks !== 0) return;
+      } else {
+        hiddenTicks = 0;
+      }
       attachVideoEvents();
       syncState();
     }, 1000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden || miniVisible) {
+        hiddenTicks = 0;
+        attachVideoEvents();
+        syncState();
+      }
+    });
   }
 
   if (document.readyState === "loading") {

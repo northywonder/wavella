@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none';">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Join Listen Together — Wavella</title>
+  <meta name="description" content="Open a Wavella Listen Together room code on Windows.">
+  <meta name="theme-color" content="#09090c">
+  <link rel="icon" type="image/png" href="icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Wavella">
+  <meta property="og:title" content="Join Listen Together — Wavella">
+  <meta property="og:description" content="Open a Wavella Listen Together room code on Windows 10/11.">
+  <meta property="og:image" content="https://northywonder.github.io/wavella/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-join" aria-hidden="true"></div>
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./">
+        <img src="icon.png" alt="Wavella logo" width="30" height="30">
+        <span>Wavella</span>
+      </a>
+
+      <div class="header-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang="tr" aria-pressed="false">TR</button>
+        </div>
+        <a class="btn btn-secondary btn-sm" href="./" data-i18n="footer_home">Home</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="join-main">
+    <div class="container">
+      <div class="join-shell">
+        <section id="join-card" class="join-card" aria-labelledby="join-heading">
+          <img class="join-icon" src="icon.png" alt="Wavella logo" width="54" height="54">
+          <h1 id="join-heading" data-i18n="join_h1_missing">No room code found</h1>
+          <p id="join-lead" class="join-lead" data-i18n="join_lead_missing">
+            This invite link does not include a room code after the # sign. Ask your friend to send the full link again, or copy the 6-character code into Wavella manually.
+          </p>
+
+          <p id="non-win-note" class="callout callout-warn" role="note" hidden data-i18n="join_nonwin">
+            Wavella is currently available for Windows 10/11 only. You can copy this code and enter it on a Windows PC.
+          </p>
+
+          <div id="code-box" class="code-box" hidden>
+            <span class="code-label" data-i18n="join_code_label">Room code</span>
+            <p id="room-code" class="code-value" aria-live="polite"></p>
+          </div>
+
+          <div id="join-actions" class="join-actions" hidden>
+            <a id="open-app-btn" class="btn btn-primary btn-lg" hidden data-i18n="join_open_btn">Open in Wavella</a>
+            <button id="copy-code-btn" type="button" class="btn btn-secondary btn-lg" disabled data-i18n="join_copy_btn">Copy code</button>
+          </div>
+          <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
+
+          <p id="join-error-box" class="callout callout-err" role="alert" hidden></p>
+
+          <p id="version-note" class="version-note" hidden>
+            <strong data-i18n="join_ver_b">Requires Wavella v4.1.0 or later</strong><span data-i18n="join_ver_p"> for the "Open in Wavella" button. On older versions (v3.0.0–4.0.x), open Wavella → Friends → Join with a code, enter a display name, and paste the code above.</span>
+          </p>
+        </section>
+
+        <section class="install-card" aria-labelledby="install-heading">
+          <h2 id="install-heading" data-i18n="join_install_h2">Don't have Wavella? Download it free</h2>
+          <ol class="steps-list">
+            <li>
+              <span class="step-num" aria-hidden="true">1</span>
+              <span><strong data-i18n="join_s1_b">Download Wavella.exe</strong><span data-i18n="join_s1"> from GitHub Releases (~1.5 MB, Windows 10/11, no installer needed).</span></span>
+            </li>
+            <li>
+              <span class="step-num" aria-hidden="true">2</span>
+              <span><strong data-i18n="join_s2_b">Launch the app</strong><span data-i18n="join_s2"> (if SmartScreen appears, click More info → Run anyway).</span></span>
+            </li>
+            <li>
+              <span class="step-num" aria-hidden="true">3</span>
+              <span><strong data-i18n="join_s3_b">Join the room</strong><span data-i18n="join_s3"> — click "Open in Wavella" above (v4.1.0+) or open Friends → Join with a code and enter the 6-character code.</span></span>
+            </li>
+          </ol>
+          <div class="install-actions">
+            <a class="btn btn-primary" href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe" data-i18n="hero_dl">Download Wavella.exe</a>
+            <a class="btn btn-ghost" href="./" data-i18n="join_home_btn">Learn more about Wavella</a>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p class="footer-note" data-i18n="footer_disclaimer">
+        Unofficial open-source project. Not affiliated with, endorsed by, or sponsored by Google LLC or YouTube.
+      </p>
+      <div class="footer-links">
+        <a href="./" data-i18n="footer_home">Home</a>
+        <a href="https://github.com/northywonder/wavella" target="_blank" rel="noopener noreferrer" data-i18n="footer_github">GitHub</a>
+        <a href="mailto:support@northywonder.download" data-i18n="footer_support">Support</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

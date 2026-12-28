@@ -138,12 +138,61 @@ enum UserEvent {
     /// Something is waiting for the user while the window is in the background
     Notify(String),
     OpenFriends,
+    JoinInvite(String),
     ProVerified { active: bool, key: String, status: &'static str },
     TrimTray,
     UiReady,
     DoUpdate,
-    UpdateInstalled(bool),
+    UpdateInstalled(Result<(), &'static str>),
     QuitApp,
+}
+
+const ROOM_CODE_ALPHABET: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+
+/// Validates an exact 6-character room code (ASCII uppercase, no ambiguity chars).
+fn parse_room_code(raw: &str) -> Option<String> {
+    if raw.len() != 6 || !raw.is_ascii() {
+        return None;
+    }
+    let upper = raw.to_ascii_uppercase();
+    if upper
+        .bytes()
+        .all(|b| ROOM_CODE_ALPHABET.contains(&b))
+    {
+        Some(upper)
+    } else {
+        None
+    }
+}
+
+/// Strictly parses `wavella://join/<CODE>` (optional single trailing `/`).
+/// Everything else (wrong scheme, host, extra path, query, fragment, invalid chars) is ignored.
+fn parse_invite_uri(raw: &str) -> Option<String> {
+    let s = raw.trim();
+    if s.len() < "wavella://join/".len() + 6 || s.len() > 64 {
+        return None;
+    }
+    let (scheme, rest) = s.split_once("://")?;
+    if !scheme.eq_ignore_ascii_case("wavella") {
+        return None;
+    }
+    let (host, path) = rest.split_once('/')?;
+    if !host.eq_ignore_ascii_case("join") {
+        return None;
+    }
+    let code_part = path.strip_suffix('/').unwrap_or(path);
+    if code_part.contains('/') || code_part.contains('?') || code_part.contains('#') {
+        return None;
+    }
+    parse_room_code(code_part)
+}
+
+fn extract_invite_from_args<I, S>(args: I) -> Option<String>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    args.into_iter().find_map(|a| parse_invite_uri(a.as_ref()))
 }
 
 
@@ -1132,6 +1181,48 @@ mod bt_battery {
             Some(code.get(..4)? == "004C")
         }
 
+        /// True for Bluetooth audio transport device IDs regardless of friendly name.
+        pub(super) fn is_bt_audio_id(id: &str) -> bool {
+            let up = id.to_uppercase();
+            up.starts_with("BTHENUM\\{0000110B-") || up.starts_with("BTHLE\\")
+        }
+
+        /// Determines whether any Bluetooth audio device is connected using hardware IDs
+        /// and link state. Returns `None` if enumeration produced no devices (uncertain),
+        /// so callers can keep scanning safely instead of hiding a battery indicator.
+        pub(super) fn has_bt_audio_connected_in(
+            ids: &[String],
+            links: &[(String, bool)],
+        ) -> Option<bool> {
+            if ids.is_empty() {
+                return None;
+            }
+            for id in ids {
+                if is_bt_audio_id(id) && !is_offline(id, links) {
+                    return Some(true);
+                }
+            }
+            Some(false)
+        }
+
+        /// Hardware-based check for whether any Bluetooth audio device is connected.
+        pub fn has_connected_bt_audio() -> Option<bool> {
+            let all = present();
+            let links = links(&all);
+            let ids: Vec<String> = all.into_iter().map(|(id, _)| id).collect();
+            has_bt_audio_connected_in(&ids, &links)
+        }
+
+        /// Decides whether active BLE scanning should run.
+        /// Fails open (keeps scanning) when hardware state cannot be determined.
+        pub(super) fn should_ble_scan(
+            pro: bool,
+            only_other: bool,
+            bt_audio_connected: Option<bool>,
+        ) -> bool {
+            pro && !only_other && bt_audio_connected.unwrap_or(true)
+        }
+
         /// True when Bluetooth headphones are connected and none of them is made by Apple, so
         /// an AirPods signal in the air belongs to somebody else
         pub fn only_other_headphones() -> bool {
@@ -1254,6 +1345,41 @@ mod bt_battery {
             assert_eq!(apple_audio(&id("VID&0001004c_PID&2014")), Some(true));
             assert_eq!(apple_audio(&id("LOCALMFG&005d")), Some(false));
             assert_eq!(apple_audio("BTHENUM\\DEV_AABBCCDDEEFF\\8&1"), None);
+        }
+
+        #[test]
+        fn ble_scan_uses_hardware_ids_and_fails_open() {
+            let apple_a2dp = "BTHENUM\\{0000110B-0000-1000-8000-00805F9B34FB}_VID&0001004C_PID&2014\\7&1&6479244C4E1B".to_string();
+            let bthle = "BTHLE\\DEV_AABBCCDDEEFF\\7&2&0".to_string();
+            let wired = "HDAUDIO\\FUNC_01&VEN_10EC&DEV_0892\\4&1".to_string();
+
+            // Custom-named AirPods ("Mert's Pods") still match by hardware ID
+            let connected = [("6479244C4E1B".to_string(), true)];
+            let hw = devices::has_bt_audio_connected_in(&[wired.clone(), apple_a2dp.clone()], &connected);
+            assert_eq!(hw, Some(true));
+            assert!(devices::should_ble_scan(true, false, hw));
+
+            // BTHLE device also enables scanning when online
+            assert_eq!(devices::has_bt_audio_connected_in(&[bthle], &[]), Some(true));
+
+            // Offline paired device -> no scan
+            let offline = [("6479244C4E1B".to_string(), false)];
+            let hw_off = devices::has_bt_audio_connected_in(&[wired.clone(), apple_a2dp], &offline);
+            assert_eq!(hw_off, Some(false));
+            assert!(!devices::should_ble_scan(true, false, hw_off));
+
+            // Only wired/non-BT devices -> no scan
+            let hw_wired = devices::has_bt_audio_connected_in(&[wired], &[]);
+            assert_eq!(hw_wired, Some(false));
+            assert!(!devices::should_ble_scan(true, false, hw_wired));
+
+            // Non-Apple BT headset only -> no scan
+            assert!(!devices::should_ble_scan(true, true, Some(true)));
+
+            // Unknown / empty enumeration -> fail open so no battery indicator is lost
+            assert_eq!(devices::has_bt_audio_connected_in(&[], &[]), None);
+            assert!(devices::should_ble_scan(true, false, None));
+            assert!(!devices::should_ble_scan(false, false, None));
         }
 
         #[test]
@@ -1465,18 +1591,12 @@ mod bt_battery {
             });
 
             if watcher.Received(&handler).is_ok() {
-                let _ = watcher.Start();
-                let mut scanning = true;
+                let mut scanning = false;
                 let mut other = false;
                 let mut checked_outputs = Vec::new();
                 let mut checks = 0u32;
                 loop {
-                    std::thread::sleep(std::time::Duration::from_secs(1));
                     let pro = pro_flag.load(std::sync::atomic::Ordering::Relaxed);
-                    if pro != scanning {
-                        let _ = if pro { watcher.Start() } else { watcher.Stop() };
-                        scanning = pro;
-                    }
                     let now_ms = now_unix_ms();
                     let dev_hint = ble_name_wd
                         .lock()
@@ -1484,12 +1604,25 @@ mod bt_battery {
                         .unwrap_or_default();
                     let outputs = audio_cache_wd.lock().map(|l| l.clone()).unwrap_or_default();
                     checks += 1;
+                    let mut bt_hw_connected = None;
                     if outputs != checked_outputs || checks >= 10 {
                         other = pro && devices::only_other_headphones();
+                        bt_hw_connected = if pro { devices::has_connected_bt_audio() } else { Some(false) };
                         checked_outputs = outputs;
                         checks = 0;
                     }
                     foreign.store(other, std::sync::atomic::Ordering::Relaxed);
+                    // Only scan actively when Pro is active, not solely non-Apple headphones,
+                    // and Bluetooth audio hardware is connected (or uncertain -> fail open).
+                    let should_scan = devices::should_ble_scan(
+                        pro,
+                        other,
+                        bt_hw_connected.or_else(|| if pro { devices::has_connected_bt_audio() } else { Some(false) }),
+                    );
+                    if should_scan != scanning {
+                        let _ = if should_scan { watcher.Start() } else { watcher.Stop() };
+                        scanning = should_scan;
+                    }
                     let bt_ep_present = !other
                         && audio_cache_wd
                             .lock()
@@ -1519,6 +1652,7 @@ mod bt_battery {
                     {
                         break;
                     }
+                    std::thread::sleep(std::time::Duration::from_secs(1));
                 }
             }
         });
@@ -1646,80 +1780,141 @@ mod updater {
         let _ = proxy.send_event(UserEvent::UpdateAvailable { version: tag, url, sha256 });
         "available"
     }
-    /// Reads the string value of `"key"` from `s` starting at the key quote,
-    /// tolerating arbitrary whitespace around `:`. Returns `(value, after_quote)`.
-    fn find_next_string_value<'a>(s: &'a str, key: &str) -> Option<(usize, &'a str, &'a str)> {
-        let needle = format!("\"{}\"", key);
-        let mut offset = 0usize;
-        while let Some(rel) = s[offset..].find(&needle) {
-            let key_pos = offset + rel;
-            let after_key = s[key_pos + needle.len()..].trim_start();
-            if let Some(after_colon) = after_key.strip_prefix(':') {
-                let after_ws = after_colon.trim_start();
-                if let Some(after_quote) = after_ws.strip_prefix('"') {
-                    if let Some(end) = after_quote.find('"') {
-                        return Some((key_pos, &after_quote[..end], &after_quote[end + 1..]));
+    /// Iterates direct `{...}` object elements inside a JSON array starting at `[`.
+    /// Properly skips strings, escapes, and nested `{...}` / `[...]`.
+    fn iter_json_array_objects(array_start: &str) -> Vec<&str> {
+        let mut out = Vec::new();
+        let bytes = array_start.as_bytes();
+        if bytes.first() != Some(&b'[') {
+            return out;
+        }
+        let mut i = 1usize;
+        let mut depth = 1usize;
+        let mut obj_start: Option<usize> = None;
+        let mut in_str = false;
+        let mut esc = false;
+        while i < bytes.len() {
+            let b = bytes[i];
+            if in_str {
+                if esc {
+                    esc = false;
+                } else if b == b'\\' {
+                    esc = true;
+                } else if b == b'"' {
+                    in_str = false;
+                }
+            } else {
+                match b {
+                    b'"' => in_str = true,
+                    b'{' => {
+                        if depth == 1 {
+                            obj_start = Some(i);
+                        }
+                        depth += 1;
                     }
-                    return None;
+                    b'}' => {
+                        depth = depth.saturating_sub(1);
+                        if depth == 1 {
+                            if let Some(s) = obj_start.take() {
+                                out.push(&array_start[s..=i]);
+                            }
+                        }
+                    }
+                    b'[' => depth += 1,
+                    b']' => {
+                        depth = depth.saturating_sub(1);
+                        if depth == 0 {
+                            break;
+                        }
+                    }
+                    _ => {}
                 }
             }
-            offset = key_pos + needle.len();
+            i += 1;
+        }
+        out
+    }
+
+    /// Finds the start of the top-level `"assets"` JSON array in a release response,
+    /// or `body` itself if it starts with `[` (for direct array fixtures in tests).
+    fn find_assets_array(body: &str) -> Option<&str> {
+        let trimmed = body.trim_start();
+        if trimmed.starts_with('[') {
+            return Some(trimmed);
+        }
+        let mut i = 0usize;
+        let bytes = body.as_bytes();
+        let mut depth = 0usize;
+        let mut in_str = false;
+        let mut esc = false;
+        while i < bytes.len() {
+            let b = bytes[i];
+            if in_str {
+                if esc {
+                    esc = false;
+                } else if b == b'\\' {
+                    esc = true;
+                } else if b == b'"' {
+                    in_str = false;
+                }
+                i += 1;
+                continue;
+            }
+            match b {
+                b'{' => depth += 1,
+                b'}' => depth = depth.saturating_sub(1),
+                b'[' => depth += 1,
+                b']' => depth = depth.saturating_sub(1),
+                b'"' => {
+                    if depth == 1 && body[i..].starts_with("\"assets\"") {
+                        let after_key = body[i + "\"assets\"".len()..].trim_start();
+                        if let Some(after_colon) = after_key.strip_prefix(':') {
+                            let val = after_colon.trim_start();
+                            if val.starts_with('[') {
+                                return Some(val);
+                            }
+                        }
+                    }
+                    in_str = true;
+                }
+                _ => {}
+            }
+            i += 1;
         }
         None
     }
 
     /// Finds the download URL of Wavella.exe (fallbacks: YT-Wave-Music.exe, ytm-desktop.exe)
-    /// and the SHA-256 digest GitHub publishes for that same asset.
-    /// Tolerates whitespace around colons (e.g. pretty-printed GitHub JSON).
+    /// and the SHA-256 digest GitHub publishes for that exact asset object.
+    /// Safe against nested objects (e.g. `uploader`) and arbitrary field order.
     fn find_release_exe(body: &str) -> Option<(String, String)> {
-        let mut rest = body;
+        let assets = find_assets_array(body)?;
         let mut best: Option<(u8, String, String)> = None;
-        while let Some((idx, candidate, after)) =
-            find_next_string_value(rest, "browser_download_url")
-        {
-            let file_name = candidate.rsplit('/').next().unwrap_or(candidate);
+        for obj in iter_json_array_objects(assets) {
+            let Some(candidate) = extract_json_string(obj, "browser_download_url") else {
+                continue;
+            };
+            let file_name = candidate.rsplit('/').next().unwrap_or(&candidate);
             let prio = match file_name {
                 "Wavella.exe" => 0,
                 "YT-Wave-Music.exe" => 1,
                 "ytm-desktop.exe" => 2,
-                _ => {
-                    rest = after;
-                    continue;
-                }
+                _ => continue,
             };
             if best.as_ref().is_none_or(|(p, _, _)| prio < *p) {
-                let mut exe_sha256 = String::new();
-                // Search within the same asset JSON object (back to its opening `{`, capped at 1000 bytes)
-                let before_slice = &rest[..idx];
-                let obj_start = before_slice
-                    .rfind('{')
-                    .unwrap_or_else(|| before_slice.len().saturating_sub(1000));
-                let window = &rest[obj_start..idx];
-                let mut w_off = 0usize;
-                while let Some((d_rel, d_val, d_after)) =
-                    find_next_string_value(&window[w_off..], "digest")
-                {
-                    if let Some(h) = d_val.strip_prefix("sha256:") {
-                        if h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()) {
-                            exe_sha256 = h.to_lowercase();
-                        }
-                    } else {
-                        exe_sha256.clear();
-                    }
-                    let consumed = window.len() - d_after.len();
-                    if consumed <= w_off + d_rel {
-                        break;
-                    }
-                    w_off = consumed;
-                }
-                best = Some((prio, candidate.to_string(), exe_sha256));
+                let exe_sha256 = extract_json_string(obj, "digest")
+                    .and_then(|d| {
+                        d.strip_prefix("sha256:")
+                            .filter(|h| h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()))
+                            .map(|h| h.to_lowercase())
+                    })
+                    .unwrap_or_default();
+                best = Some((prio, candidate, exe_sha256));
                 if prio == 0 {
                     break;
                 }
             }
-            rest = after;
         }
-
         best.map(|(_, url, sha)| (url, sha))
     }
 
@@ -1825,18 +2020,27 @@ mod updater {
     /// Runs the download off the UI thread and reports back with `UpdateInstalled`.
     pub fn spawn_install(proxy: EventLoopProxy<UserEvent>, url: String, sha256: String) {
         std::thread::spawn(move || {
-            let ok = download_and_install(&url, &sha256);
-            let _ = proxy.send_event(UserEvent::UpdateInstalled(ok));
+            let res = download_and_install(&url, &sha256);
+            let _ = proxy.send_event(UserEvent::UpdateInstalled(res));
         });
     }
 
-    fn download_and_install(url: &str, expected_sha256: &str) -> bool {
-        let Ok(current_exe) = std::env::current_exe() else {
-            return false;
-        };
+    fn verify_expected_sha256(actual: Option<String>, expected_sha256: &str) -> Result<String, &'static str> {
+        let expected = expected_sha256.trim().to_lowercase();
+        if expected.len() != 64 || !expected.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err("verify");
+        }
+        match actual {
+            Some(a) if a.to_lowercase() == expected => Ok(expected),
+            _ => Err("verify"),
+        }
+    }
+
+    fn download_and_install(url: &str, expected_sha256: &str) -> Result<(), &'static str> {
+        let current_exe = std::env::current_exe().map_err(|_| "install")?;
         let dir = update_dir();
         if std::fs::create_dir_all(&dir).is_err() {
-            return false;
+            return Err("install");
         }
         let temp_exe = dir.join(format!("Wavella-{}.exe", std::process::id()));
         let _ = std::fs::remove_file(&temp_exe);
@@ -1855,33 +2059,28 @@ mod updater {
             .creation_flags(CREATE_NO_WINDOW)
             .status();
 
-        let Ok(status) = dl else { return false };
+        let status = dl.map_err(|_| "network")?;
         if !status.success() {
             let _ = std::fs::remove_file(&temp_exe);
-            return false;
+            return Err("network");
         }
-        let Ok(meta) = std::fs::metadata(&temp_exe) else {
+        let meta = std::fs::metadata(&temp_exe).map_err(|_| {
             let _ = std::fs::remove_file(&temp_exe);
-            return false;
-        };
+            "network"
+        })?;
         if meta.len() < 100_000 {
             let _ = std::fs::remove_file(&temp_exe);
-            return false;
+            return Err("network");
         }
 
         // Strictly require a valid 64-hex SHA-256 digest from GitHub Release API
-        let expected = expected_sha256.trim().to_lowercase();
-        if expected.len() != 64 || !expected.chars().all(|c| c.is_ascii_hexdigit()) {
-            let _ = std::fs::remove_file(&temp_exe);
-            return false;
-        }
-        match file_sha256_hex(&temp_exe) {
-            Some(actual) if actual == expected => {}
-            _ => {
+        let expected = match verify_expected_sha256(file_sha256_hex(&temp_exe), expected_sha256) {
+            Ok(h) => h,
+            Err(e) => {
                 let _ = std::fs::remove_file(&temp_exe);
-                return false;
+                return Err(e);
             }
-        }
+        };
 
         let ps_cmd = swap_script(
             std::process::id(),
@@ -1894,7 +2093,8 @@ mod updater {
             .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ps_cmd])
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()
-            .is_ok()
+            .map(|_| ())
+            .map_err(|_| "install")
     }
 
     #[cfg(test)]
@@ -1972,6 +2172,42 @@ mod updater {
             // Fallback to ytm-desktop.exe when neither Wavella.exe nor YT-Wave-Music.exe exists
             let body = format!("[{}]", asset("ytm-desktop.exe", &sha(&a)));
             assert_eq!(find_release_exe(&body), Some(("https://x/ytm-desktop.exe".into(), a)));
+        }
+
+        #[test]
+        fn release_asset_handles_nested_uploader_and_field_order() {
+            let (real, decoy) = ("1".repeat(64), "2".repeat(64));
+            let body = format!(
+                r#"{{"tag_name":"v4.1.0","assets":[{{"name":"Wavella.exe","browser_download_url":"https://x/Wavella.exe","uploader":{{"login":"bot","digest":"sha256:{}"}},"digest":"sha256:{}"}}]}}"#,
+                decoy, real
+            );
+            assert_eq!(find_release_exe(&body), Some(("https://x/Wavella.exe".into(), real.clone())));
+
+            // Only nested uploader has a digest; asset itself has none -> must stay empty
+            let body_no_digest = format!(
+                r#"{{"tag_name":"v4.1.0","assets":[{{"name":"Wavella.exe","browser_download_url":"https://x/Wavella.exe","uploader":{{"digest":"sha256:{}"}}}}]}}"#,
+                decoy
+            );
+            assert_eq!(
+                find_release_exe(&body_no_digest),
+                Some(("https://x/Wavella.exe".into(), String::new()))
+            );
+
+            // Reversed field order with extra nested objects inside assets array
+            let body_reversed = format!(
+                r#"{{"assets":[{{"name":"other.exe","digest":"sha256:{}","browser_download_url":"https://x/other.exe"}},{{"browser_download_url":"https://x/Wavella.exe","uploader":{{"id":1,"meta":{{"k":"v"}}}},"digest":"sha256:{}"}}]}}"#,
+                decoy, real
+            );
+            assert_eq!(
+                find_release_exe(&body_reversed),
+                Some(("https://x/Wavella.exe".into(), real.clone()))
+            );
+
+            // Digest verification distinguishes invalid/missing/mismatched hashes
+            assert_eq!(verify_expected_sha256(Some(real.clone()), &real), Ok(real.clone()));
+            assert_eq!(verify_expected_sha256(Some(decoy), &real), Err("verify"));
+            assert_eq!(verify_expected_sha256(Some(real.clone()), ""), Err("verify"));
+            assert_eq!(verify_expected_sha256(None, &real), Err("verify"));
         }
 
         #[test]
@@ -2153,22 +2389,99 @@ mod win_integration {
                 },
                 WindowsAndMessaging::{
                     AllowSetForegroundWindow, AppendMenuW, CallWindowProcW, CreateIconIndirect,
-                    CreatePopupMenu, DestroyIcon, DestroyMenu, GetCursorPos, GetWindowPlacement,
-                    IsIconic, LoadIconW, PostMessageW, RegisterWindowMessageW,
-                    SetForegroundWindow, SetMenuItemBitmaps, SetWindowLongPtrW,
+                    CreatePopupMenu, DestroyIcon, DestroyMenu, EnumWindows, GetCursorPos,
+                    GetPropW, GetWindowPlacement, IsIconic, LoadIconW, PostMessageW,
+                    RegisterWindowMessageW, RemovePropW, SendMessageTimeoutW,
+                    SetForegroundWindow, SetMenuItemBitmaps, SetPropW, SetWindowLongPtrW,
                     SetWindowPlacement, ShowWindow, TrackPopupMenu, ASFW_ANY, GWLP_WNDPROC,
                     HICON, HWND_BROADCAST, ICONINFO, MF_BYCOMMAND, MF_SEPARATOR, MF_STRING,
-                    SIZE_MINIMIZED, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED,
-                    SW_SHOWNOACTIVATE, SW_SHOWNORMAL, TPM_BOTTOMALIGN, TPM_LEFTALIGN,
-                    WINDOWPLACEMENT, WM_APP, WM_COMMAND, WM_HOTKEY, WM_LBUTTONDBLCLK,
-                    WM_LBUTTONUP, WM_RBUTTONUP, WM_SIZE, WNDPROC, WPF_RESTORETOMAXIMIZED,
+                    SIZE_MINIMIZED, SMTO_ABORTIFHUNG, SW_HIDE, SW_RESTORE, SW_SHOW,
+                    SW_SHOWMAXIMIZED, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, TPM_BOTTOMALIGN,
+                    TPM_LEFTALIGN, WINDOWPLACEMENT, WM_APP, WM_COMMAND, WM_HOTKEY,
+                    WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_RBUTTONUP, WM_SIZE, WNDPROC,
+                    WPF_RESTORETOMAXIMIZED,
                 },
             },
         },
     };
 
     const WM_TRAYICON: u32 = WM_APP + 100;
+    const WM_COPYDATA: u32 = 0x004A;
+    const COPYDATA_JOIN_ROOM: usize = 0x5741_564A; // "WAVJ"
     const TRAY_ID: u32 = 1;
+
+    #[repr(C)]
+    struct CopyDataStruct {
+        dw_data: usize,
+        cb_data: u32,
+        lp_data: *const std::ffi::c_void,
+    }
+
+    unsafe extern "system" fn find_main_window_proc(hwnd: HWND, lparam: LPARAM) -> windows::Win32::Foundation::BOOL {
+        if !GetPropW(hwnd, w!("YTWaveMusic.MainWindow")).is_invalid() {
+            *(lparam.0 as *mut isize) = hwnd.0 as isize;
+            return windows::Win32::Foundation::BOOL(0);
+        }
+        windows::Win32::Foundation::BOOL(1)
+    }
+
+    unsafe fn find_running_main_window() -> Option<HWND> {
+        let mut found: isize = 0;
+        let _ = EnumWindows(
+            Some(find_main_window_proc),
+            LPARAM(&mut found as *mut isize as isize),
+        );
+        (found != 0).then(|| HWND(found as _))
+    }
+
+    /// Registers `wavella://` under `HKCU\Software\Classes\wavella` without admin rights.
+    /// Updates the command automatically whenever the executable path changes.
+    pub fn register_protocol_handler() {
+        use windows::Win32::System::Registry::{
+            RegCloseKey, RegCreateKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
+            KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ,
+        };
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        let exe_str = exe.to_string_lossy();
+        let command = format!("\"{}\" \"%1\"", exe_str);
+        let icon = format!("\"{}\",0", exe_str);
+
+        unsafe fn set_reg_sz(subkey: &str, name: Option<&str>, value: &str) {
+            let subkey_h = HSTRING::from(subkey);
+            let mut hkey = HKEY::default();
+            let status = RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                &subkey_h,
+                0,
+                None,
+                REG_OPTION_NON_VOLATILE,
+                KEY_WRITE,
+                None,
+                &mut hkey,
+                None,
+            );
+            if status.is_ok() {
+                let name_h = name.map(HSTRING::from);
+                let name_pcw = name_h
+                    .as_ref()
+                    .map(|h| PCWSTR(h.as_ptr()))
+                    .unwrap_or(PCWSTR::null());
+                let wide: Vec<u16> = value.encode_utf16().chain(std::iter::once(0)).collect();
+                let bytes = std::slice::from_raw_parts(wide.as_ptr() as *const u8, wide.len() * 2);
+                let _ = RegSetValueExW(hkey, name_pcw, 0, REG_SZ, Some(bytes));
+                let _ = RegCloseKey(hkey);
+            }
+        }
+
+        unsafe {
+            set_reg_sz(r"Software\Classes\wavella", None, "URL:Wavella");
+            set_reg_sz(r"Software\Classes\wavella", Some("URL Protocol"), "");
+            set_reg_sz(r"Software\Classes\wavella\DefaultIcon", None, &icon);
+            set_reg_sz(r"Software\Classes\wavella\shell\open\command", None, &command);
+        }
+    }
 
     const CMD_SHOW: usize = 2001;
     const CMD_PLAY_PAUSE: usize = 2002;
@@ -2343,8 +2656,8 @@ mod win_integration {
     }
 
     /// Returns false when another instance is already running. That instance is
-    /// asked to show its window through a private broadcast message.
-    pub fn ensure_single_instance() -> bool {
+    /// asked to show its window (and optionally prompt to join `invite_code`).
+    pub fn ensure_single_instance(invite_code: Option<&str>) -> bool {
         #[link(name = "kernel32")]
         extern "system" {
             fn CreateMutexW(
@@ -2362,6 +2675,29 @@ mod win_integration {
                 CreateMutexW(std::ptr::null(), 1, w!("Local\\YTMusicWaveSingleInstance").as_ptr());
             if handle != 0 && GetLastError() == ERROR_ALREADY_EXISTS {
                 let _ = AllowSetForegroundWindow(ASFW_ANY);
+                if let Some(code) = invite_code {
+                    if let Some(target_hwnd) = find_running_main_window() {
+                        let bytes = code.as_bytes();
+                        let cds = CopyDataStruct {
+                            dw_data: COPYDATA_JOIN_ROOM,
+                            cb_data: bytes.len() as u32,
+                            lp_data: bytes.as_ptr() as *const std::ffi::c_void,
+                        };
+                        let mut res = 0usize;
+                        let sent = SendMessageTimeoutW(
+                            target_hwnd,
+                            WM_COPYDATA,
+                            WPARAM(0),
+                            LPARAM(&cds as *const CopyDataStruct as isize),
+                            SMTO_ABORTIFHUNG,
+                            2000,
+                            Some(&mut res),
+                        );
+                        if sent.0 != 0 && res != 0 {
+                            return false;
+                        }
+                    }
+                }
                 let _ = PostMessageW(HWND_BROADCAST, show_msg, WPARAM(0), LPARAM(0));
                 return false;
             }
@@ -2725,6 +3061,11 @@ mod win_integration {
             // Broadcast by Explorer after it restarts: the tray icon must be added again
             let explorer_msg = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
             let _ = EXPLORER_RESTARTED_MSG.set(explorer_msg);
+
+            // Mark this window so a second instance launched with wavella://join/CODE can locate it
+            unsafe {
+                let _ = SetPropW(hwnd, w!("YTWaveMusic.MainWindow"), windows::Win32::Foundation::HANDLE(1 as _));
+            }
 
             // Subclass window procedure
             unsafe {
@@ -3103,6 +3444,7 @@ mod win_integration {
 
         pub fn cleanup(&self) {
             unsafe {
+                let _ = RemovePropW(self.hwnd, w!("YTWaveMusic.MainWindow"));
                 for id in ALL_HOTKEYS {
                     let _ = UnregisterHotKey(self.hwnd, id);
                 }
@@ -3247,6 +3589,23 @@ mod win_integration {
         }
         if is_registered(&SHOW_WINDOW_MSG) {
             send_event(UserEvent::ShowWindow);
+            return LRESULT(0);
+        }
+
+        if msg == WM_COPYDATA {
+            let cds = lparam.0 as *const CopyDataStruct;
+            if !cds.is_null() && (cds as usize) % std::mem::align_of::<CopyDataStruct>() == 0 {
+                let cds = &*cds;
+                if cds.dw_data == COPYDATA_JOIN_ROOM && cds.cb_data == 6 && !cds.lp_data.is_null() {
+                    let slice = std::slice::from_raw_parts(cds.lp_data as *const u8, 6);
+                    if let Ok(raw) = std::str::from_utf8(slice) {
+                        if let Some(code) = super::parse_room_code(raw) {
+                            send_event(UserEvent::JoinInvite(code));
+                            return LRESULT(1);
+                        }
+                    }
+                }
+            }
             return LRESULT(0);
         }
 
@@ -3514,13 +3873,51 @@ mod tests {
         let fake_mini = r#"{"type":"media","title":"\"type\":\"mini_cmd\",\"cmd\":\"next\""}"#;
         assert!(matches!(parse_ipc_message(fake_mini), Some(UserEvent::MediaUpdate(_))));
     }
+
+    #[test]
+    fn invite_uri_parser_accepts_only_exact_valid_codes() {
+        assert_eq!(parse_invite_uri("wavella://join/ABCDEF"), Some("ABCDEF".to_string()));
+        assert_eq!(parse_invite_uri("WAVELLA://JOIN/ab23cd/"), Some("AB23CD".to_string()));
+        assert_eq!(parse_invite_uri("  wavella://join/234567  "), Some("234567".to_string()));
+
+        for bad in [
+            "",
+            "wavella://",
+            "wavella://join/",
+            "wavella://join/ABCDE",
+            "wavella://join/ABCDEFG",
+            "wavella://join/ABC0EF", // 0 excluded
+            "wavella://join/ABC1EF", // 1 excluded
+            "wavella://join/ABCIEF", // I excluded
+            "wavella://join/ABCLEF", // L excluded
+            "wavella://join/ABCOEF", // O excluded
+            "wavella://join/ABCDEF?x=1",
+            "wavella://join/ABCDEF#frag",
+            "wavella://join/ABCDEF/extra",
+            "wavella://join/ABCDEF//",
+            "wavella://other/ABCDEF",
+            "https://join/ABCDEF",
+            "javascript://join/ABCDEF",
+            "wavella://join/\");alert(1);//",
+        ] {
+            assert_eq!(parse_invite_uri(bad), None, "expected None for {bad:?}");
+        }
+
+        let args = vec!["Wavella.exe", "--flag", "wavella://join/ab9zkm"];
+        assert_eq!(extract_invite_from_args(args), Some("AB9ZKM".to_string()));
+        assert_eq!(extract_invite_from_args(["Wavella.exe", "wavella://join/BAD000"]), None);
+    }
 }
 
 fn main() -> wry::Result<()> {
+    let initial_join_code = extract_invite_from_args(std::env::args().skip(1));
     #[cfg(windows)]
     {
-        if !win_integration::ensure_single_instance() {
+        if !win_integration::ensure_single_instance(initial_join_code.as_deref()) {
             return Ok(());
+        }
+        if std::env::var_os("WAVELLA_SKIP_PROTOCOL_REG").is_none() {
+            win_integration::register_protocol_handler();
         }
         std::env::set_var(
             "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
@@ -3669,6 +4066,9 @@ fn main() -> wry::Result<()> {
     let mut pro_active = false;
     let mut was_hidden = false;
     let mut was_mini_hidden = false;
+    let mut ui_ready = false;
+    let mut pending_open_friends = false;
+    let mut pending_join_code: Option<String> = initial_join_code;
     let mut pro_key_cached = String::new();
     let pro_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let audio_cache: std::sync::Arc<std::sync::Mutex<Vec<(String, String, bool)>>> =
@@ -3892,6 +4292,7 @@ fn main() -> wry::Result<()> {
                 let _ = webview.evaluate_script(&js);
             }
             Event::UserEvent(UserEvent::UiReady) => {
+                ui_ready = true;
                 #[cfg(windows)]
                 {
                     let devices = if last_audio_devices.is_empty() {
@@ -3917,6 +4318,16 @@ fn main() -> wry::Result<()> {
                     let _ = webview.evaluate_script(&format!(
                         "window.__ytmShowUpdate && window.__ytmShowUpdate({});",
                         json_escape_str(ver)
+                    ));
+                }
+                if pending_open_friends {
+                    pending_open_friends = false;
+                    let _ = webview.evaluate_script("window.__ytmOpenFriends && window.__ytmOpenFriends();");
+                }
+                if let Some(code) = pending_join_code.take() {
+                    let _ = webview.evaluate_script(&format!(
+                        "window.__ytmPromptJoinCode && window.__ytmPromptJoinCode({});",
+                        json_escape_str(&code)
                     ));
                 }
             }
@@ -4021,19 +4432,23 @@ fn main() -> wry::Result<()> {
                     }
                 }
             }
-            Event::UserEvent(UserEvent::UpdateInstalled(ok)) => {
+            Event::UserEvent(UserEvent::UpdateInstalled(res)) => {
                 updating = false;
-                if ok {
-                    #[cfg(windows)]
-                    {
-                        win_integration::save_placement(&window);
-                        win_int.cleanup();
+                match res {
+                    Ok(()) => {
+                        #[cfg(windows)]
+                        {
+                            win_integration::save_placement(&window);
+                            win_int.cleanup();
+                        }
+                        *control_flow = ControlFlow::Exit;
                     }
-                    *control_flow = ControlFlow::Exit;
-                } else {
-                    let _ = webview.evaluate_script(
-                        "window.__ytmUpdateFailed && window.__ytmUpdateFailed();",
-                    );
+                    Err(reason) => {
+                        let _ = webview.evaluate_script(&format!(
+                            "window.__ytmUpdateFailed && window.__ytmUpdateFailed({});",
+                            json_escape_str(reason)
+                        ));
+                    }
                 }
             }
             Event::UserEvent(UserEvent::SettingsUpdate(new_settings)) => {
@@ -4141,7 +4556,24 @@ fn main() -> wry::Result<()> {
             }
             Event::UserEvent(UserEvent::OpenFriends) => {
                 let _ = main_proxy_for_timer.send_event(UserEvent::ShowWindow);
-                let _ = webview.evaluate_script("window.__ytmOpenFriends && window.__ytmOpenFriends();");
+                if ui_ready {
+                    let _ = webview.evaluate_script("window.__ytmOpenFriends && window.__ytmOpenFriends();");
+                } else {
+                    pending_open_friends = true;
+                }
+            }
+            Event::UserEvent(UserEvent::JoinInvite(code)) => {
+                let _ = main_proxy_for_timer.send_event(UserEvent::ShowWindow);
+                if let Some(clean) = parse_room_code(&code) {
+                    if ui_ready {
+                        let _ = webview.evaluate_script(&format!(
+                            "window.__ytmPromptJoinCode && window.__ytmPromptJoinCode({});",
+                            json_escape_str(&clean)
+                        ));
+                    } else {
+                        pending_join_code = Some(clean);
+                    }
+                }
             }
             Event::UserEvent(UserEvent::HideToTray) => {
                 #[cfg(windows)]
@@ -4187,6 +4619,11 @@ fn main() -> wry::Result<()> {
                     if mini_hidden != was_mini_hidden {
                         was_mini_hidden = mini_hidden;
                         let _ = mini_webview.set_visible(!mini_hidden);
+                        let _ = webview.evaluate_script(if mini_hidden {
+                            "window.__ytmSetMiniVisible && window.__ytmSetMiniVisible(false);"
+                        } else {
+                            "window.__ytmSetMiniVisible && window.__ytmSetMiniVisible(true);"
+                        });
                     }
                 }
             }
