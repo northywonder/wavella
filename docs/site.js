@@ -15,7 +15,7 @@
       nav_faq: "FAQ",
       nav_download: "Download",
 
-      index_title: "Wavella — Unofficial YouTube Music Desktop App for Windows",
+      index_title: "Wavella - Unofficial YouTube Music Desktop App for Windows",
       index_desc: "Listen to the same song with friends using a 6-character code, use a compact mini-player, switch audio outputs, and see Bluetooth headset battery on Windows 10/11.",
 
       hero_eyebrow: "Unofficial Windows 10/11 desktop app",
@@ -25,13 +25,13 @@
       hero_dl: "Download Wavella.exe",
       hero_secondary: "See how Listen Together works",
       hero_meta: "Windows 10/11 · Portable ~1.5 MB · Open-source MIT core",
-      hero_smart_pre: "Unsigned open-source app — Windows SmartScreen may warn. ",
+      hero_smart_pre: "Unsigned open-source app - Windows SmartScreen may warn. ",
       hero_smart_link: "Why this happens",
       hero_img_alt: "Wavella main window displaying an album page and playback controls",
 
       lt_label: "Listen Together",
       lt_h2: "One room code. Everyone in sync.",
-      lt_sub: "Play the same track with friends at the same moment. The host controls playback; guests join free with a 6-character code — no Pro, no trial, and no nickname needed.",
+      lt_sub: "Play the same track with friends at the same moment. The host controls playback; guests join free with a 6-character code - no Pro, no trial, and no nickname needed.",
       lt_step1_b: "Host creates a room",
       lt_step1: " with Wavella Pro (or the 30-day free trial) and shares the 6-character code.",
       lt_step2_b: "Guests join free",
@@ -95,7 +95,7 @@
       pro_f5_b: "In-app updates",
       pro_f5: " with SHA-256 verification from GitHub Releases",
       pro_cta: "Get Pro on Shopier",
-      pro_footnote: "Pro is a one-time fee strictly for optional companion features — not for YouTube Music content, ad removal, or Google services. The 30-day trial starts inside Settings → Wavella Pro or the Friends panel (one trial per PC, no card, never auto-charges).",
+      pro_footnote: "Pro is a one-time fee strictly for optional companion features - not for YouTube Music content, ad removal, or Google services. The 30-day trial starts inside Settings → Wavella Pro or the Friends panel (one trial per PC, no card, never auto-charges).",
 
       faq_label: "FAQ",
       faq_h2: "Common questions",
@@ -113,7 +113,7 @@
       cta_h2: "Ready for a calmer desktop music app?",
       cta_p: "Download the portable executable, double-click to launch, and keep your music one shortcut away.",
 
-      join_title: "Join Listen Together — Wavella",
+      join_title: "Join Listen Together - Wavella",
       join_desc: "Open a Wavella Listen Together room code on Windows.",
       join_h1_valid: "Join Listen Together",
       join_lead_valid: "Your friend invited you to listen in sync on Wavella for Windows. Opening the app only happens when you click the button below.",
@@ -140,7 +140,7 @@
       join_s2_b: "Launch the app",
       join_s2: " (if SmartScreen appears, click More info → Run anyway).",
       join_s3_b: "Join the room",
-      join_s3: " — click \"Open in Wavella\" above (v4.1.0+) or open Friends → Join with a code and enter the 6-character code.",
+      join_s3: " - click \"Open in Wavella\" above (v4.1.0+) or open Friends → Join with a code and enter the 6-character code.",
       join_home_btn: "Learn more about Wavella",
 
       footer_disclaimer: "Unofficial open-source project. Not affiliated with, endorsed by, or sponsored by Google LLC or YouTube.",
@@ -159,7 +159,7 @@
       nav_faq: "SSS",
       nav_download: "İndir",
 
-      index_title: "Wavella — Windows için Resmi Olmayan YouTube Music Uygulaması",
+      index_title: "Wavella - Windows için Resmi Olmayan YouTube Music Uygulaması",
       index_desc: "6 karakterli oda koduyla arkadaşlarınızla aynı şarkıyı dinleyin, mini oynatıcı kullanın, ses çıkışını değiştirin ve Bluetooth kulaklık pilini görün.",
 
       hero_eyebrow: "Windows 10/11 için bağımsız masaüstü uygulaması",
@@ -169,17 +169,17 @@
       hero_dl: "Wavella.exe indir",
       hero_secondary: "Ortak Dinle nasıl çalışır?",
       hero_meta: "Windows 10/11 · Taşınabilir ~1,5 MB · Açık kaynak MIT çekirdek",
-      hero_smart_pre: "İmzasız açık kaynak uygulama — SmartScreen uyarı verebilir. ",
+      hero_smart_pre: "İmzasız açık kaynak uygulama - SmartScreen uyarı verebilir. ",
       hero_smart_link: "Neden çıkar?",
       hero_img_alt: "Wavella ana penceresinde albüm sayfası ve oynatma denetimleri",
 
       lt_label: "Ortak Dinle",
       lt_h2: "Tek oda kodu. Herkes senkron.",
-      lt_sub: "Arkadaşlarınızla aynı şarkıyı aynı saniyede dinleyin. Oynatmayı oda sahibi yönetir; misafirler 6 karakterli kodla ücretsiz katılır — Pro, deneme veya kullanıcı adı gerekmez.",
+      lt_sub: "Arkadaşlarınızla aynı şarkıyı aynı saniyede dinleyin. Oynatmayı oda sahibi yönetir; misafirler 6 karakterli kodla ücretsiz katılır - Pro, deneme veya kullanıcı adı gerekmez.",
       lt_step1_b: "Oda sahibi oda açar",
       lt_step1: " (Wavella Pro veya 30 günlük ücretsiz deneme ile) ve 6 karakterli kodu paylaşır.",
       lt_step2_b: "Misafirler ücretsiz katılır",
-      lt_step2: " — v3.0.0+ sürümünde Arkadaşlar → Kodla katıl (kodla en fazla 5 misafir + 5 davetli arkadaş).",
+      lt_step2: " - v3.0.0+ sürümünde Arkadaşlar → Kodla katıl (kodla en fazla 5 misafir + 5 davetli arkadaş).",
       lt_step3_b: "Şarkı, konum ve oynat/duraklat",
       lt_step3: " otomatik senkron kalır. Oda kapandığında kod geçersiz olur.",
       lt_img_alt: "Wavella Ortak Dinle oda sahibi paneli ve misafir davet bildirimi",
@@ -222,7 +222,7 @@
       free_f4: "Discord Rich Presence ve ses çıkış değiştirici",
       free_f5: "Uyku zamanlayıcısı, ses sıkıştırıcı, pencere hafızası ve 12 dil",
       free_f6_b: "Ortak Dinle'ye katılma",
-      free_f6: " — 6 karakterli oda koduyla (v3.0.0+)",
+      free_f6: " - 6 karakterli oda koduyla (v3.0.0+)",
       free_cta: "Ücretsiz indir",
 
       pro_title: "Wavella Pro",
@@ -239,7 +239,7 @@
       pro_f5_b: "Uygulama içi güncellemeler",
       pro_f5: " (GitHub Releases üzerinden SHA-256 doğrulamalı)",
       pro_cta: "Shopier'den Pro al",
-      pro_footnote: "Pro, yalnızca geliştiricinin ek özellikleri için tek seferlik ücrettir — YouTube Music içeriği, reklam kaldırma veya Google hizmetleri için değildir. 30 günlük deneme Ayarlar → Wavella Pro veya Arkadaşlar panelinden başlatılır (bilgisayar başına 1 deneme, kart gerekmez, otomatik ücret kesmez).",
+      pro_footnote: "Pro, yalnızca geliştiricinin ek özellikleri için tek seferlik ücrettir - YouTube Music içeriği, reklam kaldırma veya Google hizmetleri için değildir. 30 günlük deneme Ayarlar → Wavella Pro veya Arkadaşlar panelinden başlatılır (bilgisayar başına 1 deneme, kart gerekmez, otomatik ücret kesmez).",
 
       faq_label: "SSS",
       faq_h2: "Sık sorulan sorular",
@@ -257,7 +257,7 @@
       cta_h2: "Daha sade bir masaüstü müzik deneyimi hazır.",
       cta_p: "Taşınabilir dosyayı indirip çift tıklayın; müziğiniz tek kısayol uzağınızda olsun.",
 
-      join_title: "Ortak Dinle'ye Katıl — Wavella",
+      join_title: "Ortak Dinle'ye Katıl - Wavella",
       join_desc: "Windows için Wavella Ortak Dinle oda kodunu açın.",
       join_h1_valid: "Ortak Dinle'ye Katıl",
       join_lead_valid: "Arkadaşınız sizi Wavella'da aynı anda müzik dinlemeye davet etti. Uygulama yalnızca aşağıdaki düğmeye tıkladığınızda açılır.",
@@ -284,7 +284,7 @@
       join_s2_b: "Uygulamayı aç",
       join_s2: " (SmartScreen çıkarsa Daha fazla bilgi → Yine de çalıştır).",
       join_s3_b: "Odaya katıl",
-      join_s3: " — yukarıdaki \"Wavella'da aç\" düğmesine tıklayın (4.1.0+) veya Arkadaşlar → Kodla katıl bölümüne 6 karakterli kodu yazın.",
+      join_s3: " - yukarıdaki \"Wavella'da aç\" düğmesine tıklayın (4.1.0+) veya Arkadaşlar → Kodla katıl bölümüne 6 karakterli kodu yazın.",
       join_home_btn: "Wavella hakkında bilgi",
 
       footer_disclaimer: "Resmi olmayan açık kaynak proje. Google/YouTube ile bağlantılı değildir.",
