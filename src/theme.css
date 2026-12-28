@@ -1,5 +1,5 @@
 /* ==========================================================================
-   YT Wave Music — Dark Hybrid Theme
+   Wavella — Dark Hybrid Theme
    Zero layout shifts, zero overlapping bars, crisp dark aesthetic.
    ========================================================================== */
 :root {
@@ -711,6 +711,12 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   font-size: 11.5px;
   line-height: 1.45;
   color: #a1a1aa;
+}
+.ytm-pro-free-note {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--accent-green, #1db954);
+  font-weight: 600;
 }
 .ytm-pro-row {
   display: flex;

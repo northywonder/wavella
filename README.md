@@ -1,20 +1,24 @@
 <div align="center">
-  <img src="docs/icon.jpg" alt="YT Wave Music logo" width="96" />
-  <h1>YT Wave Music</h1>
-  <p>An unofficial YouTube Music desktop client for Windows built with Rust and WebView2.</p>
+  <img src="docs/icon.jpg" alt="Wavella logo" width="96" />
+  <h1>Wavella</h1>
+  <p><em>Formerly YT Wave Music.</em></p>
+  <p>An unofficial YouTube Music app for Windows: listen to the same song with friends (guests join free with a code) and see your AirPods or headset battery.</p>
+  <p><sub>Existing YT Wave Music installs update themselves automatically and keep your settings, license, and friends.</sub></p>
 
   <p>
-    <a href="https://github.com/northywonder/yt-wave-music/releases/latest">
-      <img src="https://img.shields.io/badge/Download_for_Windows-YT--Wave--Music.exe-1DB954?style=for-the-badge" alt="Download YT Wave Music for Windows" />
+    <a href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe">
+      <img src="https://img.shields.io/badge/Download_for_Windows-Wavella.exe-1DB954?style=for-the-badge" alt="Download Wavella for Windows" />
     </a>
   </p>
 
+  <p>Pro has a 30-day free trial, no card.</p>
+  <p><sub>Windows may show a SmartScreen warning because the app is unsigned — <a href="#download">details</a>.</sub></p>
+
   <p>
-    <a href="https://github.com/northywonder/yt-wave-music/releases/latest">
-      <img src="https://img.shields.io/github/v/release/northywonder/yt-wave-music?style=flat-square&color=1DB954&label=release" alt="Latest release" />
+    <a href="https://github.com/northywonder/wavella/releases/latest">
+      <img src="https://img.shields.io/github/v/release/northywonder/wavella?style=flat-square&color=1DB954&label=release" alt="Latest release" />
     </a>
     <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?style=flat-square" alt="Platform Windows 10/11" />
-    <img src="https://img.shields.io/badge/size-~1.2%20MB-2ea44f?style=flat-square" alt="Executable size about 1.2 MB" />
     <img src="https://img.shields.io/badge/license-MIT-555555?style=flat-square" alt="MIT License" />
   </p>
 
@@ -32,7 +36,7 @@
   <sub>Unofficial open-source client — not affiliated with, endorsed by, or sponsored by YouTube or Google LLC. See the <a href="#legal-disclaimer">legal disclaimer</a> below.</sub>
 </p>
 
-![YT Wave Music main window showing an album page](docs/v170-hero.png)
+![Wavella main window showing an album page](docs/v210-hero.png)
 
 ---
 
@@ -40,13 +44,13 @@
 
 <table>
   <tr>
-    <td width="33%" valign="top"><strong>Listen Together</strong><br />Invite friends to hear the same track in sync while the host controls playback.</td>
+    <td width="33%" valign="top"><strong>Listen Together</strong><br />Host a room and share a 6-character code. Guests join free — no Pro, trial, or nickname needed.</td>
     <td width="33%" valign="top"><strong>Smooth interface</strong><br />Hardware-accelerated rendering keeps scrolling responsive during playback.</td>
     <td width="33%" valign="top"><strong>Mini-player</strong><br />A compact always-on-top player with seek bar, like button, and track notifications.</td>
   </tr>
   <tr>
     <td valign="top"><strong>Friends &amp; notifications</strong><br />See what friends are playing. A counter badge shows waiting requests and invites.</td>
-    <td valign="top"><strong>Bluetooth battery</strong><br />Headset battery level in the top bar, mini-player, and tray tooltip.</td>
+    <td valign="top"><strong>Bluetooth battery</strong><br />AirPods and headset battery level in the top bar, mini-player, and tray tooltip.</td>
     <td valign="top"><strong>Windows integration</strong><br />Tray, taskbar buttons, media overlay, global hotkeys, audio switcher, and Discord status.</td>
   </tr>
 </table>
@@ -55,13 +59,20 @@
 
 ## Listen Together
 
-Listen to the same YouTube Music track with friends in real time. Each side needs an active **YT Wave Pro** license or free trial. Paid users need **v1.7.0 or later**; the 30-day free trial needs **v2.0.0 or later**. An invited friend can start the trial and join without paying.
+Listen to the same YouTube Music track with friends in real time. **Guests join free in v2.1.0 or later.**
 
-![YT Wave Music Listen Together host and invited guest view](docs/v170-listen-together.png)
+![Wavella Listen Together host and invited guest view](docs/v170-listen-together.png)
 
-1. **Invite friends**: Open the **Friends** panel and send an invite to friends on your list (up to **5 invitees** per session).
-2. **Accept & join**: Invited friends see the pending counter badge on the Friends button — and a Windows notification if the window is in the background — and click **Join**.
-3. **Stay in sync**: The host controls playback. Track changes, position, and play/pause stay synchronized for everyone in the room.
+### Join with a code (free for guests)
+
+1. The **host** needs **Wavella Pro** (paid or the 30-day free trial) and starts a room to get a **6-character room code**.
+2. A **guest** on **v2.1.0 or later** opens the **Friends** panel, chooses **Join with a code** (*Kodla katıl*), enters a name and the code, and joins. No Pro, no trial, no nickname, and no friend request needed.
+3. Up to **5 guests by code** can join a room, plus up to **5 invited friends** as before.
+4. Only the host controls playback. Track changes, position, and play/pause stay synchronized. The code stops working when the room ends.
+
+### Invite friends from your list (Pro or trial)
+
+Friends who have Pro (or an active trial) can still be invited directly from the friends list (up to **5 invitees** per session). They see the pending counter badge on the Friends button — and a Windows notification if the window is in the background — and click **Join**.
 
 ---
 
@@ -69,13 +80,13 @@ Listen to the same YouTube Music track with friends in real time. Each side need
 
 Click the system tray icon (or press `Ctrl + Alt + Y`) to switch to the compact always-on-top mini-player. When a new track starts while the app is hidden in the tray, a 3-second non-intrusive notification appears in the bottom-right corner without stealing focus.
 
-![YT Wave Music mini-player and 3-second track-change notification](docs/v170-mini.png)
+![Wavella mini-player and 3-second track-change notification](docs/v170-mini.png)
 
 ---
 
 ## Bluetooth Headset Battery
 
-The device name and battery level appear in the top bar, the mini-player, and the tray tooltip. AirPods and Beats show separate left and right levels, plus the case when it is broadcast. Requires **YT Wave Pro**.
+The device name and battery level appear in the top bar, the mini-player, and the tray tooltip. AirPods and Beats show separate left and right levels, plus the case when it is broadcast. Requires **Wavella Pro**.
 
 ![Top bar showing Mert's AirPods with left and right battery at 90%](docs/v170-battery.png)
 
@@ -83,9 +94,9 @@ The device name and battery level appear in the top bar, the mini-player, and th
 
 ## Settings, Themes & Language
 
-Switch live between **Turkish (`TR`)** and **English (`EN`)** without restarting. Choose between **Wave**, **Green**, and **Orange** accent themes, toggle dynamic album-art ambient colors, configure the sleep timer, rebind global hotkeys, manage **Discord Rich Presence**, and activate **YT Wave Pro**.
+On first start, the app uses **Turkish** on Turkish Windows systems and **English** everywhere else. You can switch live between **Turkish (`TR`)** and **English (`EN`)** in Settings without restarting. Choose between **Wave**, **Green**, and **Orange** accent themes, toggle dynamic album-art ambient colors, configure the sleep timer, rebind global hotkeys, manage **Discord Rich Presence**, and activate **Wavella Pro**.
 
-![YT Wave Music settings panel with themes, language, hotkeys, and Pro options](docs/v170-settings.png)
+![Wavella settings panel with themes, language, hotkeys, and Pro options](docs/v210-settings.png)
 
 ---
 
@@ -95,54 +106,55 @@ Control playback and switch audio outputs without leaving your current window.
 
 | Audio Output Switcher | Discord Rich Presence | Taskbar Controls | System Tray Menu |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/v140-audio-output.png" alt="Audio output device switcher popup" width="220" /> | <img src="docs/v120-discord-rpc.png" alt="Discord Rich Presence showing current track" width="220" /> | <img src="docs/v100-taskbar-controls.png" alt="Windows taskbar thumbnail playback controls" width="200" /> | <img src="docs/v100-tray-menu.png" alt="Windows system tray right-click menu" width="160" /> |
+| <img src="docs/v140-audio-output.png" alt="Audio output device switcher popup" width="220" /> | <img src="docs/v210-discord-rpc.png" alt="Discord Rich Presence showing current track" width="220" /> | <img src="docs/v100-taskbar-controls.png" alt="Windows taskbar thumbnail playback controls" width="200" /> | <img src="docs/v100-tray-menu.png" alt="Windows system tray right-click menu" width="160" /> |
 | Switch default output when 2+ devices are connected. | Show current track, artwork, and progress on Discord. | Hover the taskbar icon for Previous, Play/Pause, and Next. | Quick access to playback, Settings, and Quit. |
 
 ---
 
 ## Download
 
-No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 include the WebView2 Runtime by default.
+No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 usually include the WebView2 Runtime; if it is missing, the app tells you on startup.
 
-1. Open the **[Latest Release](https://github.com/northywonder/yt-wave-music/releases/latest)** page on GitHub.
-2. Download **`YT-Wave-Music.exe`** (`~1.2 MB`).
-3. Double-click **`YT-Wave-Music.exe`** to launch. The app adds a Start menu shortcut, which Windows needs to show its name on the media card.
+1. Open the **[Latest Release](https://github.com/northywonder/wavella/releases/latest)** page on GitHub.
+2. Download **`Wavella.exe`** (`~1.2 MB`).
+3. Double-click **`Wavella.exe`** to launch. The app adds a Start menu shortcut, which Windows needs to show its name on the media card.
 
 > **Windows SmartScreen note**: Because the executable is open-source and unsigned, Windows may show a SmartScreen warning on first launch. Click **More info → Run anyway**.
 
-> **Updating from v1.3.0 or earlier**: Please download **`YT-Wave-Music.exe`** from the latest release and replace your old file manually once. The built-in updater in v1.3.0 and earlier restores the old version instead of installing the new one.
+> **Updating from v1.3.0 or earlier**: Please download **`Wavella.exe`** from the latest release and replace your old file manually once. The built-in updater in v1.3.0 and earlier restores the old version instead of installing the new one.
 
 ---
 
 ## Free vs Pro
 
-| Feature | Free | YT Wave Pro (30-day free trial, or ~$2 one-time) |
+| Feature | Free | Wavella Pro (30-day free trial, or about $2 / 100 TL one-time) |
 | :--- | :---: | :---: |
 | Portable Windows app, themes, equalizer & ambient color | ✅ | ✅ |
 | Mini-player & 3-second track-change notification | ✅ | ✅ |
 | Global hotkeys, Windows media controls, tray & taskbar buttons | ✅ | ✅ |
 | Discord Rich Presence & audio output device switcher | ✅ | ✅ |
 | Sleep timer, audio compressor, window memory & `TR` / `EN` UI | ✅ | ✅ |
-| **Friends Activity (`@nick` & live listening status)** | — | ✅ |
-| **Listen Together** *(Pro or active trial on both sides; paid v1.7.0+, trial v2.0.0+)* | — | ✅ |
-| **Live Bluetooth headset battery indicator** | — | ✅ |
-| **In-app automatic updater** | — | ✅ |
+| **Join Listen Together with a room code** *(v2.1.0+)* | ✅ | ✅ |
+| **Host Listen Together rooms** *(code for up to 5 guests + up to 5 invited friends)* | — | ✅ |
+| **Friends list & friends' activity** (`@nick` & live listening status) | — | ✅ |
+| **Bluetooth / AirPods battery indicator** | — | ✅ |
+| **In-app updates** | — | ✅ |
 
-### How to Activate YT Wave Pro
+### How to Activate Wavella Pro
 
 **Option 1 — Start the 30-day free trial (v2.0.0+):**
 
-1. Open **YT Wave Music → Settings → YT Wave Pro** (or open the **Friends** panel in the top bar).
+1. Open **Wavella → Settings → Wavella Pro** (or open the **Friends** panel in the top bar).
 2. Click **Try Pro free for 30 days**. No card, no account, and no email are required.
 3. All Pro features unlock for 30 days (one trial per PC). The trial does not renew and never charges; when it ends, Pro features turn off and the free app keeps working. A trial cannot be moved to another PC.
 
 **Option 2 — Buy a one-time license key:**
 
 1. Purchase a one-time license key (about **$2 USD**, charged as **100 TL** on **[Shopier](https://www.shopier.com/northwonder/54418032)** — 1 account / 1 device). The store page is in Turkish: **Hemen al** means *Buy now*.
-2. Open **YT Wave Music → Settings → YT Wave Pro** (or click the **Friends** icon in the top bar).
+2. Open **Wavella → Settings → Wavella Pro** (or click the **Friends** icon in the top bar).
 3. Paste your key and click **Activate**. Buying during or after the trial on the same PC keeps your `@nick` and friends list (the nick moves to the paid license). Your `@nick` and friends list are tied to the license and return when you enter it again after a reinstall. A paid license can be moved to a new PC once every 30 days.
 
-> **Important**: YT Wave Pro is a one-time fee strictly for optional independent companion features developed by the author (**Friends**, **Listen Together**, **Bluetooth** battery reader, and in-app updater) — **not** for YouTube Music content, ad removal, or Google services. See [TERMS.md](TERMS.md) for full license terms.
+> **Important**: Wavella Pro is a one-time fee strictly for optional independent companion features developed by the author (**hosting Listen Together rooms**, **friends list and friends' activity**, **Bluetooth/AirPods battery**, and **in-app updates**) — **not** for YouTube Music content, ad removal, or Google services. See [TERMS.md](TERMS.md) for full license terms.
 
 ---
 
@@ -164,15 +176,15 @@ Global hotkeys work even when the app is minimized to the tray or behind full-sc
 <details>
 <summary><strong>Full feature list & technical details</strong></summary>
 
-- **Portable binary**: Single `~1.2 MB` Windows executable (`YT-Wave-Music.exe`) built with Rust, `tao`, and `wry` over WebView2.
+- **Portable binary**: Single `~1.2 MB` Windows executable (`Wavella.exe`) built with Rust, `tao`, and `wry` over WebView2. Tells you on startup if WebView2 Runtime is missing.
 - **Appearance & audio**: Dark hybrid theme with **Wave**, **Green**, and **Orange** accents; optional inline animated equalizer; dynamic album-art ambient tint; optional Web Audio `DynamicsCompressorNode` volume leveler.
 - **Playback helpers**: Sleep timer (`15–120` minutes or end of track); optional auto-dismiss for the *"Still listening?"* prompt (off by default); remembers window size, position, and maximized state; optional start with Windows (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
 - **Mini-player & tray**: Docked in the bottom-right corner with draggable seek bar, like button, elapsed/remaining/total time, marquee titles, and rounded corners (`DWMWA_WINDOW_CORNER_PREFERENCE`). Tray click toggles between main window, mini-player, and tray. 3-second track popup uses `SW_SHOWNOACTIVATE` so it never steals focus.
 - **Windows shell integration**: Native media controls via `SystemMediaTransportControls` (title, artist, album, cover art, seekable timeline), taskbar thumbnail buttons (`ITaskbarList3`), global hotkeys (`RegisterHotKey`), and audio output switching (`IMMDeviceEnumerator` + `IPolicyConfig`).
 - **Bluetooth battery indicator (Pro)**: Supports Apple AirPods / Beats via Windows WinRT BLE Proximity Pairing advertisements (`L` / `R` and charging case levels when broadcast) and standard Bluetooth headsets via Windows `cfgmgr32` device properties (no PowerShell polling). Battery clears when disconnected and is only shown for active Bluetooth audio outputs.
 - **Discord Rich Presence**: Optional local named-pipe client (`\\.\pipe\discord-ipc-0`) showing track, artist, album art, and elapsed/remaining time. Ads are skipped so Discord keeps the last real track.
-- **Friends & Listen Together (Pro)**: `@nick` linked to your license, friend requests with Accept / Decline / Cancel / Remove, retry on connection errors, privacy toggle (*"Share what I'm listening to"*), live timestamp/progress bar, pending request and invite counter badge, Windows background notification that opens Friends on click, and invite-based Listen Together rooms (up to 5 invitees; host controls playback).
-- **Auto-updater (Pro)**: Checks GitHub Releases at startup and once a day (retries every 15 minutes on network failure), verifies the SHA-256 digest from the release metadata before replacing the binary, and restarts automatically.
+- **Friends & Listen Together**: Hosting Listen Together rooms and the Friends list/activity require Pro (or active trial): `@nick` linked to your license, friend requests with Accept / Decline / Cancel / Remove, retry on connection errors, privacy toggle (*"Share what I'm listening to"*), live timestamp/progress bar, pending request and invite counter badge, Windows background notification that opens Friends on click, and rooms for up to 5 guests by 6-character code (free in v2.1.0+) plus up to 5 invited friends with Pro/trial. Only the host controls playback.
+- **In-app updates (Pro) & v2.1.0 hardening**: Checks GitHub Releases at startup and once a day (retries every 15 minutes on network failure), verifies the SHA-256 digest from the release metadata before replacing the binary, and restarts automatically. v2.1.0 includes safer in-app updates, fewer background requests, and keeps license data hidden from other programs on the PC while it is being checked.
 
 </details>
 
@@ -184,28 +196,32 @@ In **v1.7.0**, hardware-accelerated GPU rendering is enabled for WebView2 so scr
 
 - **Memory usage**: Approximately **590 MB** total private memory during active music playback (with GPU memory capped via `--force-gpu-mem-available-mb=96`).
 - **Background behavior**: When minimized or hidden to the tray, the app lowers WebView2 memory usage level and trims the working set periodically.
+- **Less background traffic (v2.1.0)**: Fewer background requests than earlier versions.
 
 ---
 
 ## FAQ
 
-**Does YT Wave Music block ads?**
+**Does Wavella block ads?**
 No. It displays the official `https://music.youtube.com` web app and does not block ads, bypass DRM, or alter YouTube Music subscriptions.
 
 **Do I need YouTube Music Premium?**
 No. You can use it with either a free or Premium account, and YouTube Music's own rules and limitations apply.
 
+**Do my friends need Pro to join Listen Together?**
+No. In **v2.1.0 or later**, guests join free using the host's 6-character room code (**Friends → Join with a code** / *Kodla katıl*). Only the host needs Pro (or the 30-day free trial). Guests do not need Pro, a trial, a nickname, or a friend request. Friends with Pro can still be invited from the friends list.
+
 **Why does Windows SmartScreen show a warning?**
 The executable is an open-source, unsigned binary. Windows SmartScreen warns about apps without a paid code-signing certificate. Click **More info → Run anyway** if you trust the release downloaded from this repository.
 
 **Where is my data stored?**
-Your Google session and preferences stay locally on your computer (`%LOCALAPPDATA%\ytm-desktop\webview`). If you use Pro features, license verification and optional Friends/Listen Together data are sent to Supabase. Update checks contact GitHub. See [Privacy](#privacy) and [PRIVACY.md](PRIVACY.md) for details.
+Your Google session and preferences stay locally on your computer (`%LOCALAPPDATA%\ytm-desktop\webview`). If you use Pro features or join a Listen Together room, the relevant data is sent to Supabase. Update checks contact GitHub. See [Privacy](#privacy) and [PRIVACY.md](PRIVACY.md) for details.
 
 **How does the 30-day free trial work?**
-In **v2.0.0 or later**, open **Settings → YT Wave Pro** or the **Friends** panel and click **Try Pro free for 30 days**. It unlocks all Pro features with no card, account, or email (one trial per PC). It does not renew or charge; when it ends, Pro features turn off and the free app keeps working. A trial cannot be moved to another PC. If you buy a paid license on the same PC during or after the trial, your `@nick` and friends list move to it.
+In **v2.0.0 or later**, open **Settings → Wavella Pro** or the **Friends** panel and click **Try Pro free for 30 days**. It unlocks all Pro features with no card, account, or email (one trial per PC). It does not renew or charge; when it ends, Pro features turn off and the free app keeps working. A trial cannot be moved to another PC. If you buy a paid license on the same PC during or after the trial, your `@nick` and friends list move to it.
 
 **How do I move my Pro license to a new PC?**
-You can move a paid Pro license to a new PC once every **30 days** (a free trial cannot be moved to another PC). Enter your license key in **Settings → YT Wave Pro** on the new machine to restore your Pro access, `@nick`, and friends list.
+You can move a paid Pro license to a new PC once every **30 days** (a free trial cannot be moved to another PC). Enter your license key in **Settings → Wavella Pro** on the new machine to restore your Pro access, `@nick`, and friends list.
 
 ---
 
@@ -213,13 +229,15 @@ You can move a paid Pro license to a new PC once every **30 days** (a free trial
 
 - **Local Google session**: When you sign in to `https://music.youtube.com`, your cookies and browser storage stay on your computer in `%LOCALAPPDATA%\ytm-desktop\webview`. Your Google password and email are not read or uploaded by this app.
 - **Local preferences**: Theme, language, hotkeys, and window placement are stored locally.
-- **Pro license verification (Supabase)**: Activating or verifying a **YT Wave Pro** key sends your license key and a local device ID to **Supabase** solely to verify the license and enforce device limits.
+- **Pro license verification (Supabase)**: Activating or verifying a **Wavella Pro** key sends your license key and a local device ID to **Supabase** solely to verify the license and enforce device limits. In v2.1.0+, license data is no longer visible to other programs on the PC while it is being checked.
 - **Optional 30-day free trial (Supabase)**: This information is sent only when you start a trial. Starting a trial sends the local device ID and a SHA-256 hash made from Windows' machine ID with an app-specific prefix (the raw machine ID never leaves your PC), used only to allow one trial per PC. It is stored in Supabase with the trial's start and end dates, and the hash is kept after the trial so it cannot be started again. A trial's `@nick`, profile, and friends list are deleted some time after 90 days past the trial end if no license was bought.
 - **Optional Friends & Listen Together (Supabase)**: Only when you are a Pro or trial user and create a `@nick`, your `@nick`, online status, and — if sharing is turned on — your currently playing track (title, artist, public artwork URL, play/pause state) are sent to **Supabase** (`eu-central-1`). You can turn off *"Share what I'm listening to"* anytime in the Friends panel. While you are in a **Listen Together** room, its current track, playback position, and member list are also stored there so everyone stays in sync, even if activity sharing is off.
+- **Joining Listen Together by code (Supabase)**: When a guest joins with a room code, Supabase stores the entered display name, a hashed random secret, and the guest's last-seen time while in the room. This data is deleted when the room ends or shortly after leaving.
+- **Database backups**: The database has daily backups kept for up to **14 days**, so deleted data can remain in them for that long.
 - **Purchases (Shopier)**: Payments are handled by Shopier. The order number, buyer name, and email may be stored in Supabase to deliver your license key.
 - **Update checks (GitHub)**: The app checks GitHub Releases (`api.github.com`) for new versions.
 - **Local-only integrations**: Bluetooth battery readings and audio device lists stay on your PC. When enabled, Discord Rich Presence talks only to your local Discord desktop client.
-- **No analytics or ad trackers**: There are no telemetry SDKs, crash reporters, or ad trackers in this app.
+- **No anonymous usage tracking**: There are no telemetry SDKs, crash reporters, or ad trackers in this app.
 
 See [PRIVACY.md](PRIVACY.md) for the full English & Turkish (KVKK) privacy policy.
 
@@ -234,12 +252,12 @@ Requirements:
 - Visual Studio 2022 C++ Build Tools
 
 ```powershell
-git clone https://github.com/northywonder/yt-wave-music.git
-cd yt-wave-music
+git clone https://github.com/northywonder/wavella.git
+cd wavella
 cargo build --release
 ```
 
-Output binary: `target\release\ytm-desktop.exe` (distributed in releases as **`YT-Wave-Music.exe`**).
+Output binary: `target\release\ytm-desktop.exe` (distributed in releases as **`Wavella.exe`**).
 
 </details>
 
@@ -268,7 +286,7 @@ If you would like to support development, you can send a tip to:
 
 - Open-source core: [MIT License](LICENSE)
 - Legal disclaimer & trademarks: [DISCLAIMER.md](DISCLAIMER.md)
-- YT Wave Pro terms: [TERMS.md](TERMS.md)
+- Wavella Pro terms: [TERMS.md](TERMS.md)
 - Privacy policy (KVKK / GDPR): [PRIVACY.md](PRIVACY.md)
 
 ## Legal Disclaimer
@@ -279,31 +297,32 @@ This project is an independent, unofficial open-source project and is **not** af
 
 ## Türkçe
 
-**YT Wave Music**, Windows 10/11 için Rust ve WebView2 ile geliştirilmiş, resmi olmayan bir YouTube Music masaüstü istemcisidir.
+**Wavella** (eski adıyla YT Wave Music), Windows 10/11 için resmi olmayan bir YouTube Music uygulamasıdır: arkadaşlarınızla aynı şarkıyı dinleyin (misafirler kodla ücretsiz katılır) ve AirPods veya kulaklık pilinizi görün. Mevcut kurulumlar kendini otomatik günceller; ayarlar, lisans ve arkadaşlar korunur.
 
 ### Öne çıkan özellikler
 
-- **Ortak Dinle (davetli)**: Arkadaşlarınızı davet edip aynı şarkıyı aynı anda dinleyin (en çok 5 davetli). Ev sahibi oynatmayı yönetir; şarkı, konum ve durdur/devam tüm katılımcılarda eşitlenir. İki tarafta da aktif **YT Wave Pro** lisansı veya ücretsiz deneme gerekir. Ücretli kullanıcılar için **v1.7.0 veya sonrası**, 30 günlük ücretsiz deneme için **v2.0.0 veya sonrası** gerekir. Davet edilen arkadaş ödeme yapmadan denemeyi başlatıp katılabilir.
+- **Ortak Dinle (misafirler için ücretsiz)**: Oda sahibi **Wavella Pro** (ücretli veya 30 günlük ücretsiz deneme) ile 6 karakterli bir oda kodu alır. **v2.1.0 veya sonraki** sürümdeki bir misafir, **Arkadaşlar** panelinden **Kodla katıl** seçeneğine girip bir ad ve kod yazar; Pro, deneme, `@nick` veya arkadaşlık isteği gerekmez. Kodla en fazla **5 misafir**, ek olarak önceki gibi en fazla **5 davetli arkadaş** katılabilir. Pro sahibi arkadaşlar listeden davet edilmeye devam edilebilir. Oynatmayı yalnızca oda sahibi yönetir; oda bitince kod geçersiz olur.
 - **Akıcı arayüz**: Donanım hızlandırmalı çizim sayesinde yüksek yenileme hızlı ekranlarda kaydırma akıcıdır (v1.7.0'da çalarken yaklaşık 590 MB toplam özel bellek; 240 Hz test PC'sinde ölçüldü).
 - **Mini oynatıcı ve bildirim**: Sistem tepsisindeyken tek tıkla (veya `Ctrl + Alt + Y` ile) üstte kalan mini oynatıcı açılır; arka planda şarkı değişince odak çalmayan 3 saniyelik bildirim görünür.
 - **Arkadaşlar ve bildirim sayacı**: `@nick` ile arkadaşlarınızın ne dinlediğini görün; bekleyen arkadaşlık istekleri ve Ortak Dinle davetleri tek sayaçla gösterilir, pencere arka plandayken Windows bildirimi gelir.
-- **Bluetooth pil göstergesi (Pro)**: Bağlı kulaklıkların pil yüzdesi (AirPods/Beats için `L` / `R` ve yayınlanıyorsa kutu pili dahil) üst çubukta, mini oynatıcıda ve tepsi ipucunda gösterilir.
+- **Bluetooth / AirPods pil göstergesi (Pro)**: Bağlı kulaklıkların pil yüzdesi (AirPods/Beats için `L` / `R` ve yayınlanıyorsa kutu pili dahil) üst çubukta, mini oynatıcıda ve tepsi ipucunda gösterilir.
 - **Windows entegrasyonu**: Sistem tepsisi, görev çubuğu düğmeleri, Windows medya kartı, küresel kısayollar, ses çıkış değiştirici ve isteğe bağlı Discord Rich Presence.
-- **Canlı dil ve tema desteği**: Yeniden başlatmadan `TR` / `EN` dil değişimi ve `Wave` / `Yeşil` / `Turuncu` temaları.
+- **Dil ve tema**: İlk açılışta Türkçe sistemlerde Türkçe, diğer tüm sistemlerde İngilizce açılır; **Ayarlar**'dan yeniden başlatmadan `TR` / `EN` ve `Wave` / `Yeşil` / `Turuncu` temaları değiştirilebilir.
+- **v2.1.0 iyileştirmeleri**: WebView2 eksikse uygulama bunu bildirir. Daha güvenli uygulama içi güncellemeler, daha az arka plan isteği ve lisans doğrulaması sırasında lisans verilerinin bilgisayardaki diğer programlara görünmemesi sağlanmıştır.
 
 ### Kurulum
 
-1. GitHub **[Son Sürüm](https://github.com/northywonder/yt-wave-music/releases/latest)** sayfasını açın.
-2. **`YT-Wave-Music.exe`** (`~1.2 MB`) dosyasını indirin.
-3. Dosyaya çift tıklayarak çalıştırın (kurulum gerekmez). Uygulama Başlat menüsüne bir kısayol ekler; Windows medya kartında adını gösterebilmek için buna ihtiyaç duyar.
+1. GitHub **[Son Sürüm](https://github.com/northywonder/wavella/releases/latest)** sayfasını açın.
+2. **`Wavella.exe`** (`~1.2 MB`) dosyasını indirin.
+3. Dosyaya çift tıklayarak çalıştırın (kurulum gerekmez). WebView2 eksikse uygulama açılışta uyarır. Uygulama Başlat menüsüne bir kısayol ekler; Windows medya kartında adını gösterebilmek için buna ihtiyaç duyar.
 
 > **SmartScreen uyarısı**: Uygulama açık kaynaklı ve imzasız olduğu için Windows SmartScreen uyarı gösterebilir. **Daha fazla bilgi → Yine de çalıştır** seçeneğini kullanın.
 
-> **v1.3.0 veya daha eski sürümden güncelleme**: Eski sürümlerdeki güncelleyici yeni sürüm yerine eski dosyayı geri yüklediği için **`YT-Wave-Music.exe`** dosyasını bir kez elle indirip eskisinin yerine koyun.
+> **v1.3.0 veya daha eski sürümden güncelleme**: Eski sürümlerdeki güncelleyici yeni sürüm yerine eski dosyayı geri yüklediği için **`Wavella.exe`** dosyasını bir kez elle indirip eskisinin yerine koyun.
 
-### YT Wave Pro
+### Wavella Pro
 
-- **30 günlük ücretsiz deneme (v2.0.0+)**: **Ayarlar → YT Wave Pro** veya **Arkadaşlar** panelinden **Pro'yu 30 gün ücretsiz dene** düğmesine tıklayarak tüm Pro özelliklerini deneyebilirsiniz. Kart, hesap veya e-posta gerekmez. Bilgisayar başına bir deneme verilir; yenilenmez ve ücret kesilmez. Süre dolunca Pro özellikleri kapanır, ücretsiz uygulama çalışmaya devam eder. Deneme başka bilgisayara taşınamaz. Deneme sırasında veya sonrasında aynı bilgisayarda lisans satın alırsanız `@nick` ve arkadaş listeniz ücretli lisansa taşınır.
-- **Tek seferlik lisans**: İsteğe bağlı ve tek seferlik **100 TL** (yaklaşık $2) lisans ([Shopier](https://www.shopier.com/northwonder/54418032)), yalnızca geliştiricinin ek özelliklerini (**Arkadaşlar**, **Ortak Dinle**, **Bluetooth pil göstergesi** ve **uygulama içi otomatik güncelleyici**) açar. YouTube Music içeriği, reklam kaldırma veya Google hizmetleri için ücret alınmaz. Ücretli lisans, 30 günde bir yeni bir bilgisayara taşınabilir.
-- **Gizlilik özeti**: Bu bilgiler yalnızca deneme başlatılırsa gönderilir. Deneme başlatıldığında yerel cihaz kimliği ve Windows makine kimliğinden uygulamaya özel bir ön ekle üretilen SHA-256 özeti (ham makine kimliği bilgisayardan çıkmaz) yalnızca bilgisayar başına tek deneme izni için Supabase'e gönderilir ve deneme başlangıç/bitiş tarihiyle saklanır. Özet, deneme tekrar başlatılmasın diye süre sonunda da tutulur. Lisans alınmazsa deneme `@nick`'i, profili ve arkadaş listesi deneme bitiminden 90 gün sonra bir süre içinde silinir.
+- **30 günlük ücretsiz deneme (v2.0.0+)**: **Ayarlar → Wavella Pro** veya **Arkadaşlar** panelinden **Pro'yu 30 gün ücretsiz dene** düğmesine tıklayarak tüm Pro özelliklerini deneyebilirsiniz. Kart, hesap veya e-posta gerekmez. Bilgisayar başına bir deneme verilir; yenilenmez ve ücret kesilmez. Süre dolunca Pro özellikleri kapanır, ücretsiz uygulama çalışmaya devam eder. Deneme başka bilgisayara taşınamaz. Deneme sırasında veya sonrasında aynı bilgisayarda lisans satın alırsanız `@nick` ve arkadaş listeniz ücretli lisansa taşınır.
+- **Tek seferlik lisans**: İsteğe bağlı ve tek seferlik **100 TL** (yaklaşık $2) lisans ([Shopier](https://www.shopier.com/northwonder/54418032)), yalnızca geliştiricinin ek özelliklerini (**Ortak Dinle odası açma**, **arkadaş listesi ve arkadaş aktivitesi**, **Bluetooth/AirPods pil göstergesi** ve **uygulama içi güncellemeler**) açar. YouTube Music içeriği, reklam kaldırma veya Google hizmetleri için ücret alınmaz. Ücretli lisans, 30 günde bir yeni bir bilgisayara taşınabilir.
+- **Gizlilik özeti**: Kodla odaya katıldığında girilen ad, özetlenmiş (hash) rastgele bir gizli anahtar ve son görülme zamanı oda süresince saklanır; oda bitince veya ayrıldıktan kısa süre sonra silinir. Veritabanının günlük yedekleri en fazla 14 gün tutulur, bu nedenle silinen veriler yedeklerde bu süre kadar kalabilir. Anonim kullanım takibi yoktur. Deneme başlatıldığında yerel cihaz kimliği ve Windows makine kimliğinden uygulamaya özel bir ön ekle üretilen SHA-256 özeti (ham makine kimliği bilgisayardan çıkmaz) yalnızca bilgisayar başına tek deneme izni için Supabase'e gönderilir ve deneme başlangıç/bitiş tarihiyle saklanır; lisans alınmazsa deneme `@nick`'i, profili ve arkadaş listesi deneme bitiminden 90 gün sonra bir süre içinde silinir.
 - **Destek**: Yardım, lisans ve gizlilik talepleri için **support@northywonder.download** adresine yazabilirsiniz. Ayrıntılar için [TERMS.md](TERMS.md) ve [PRIVACY.md](PRIVACY.md) dosyalarına bakın.

@@ -61,6 +61,30 @@ struct AppSettings {
     lang: String,
 }
 
+fn is_windows_ui_turkish() -> bool {
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetUserDefaultUILanguage() -> u16;
+        }
+        const LANG_TURKISH: u16 = 0x1F;
+        (unsafe { GetUserDefaultUILanguage() } & 0x3FF) == LANG_TURKISH
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+fn default_lang() -> &'static str {
+    if is_windows_ui_turkish() {
+        "tr"
+    } else {
+        "en"
+    }
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
@@ -70,7 +94,7 @@ impl Default for AppSettings {
             start_with_windows: false,
             discord_rpc: false,
             accent: "wave".to_string(),
-            lang: "tr".to_string(),
+            lang: default_lang().to_string(),
         }
     }
 }
@@ -142,8 +166,9 @@ enum UserEvent {
 
 
 fn parse_ipc_message(body: &str) -> Option<UserEvent> {
-    if body.contains("\"type\":\"media\"") {
-        Some(UserEvent::MediaUpdate(MediaMessage {
+    let msg_type = extract_json_string(body, "type")?;
+    match msg_type.as_str() {
+        "media" => Some(UserEvent::MediaUpdate(MediaMessage {
             title: extract_json_string(body, "title").unwrap_or_default(),
             artist: extract_json_string(body, "artist").unwrap_or_default(),
             album: extract_json_string(body, "album").unwrap_or_default(),
@@ -154,24 +179,22 @@ fn parse_ipc_message(body: &str) -> Option<UserEvent> {
             duration: extract_json_number(body, "duration").unwrap_or(0.0) as u64,
             window_title: extract_json_string(body, "window_title").unwrap_or_default(),
             is_ad: extract_json_bool(body, "ad").unwrap_or(false),
-        }))
-    } else if body.contains("\"type\":\"settings\"") {
-        Some(UserEvent::SettingsUpdate(AppSettings {
+        })),
+        "settings" => Some(UserEvent::SettingsUpdate(AppSettings {
             minimize_to_tray: extract_json_bool(body, "minimize_to_tray").unwrap_or(true),
             close_to_tray: extract_json_bool(body, "close_to_tray").unwrap_or(true),
             track_notify: extract_json_bool(body, "track_notify").unwrap_or(true),
             start_with_windows: extract_json_bool(body, "start_with_windows").unwrap_or(false),
             discord_rpc: extract_json_bool(body, "discord_rpc").unwrap_or(false),
             accent: extract_json_string(body, "accent").unwrap_or_else(|| "wave".to_string()),
-            lang: extract_json_string(body, "lang").unwrap_or_else(|| "tr".to_string()),
-        }))
-    } else if body.contains("\"type\":\"ambient\"") {
-        let color = extract_json_string(body, "color").unwrap_or_default();
-        Some(UserEvent::AmbientColor(color))
-    } else if body.contains("\"type\":\"check_update\"") {
-        Some(UserEvent::CheckUpdateNow)
-    } else if body.contains("\"type\":\"hotkeys\"") {
-        Some(UserEvent::HotkeysUpdate(HotkeysConfig {
+            lang: extract_json_string(body, "lang").unwrap_or_else(|| default_lang().to_string()),
+        })),
+        "ambient" => {
+            let color = extract_json_string(body, "color").unwrap_or_default();
+            Some(UserEvent::AmbientColor(color))
+        }
+        "check_update" => Some(UserEvent::CheckUpdateNow),
+        "hotkeys" => Some(UserEvent::HotkeysUpdate(HotkeysConfig {
             play_pause: extract_json_string(body, "play_pause").unwrap_or_default(),
             next: extract_json_string(body, "next").unwrap_or_default(),
             prev: extract_json_string(body, "prev").unwrap_or_default(),
@@ -179,55 +202,44 @@ fn parse_ipc_message(body: &str) -> Option<UserEvent> {
             mini: extract_json_string(body, "mini").unwrap_or_default(),
             vol_up: extract_json_string(body, "vol_up").unwrap_or_default(),
             vol_down: extract_json_string(body, "vol_down").unwrap_or_default(),
-        }))
-    } else if body.contains("\"type\":\"do_update\"") {
-        Some(UserEvent::DoUpdate)
-    } else if body.contains("\"type\":\"audio_refresh\"") {
-        Some(UserEvent::RefreshAudioDevices)
-    } else if body.contains("\"type\":\"ui_ready\"") {
-        Some(UserEvent::UiReady)
-    } else if body.contains("\"type\":\"pro_activate\"") {
-        let key = extract_json_string(body, "key")?;
-        Some(UserEvent::ProActivate(key))
-    } else if body.contains("\"type\":\"pro_trial\"") {
-        Some(UserEvent::ProTrial)
-    } else if body.contains("\"type\":\"pro_remove\"") {
-        Some(UserEvent::ProRemove)
-    } else if body.contains("\"type\":\"nick_session\"") {
-        Some(UserEvent::NickSession {
+        })),
+        "do_update" => Some(UserEvent::DoUpdate),
+        "audio_refresh" => Some(UserEvent::RefreshAudioDevices),
+        "ui_ready" => Some(UserEvent::UiReady),
+        "pro_activate" => {
+            let key = extract_json_string(body, "key")?;
+            Some(UserEvent::ProActivate(key))
+        }
+        "pro_trial" => Some(UserEvent::ProTrial),
+        "pro_remove" => Some(UserEvent::ProRemove),
+        "nick_session" => Some(UserEvent::NickSession {
             nick: extract_json_string(body, "nick").unwrap_or_default(),
             secret: extract_json_string(body, "secret")?,
             share: extract_json_bool(body, "share").unwrap_or(true),
-        })
-    } else if body.contains("\"type\":\"open_buy_url\"") {
-        Some(UserEvent::OpenBuyUrl)
-    } else if body.contains("\"type\":\"notify\"") {
-        Some(UserEvent::Notify(extract_json_string(body, "body")?))
-    } else if body.contains("\"type\":\"audio_set\"") {
-        let id = extract_json_string(body, "id")?;
-        Some(UserEvent::SetAudioDevice(id))
-    } else if body.contains("\"type\":\"seek\"") {
-        let ratio = extract_json_number(body, "ratio")?.clamp(0.0, 1.0);
-        Some(UserEvent::Seek(ratio))
-    } else if body.contains("\"type\":\"mini_cmd\"") {
-        let cmd = extract_json_string(body, "cmd")?;
-        match cmd.as_str() {
-            "show" => Some(UserEvent::ShowWindow),
-            "hide" => Some(UserEvent::HideMiniPlayer),
-            "like" => Some(UserEvent::MediaCommand("window.__ytmLike && window.__ytmLike();")),
-            "prev" => Some(UserEvent::MediaCommand(
-                JS_PREV,
-            )),
-            "play" => Some(UserEvent::MediaCommand(
-                JS_TOGGLE,
-            )),
-            "next" => Some(UserEvent::MediaCommand(
-                JS_NEXT,
-            )),
-            _ => None,
+        }),
+        "open_buy_url" => Some(UserEvent::OpenBuyUrl),
+        "notify" => Some(UserEvent::Notify(extract_json_string(body, "body")?)),
+        "audio_set" => {
+            let id = extract_json_string(body, "id")?;
+            Some(UserEvent::SetAudioDevice(id))
         }
-    } else {
-        None
+        "seek" => {
+            let ratio = extract_json_number(body, "ratio")?.clamp(0.0, 1.0);
+            Some(UserEvent::Seek(ratio))
+        }
+        "mini_cmd" => {
+            let cmd = extract_json_string(body, "cmd")?;
+            match cmd.as_str() {
+                "show" => Some(UserEvent::ShowWindow),
+                "hide" => Some(UserEvent::HideMiniPlayer),
+                "like" => Some(UserEvent::MediaCommand("window.__ytmLike && window.__ytmLike();")),
+                "prev" => Some(UserEvent::MediaCommand(JS_PREV)),
+                "play" => Some(UserEvent::MediaCommand(JS_TOGGLE)),
+                "next" => Some(UserEvent::MediaCommand(JS_NEXT)),
+                _ => None,
+            }
+        }
+        _ => None,
     }
 }
 
@@ -240,6 +252,7 @@ fn build_init_script() -> String {
     let escaped_css = json_escape_str(&format!("{}\n{}", THEME_CSS, LISTEN_CSS));
     let init = INIT_JS_TEMPLATE
         .replace("__APP_VERSION__", env!("CARGO_PKG_VERSION"))
+        .replace("__DEFAULT_LANG__", default_lang())
         .replace("__THEME_CSS__", &escaped_css);
     format!("{}\n;{}\n;{}", init, LISTEN_JS, LISTEN_UI_JS)
 }
@@ -419,8 +432,10 @@ mod pro_license {
     }
 
     fn post_payload(fn_name: &str, payload: &str) -> Option<String> {
+        use std::io::Write;
+        use std::process::Stdio;
         let url = format!("{}/rest/v1/rpc/{}", SB_URL, fn_name);
-        let out = Command::new("curl.exe")
+        let mut child = Command::new("curl.exe")
             .args([
                 "-sS",
                 "--max-time",
@@ -433,13 +448,20 @@ mod pro_license {
                 &format!("Authorization: Bearer {}", SB_KEY),
                 "-H",
                 "Content-Type: application/json",
-                "-d",
-                payload,
+                "--data-binary",
+                "@-",
                 &url,
             ])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
             .creation_flags(CREATE_NO_WINDOW)
-            .output()
+            .spawn()
             .ok()?;
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin.write_all(payload.as_bytes()).ok()?;
+        }
+        let out = child.wait_with_output().ok()?;
         if !out.status.success() {
             return None;
         }
@@ -770,8 +792,8 @@ mod audio_devices {
                 MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
             },
             System::Com::{
-                CoCreateInstance, CoInitializeEx, StructuredStorage::PropVariantClear, CLSCTX_ALL,
-                COINIT_MULTITHREADED, STGM_READ,
+                CoCreateInstance, CoInitializeEx, CoTaskMemFree,
+                StructuredStorage::PropVariantClear, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ,
             },
         },
     };
@@ -802,6 +824,14 @@ mod audio_devices {
         set_endpoint_visibility: usize,
     }
 
+    unsafe fn take_pwstr(p: windows::core::PWSTR) -> String {
+        let s = p.to_string().unwrap_or_default();
+        if !p.0.is_null() {
+            CoTaskMemFree(Some(p.0 as *const _));
+        }
+        s
+    }
+
     pub fn list_output_devices() -> Vec<(String, String, bool)> {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -815,7 +845,7 @@ mod audio_devices {
                 .GetDefaultAudioEndpoint(eRender, eConsole)
                 .ok()
                 .and_then(|d| d.GetId().ok())
-                .and_then(|p| p.to_string().ok())
+                .map(|p| take_pwstr(p))
                 .unwrap_or_default();
 
             let Ok(col) = enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) else {
@@ -827,7 +857,7 @@ mod audio_devices {
             for i in 0..count {
                 let Ok(dev) = col.Item(i) else { continue };
                 let Ok(id_pwstr) = dev.GetId() else { continue };
-                let id = id_pwstr.to_string().unwrap_or_default();
+                let id = take_pwstr(id_pwstr);
                 if id.is_empty() {
                     continue;
                 }
@@ -1570,7 +1600,7 @@ mod updater {
 
     const CREATE_NO_WINDOW: u32 = 0x08000000;
     const GITHUB_API_LATEST: &str =
-        "https://api.github.com/repos/northywonder/yt-wave-music/releases/latest";
+        "https://api.github.com/repos/northywonder/wavella/releases/latest";
 
     fn parse_semver(v: &str) -> (u32, u32, u32) {
         let clean = v.trim().trim_start_matches(['v', 'V']);
@@ -1608,7 +1638,7 @@ mod updater {
                 "-m",
                 "10",
                 "-H",
-                "User-Agent: YT-Wave-Music-Updater",
+                "User-Agent: Wavella-Updater",
                 "-H",
                 "Accept: application/vnd.github+json",
                 GITHUB_API_LATEST,
@@ -1632,50 +1662,111 @@ mod updater {
         let _ = proxy.send_event(UserEvent::UpdateAvailable { version: tag, url, sha256 });
         "available"
     }
-    /// Finds the download URL of YT-Wave-Music.exe (fallback: ytm-desktop.exe)
-    /// and the SHA-256 digest GitHub publishes for that same asset.
-    fn find_release_exe(body: &str) -> Option<(String, String)> {
-            let marker = "\"browser_download_url\":\"";
-            let mut rest = body;
-            let mut exe_url: Option<String> = None;
-            let mut exe_sha256: String = String::new();
-            while let Some(idx) = rest.find(marker) {
-                let before_slice = &rest[..idx];
-                let after = &rest[idx + marker.len()..];
-                if let Some(end) = after.find('"') {
-                    let candidate = &after[..end];
-                    let is_primary = candidate.ends_with("YT-Wave-Music.exe");
-                    let is_fallback = candidate.ends_with("ytm-desktop.exe") && exe_url.is_none();
-                    if is_primary || is_fallback {
-                        exe_url = Some(candidate.to_string());
-                        exe_sha256.clear();
-                        // Look for "digest":"sha256:<64hex>" within the same asset JSON object
-                        let d_marker = "\"digest\":\"sha256:";
-                        let mut search_start = before_slice.len().saturating_sub(600);
-                        while !rest.is_char_boundary(search_start) {
-                            search_start += 1;
-                        }
-                        let window = &rest[search_start..idx];
-                        if let Some(di) = window.rfind(d_marker) {
-                            let da = &window[di + d_marker.len()..];
-                            if let Some(de) = da.find('"') {
-                                let h = &da[..de];
-                                if h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()) {
-                                    exe_sha256 = h.to_lowercase();
-                                }
-                            }
-                        }
-                        if is_primary {
-                            break;
-                        }
+    /// Reads the string value of `"key"` from `s` starting at the key quote,
+    /// tolerating arbitrary whitespace around `:`. Returns `(value, after_quote)`.
+    fn find_next_string_value<'a>(s: &'a str, key: &str) -> Option<(usize, &'a str, &'a str)> {
+        let needle = format!("\"{}\"", key);
+        let mut offset = 0usize;
+        while let Some(rel) = s[offset..].find(&needle) {
+            let key_pos = offset + rel;
+            let after_key = s[key_pos + needle.len()..].trim_start();
+            if let Some(after_colon) = after_key.strip_prefix(':') {
+                let after_ws = after_colon.trim_start();
+                if let Some(after_quote) = after_ws.strip_prefix('"') {
+                    if let Some(end) = after_quote.find('"') {
+                        return Some((key_pos, &after_quote[..end], &after_quote[end + 1..]));
                     }
-                    rest = &after[end + 1..];
-                } else {
+                    return None;
+                }
+            }
+            offset = key_pos + needle.len();
+        }
+        None
+    }
+
+    /// Finds the download URL of Wavella.exe (fallbacks: YT-Wave-Music.exe, ytm-desktop.exe)
+    /// and the SHA-256 digest GitHub publishes for that same asset.
+    /// Tolerates whitespace around colons (e.g. pretty-printed GitHub JSON).
+    fn find_release_exe(body: &str) -> Option<(String, String)> {
+        let mut rest = body;
+        let mut best: Option<(u8, String, String)> = None;
+        while let Some((idx, candidate, after)) =
+            find_next_string_value(rest, "browser_download_url")
+        {
+            let file_name = candidate.rsplit('/').next().unwrap_or(candidate);
+            let prio = match file_name {
+                "Wavella.exe" => 0,
+                "YT-Wave-Music.exe" => 1,
+                "ytm-desktop.exe" => 2,
+                _ => {
+                    rest = after;
+                    continue;
+                }
+            };
+            if best.as_ref().is_none_or(|(p, _, _)| prio < *p) {
+                let mut exe_sha256 = String::new();
+                // Search within the same asset JSON object (back to its opening `{`, capped at 1000 bytes)
+                let before_slice = &rest[..idx];
+                let obj_start = before_slice
+                    .rfind('{')
+                    .unwrap_or_else(|| before_slice.len().saturating_sub(1000));
+                let window = &rest[obj_start..idx];
+                let mut w_off = 0usize;
+                while let Some((d_rel, d_val, d_after)) =
+                    find_next_string_value(&window[w_off..], "digest")
+                {
+                    if let Some(h) = d_val.strip_prefix("sha256:") {
+                        if h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()) {
+                            exe_sha256 = h.to_lowercase();
+                        }
+                    } else {
+                        exe_sha256.clear();
+                    }
+                    let consumed = window.len() - d_after.len();
+                    if consumed <= w_off + d_rel {
+                        break;
+                    }
+                    w_off = consumed;
+                }
+                best = Some((prio, candidate.to_string(), exe_sha256));
+                if prio == 0 {
                     break;
                 }
             }
+            rest = after;
+        }
 
-            exe_url.map(|url| (url, exe_sha256))
+        best.map(|(_, url, sha)| (url, sha))
+    }
+
+    fn update_dir() -> std::path::PathBuf {
+        let base = dirs::data_local_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
+        base.join("ytm-desktop").join("update")
+    }
+
+    /// Removes left-over update staging files and `.bak` backups on a later
+    /// successful start, never touching the backup unless the running exe is valid.
+    pub fn cleanup_leftovers() {
+        let Ok(current_exe) = std::env::current_exe() else {
+            return;
+        };
+        let exe_ok = std::fs::metadata(&current_exe)
+            .map(|m| m.len() >= 100_000)
+            .unwrap_or(false);
+        if !exe_ok {
+            return;
+        }
+        let bak = std::path::PathBuf::from(format!("{}.bak", current_exe.to_string_lossy()));
+        let _ = std::fs::remove_file(bak);
+        let dir = update_dir();
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if p.is_file() {
+                    let _ = std::fs::remove_file(p);
+                }
+            }
+        }
     }
 
     fn file_sha256_hex(path: &std::path::Path) -> Option<String> {
@@ -1697,19 +1788,53 @@ mod updater {
         None
     }
 
-    /// Script that waits for this process to exit, swaps the executable and
-    /// starts it again. The previous version is restored if anything fails.
-    fn swap_script(pid: u32, src: &str, dst: &str) -> String {
+    /// Script that waits for this process to exit, re-verifies SHA-256 directly
+    /// before replacing, retries while the target file is locked, swaps the
+    /// executable and starts it again. The previous version is restored if
+    /// anything fails, and a stale backup is never restored.
+    fn swap_script(pid: u32, src: &str, dst: &str, expected_sha256: &str) -> String {
+        swap_script_with_retries(pid, src, dst, expected_sha256, 15, 300)
+    }
+
+    fn swap_script_with_retries(
+        pid: u32,
+        src: &str,
+        dst: &str,
+        expected_sha256: &str,
+        max_attempts: u32,
+        delay_ms: u32,
+    ) -> String {
         let src = src.replace('\'', "''");
         let dst = dst.replace('\'', "''");
+        let expected = expected_sha256.trim().to_lowercase().replace('\'', "''");
         format!(
-            "$ErrorActionPreference = 'Stop'; $src = '{src}'; $dst = '{dst}'; $bak = \"$dst.bak\"; \
+            "$ErrorActionPreference = 'Stop'; \
+             $src = '{src}'; $dst = '{dst}'; $bak = \"$dst.bak\"; $expected = '{expected}'; \
              Wait-Process -Id {pid} -Timeout 15 -ErrorAction SilentlyContinue; \
              Start-Sleep -Milliseconds 300; \
-             $saved = $false; try {{ Copy-Item -LiteralPath $dst -Destination $bak -Force; $saved = $true; \
-             Move-Item -LiteralPath $src -Destination $dst -Force }} \
-             catch {{ if ($saved) {{ try {{ Copy-Item -LiteralPath $bak -Destination $dst -Force }} catch {{}} }} }}; \
-             [void][Diagnostics.Process]::Start($dst)"
+             $hashOk = $false; \
+             if ($expected.Length -eq 64 -and (Test-Path -LiteralPath $src)) {{ \
+                 try {{ \
+                     $actual = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash.ToLowerInvariant(); \
+                     $hashOk = ($actual -eq $expected); \
+                 }} catch {{}} \
+             }} \
+             if ($hashOk) {{ \
+                 $saved = $false; \
+                 for ($i = 0; $i -lt {max_attempts}; $i++) {{ \
+                     try {{ \
+                         if (-not $saved) {{ Copy-Item -LiteralPath $dst -Destination $bak -Force; $saved = $true }} \
+                         Move-Item -LiteralPath $src -Destination $dst -Force; \
+                         break; \
+                     }} catch {{ \
+                         if ($saved) {{ try {{ Copy-Item -LiteralPath $bak -Destination $dst -Force }} catch {{}} }} \
+                         Start-Sleep -Milliseconds {delay_ms}; \
+                     }} \
+                 }} \
+             }} else {{ \
+                 try {{ if (Test-Path -LiteralPath $src) {{ Remove-Item -LiteralPath $src -Force }} }} catch {{}} \
+             }} \
+             if (Test-Path -LiteralPath $dst) {{ [void][Diagnostics.Process]::Start($dst) }}"
         )
     }
 
@@ -1725,7 +1850,11 @@ mod updater {
         let Ok(current_exe) = std::env::current_exe() else {
             return false;
         };
-        let temp_exe = std::env::temp_dir().join("YT-Wave-Music-update.exe");
+        let dir = update_dir();
+        if std::fs::create_dir_all(&dir).is_err() {
+            return false;
+        }
+        let temp_exe = dir.join(format!("Wavella-{}.exe", std::process::id()));
         let _ = std::fs::remove_file(&temp_exe);
 
         let dl = Command::new("curl.exe")
@@ -1734,7 +1863,7 @@ mod updater {
                 "-m",
                 "180",
                 "-H",
-                "User-Agent: YT-Wave-Music-Updater",
+                "User-Agent: Wavella-Updater",
                 "-o",
                 temp_exe.to_str().unwrap_or(""),
                 url,
@@ -1774,6 +1903,7 @@ mod updater {
             std::process::id(),
             &temp_exe.to_string_lossy(),
             &current_exe.to_string_lossy(),
+            &expected,
         );
 
         Command::new("powershell.exe")
@@ -1795,7 +1925,7 @@ mod updater {
 
         #[test]
         fn release_asset_and_digest_belong_together() {
-            let (a, b) = ("a".repeat(64), "b".repeat(64));
+            let (a, b, c) = ("a".repeat(64), "b".repeat(64), "c".repeat(64));
             let asset = |name: &str, digest: &str| {
                 format!(
                     "{{\"digest\":{},\"browser_download_url\":\"https://x/{}\"}}",
@@ -1808,18 +1938,56 @@ mod updater {
                 asset("ytm-desktop.exe", &sha(&a)),
                 asset("YT-Wave-Music.exe", &sha(&b))
             );
-            assert_eq!(find_release_exe(&body), Some(("https://x/YT-Wave-Music.exe".into(), b)));
+            assert_eq!(find_release_exe(&body), Some(("https://x/YT-Wave-Music.exe".into(), b.clone())));
             assert_eq!(find_release_exe("{\"assets\":[]}"), None);
+            // All three assets in any order: Wavella.exe always wins with its own digest
+            let orders = [
+                [
+                    asset("ytm-desktop.exe", &sha(&a)),
+                    asset("YT-Wave-Music.exe", &sha(&b)),
+                    asset("Wavella.exe", &sha(&c)),
+                ],
+                [
+                    asset("Wavella.exe", &sha(&c)),
+                    asset("ytm-desktop.exe", &sha(&a)),
+                    asset("YT-Wave-Music.exe", &sha(&b)),
+                ],
+                [
+                    asset("YT-Wave-Music.exe", &sha(&b)),
+                    asset("Wavella.exe", &sha(&c)),
+                    asset("ytm-desktop.exe", &sha(&a)),
+                ],
+            ];
+            for order in orders {
+                let body = format!("[{}]", order.join(","));
+                assert_eq!(find_release_exe(&body), Some(("https://x/Wavella.exe".into(), c.clone())));
+            }
+            // Exact filename match after the last "/" (no partial suffix match)
+            let body = format!(
+                "[{},{}]",
+                asset("NotWavella.exe", &sha(&a)),
+                asset("my-YT-Wave-Music.exe", &sha(&b))
+            );
+            assert_eq!(find_release_exe(&body), None);
+            // Pretty-printed GitHub JSON with whitespace around colons
+            let spaced = format!(
+                "[\n  {{\n    \"digest\" : \"sha256:{}\",\n    \"browser_download_url\" : \"https://x/Wavella.exe\"\n  }}\n]",
+                c
+            );
+            assert_eq!(find_release_exe(&spaced), Some(("https://x/Wavella.exe".into(), c)));
             // A missing digest is never filled in from the neighbouring asset
             let body = format!(
                 "[{},{}]",
-                asset("other.zip", &sha(&a)),
-                asset("YT-Wave-Music.exe", "null")
+                asset("YT-Wave-Music.exe", &sha(&b)),
+                asset("Wavella.exe", "null")
             );
             assert_eq!(
                 find_release_exe(&body),
-                Some(("https://x/YT-Wave-Music.exe".into(), String::new()))
+                Some(("https://x/Wavella.exe".into(), String::new()))
             );
+            // Fallback to ytm-desktop.exe when neither Wavella.exe nor YT-Wave-Music.exe exists
+            let body = format!("[{}]", asset("ytm-desktop.exe", &sha(&a)));
+            assert_eq!(find_release_exe(&body), Some(("https://x/ytm-desktop.exe".into(), a)));
         }
 
         #[test]
@@ -1830,9 +1998,11 @@ mod updater {
             let (src, dst) = (dir.join("new.exe"), dir.join("app.exe"));
             std::fs::copy(sys.join("whoami.exe"), &src).unwrap();
             std::fs::copy(sys.join("waitfor.exe"), &dst).unwrap();
+            let old = std::fs::read(&dst).unwrap();
+            let hash = file_sha256_hex(&src).unwrap();
             // A running executable cannot be overwritten, neither by the update nor the rollback
             let mut running = Command::new(&dst).args(["/t", "20", "YtwTestSignal"]).spawn().unwrap();
-            let script = swap_script(0, src.to_str().unwrap(), dst.to_str().unwrap());
+            let script = swap_script_with_retries(0, src.to_str().unwrap(), dst.to_str().unwrap(), &hash, 3, 150);
             let out = Command::new("powershell.exe")
                 .args(["-NoProfile", "-Command", &(script + "; 'STARTED'")])
                 .output()
@@ -1840,6 +2010,7 @@ mod updater {
             let _ = running.kill();
             let _ = running.wait();
             assert!(String::from_utf8_lossy(&out.stdout).contains("STARTED"));
+            assert_eq!(std::fs::read(&dst).unwrap(), old);
             std::thread::sleep(std::time::Duration::from_millis(500));
             let _ = std::fs::remove_dir_all(&dir);
         }
@@ -1853,11 +2024,12 @@ mod updater {
             let (src, dst, bak) = (dir.join("new.exe"), dir.join("app.exe"), dir.join("app.exe.bak"));
             std::fs::copy(sys.join("whoami.exe"), &src).unwrap();
             std::fs::copy(sys.join("hostname.exe"), &dst).unwrap();
+            let hash = file_sha256_hex(&src).unwrap();
             std::fs::write(&bak, b"left over from an older update").unwrap();
             let current = std::fs::read(&dst).unwrap();
             // Readable but not writable, so taking the new backup fails
             let lock = std::fs::OpenOptions::new().read(true).share_mode(1).open(&bak).unwrap();
-            let script = swap_script(0, src.to_str().unwrap(), dst.to_str().unwrap());
+            let script = swap_script_with_retries(0, src.to_str().unwrap(), dst.to_str().unwrap(), &hash, 3, 150);
             let _ = Command::new("powershell.exe")
                 .args(["-NoProfile", "-Command", &script])
                 .output()
@@ -1877,9 +2049,10 @@ mod updater {
             std::fs::copy(sys.join("whoami.exe"), &src).unwrap();
             std::fs::copy(sys.join("hostname.exe"), &dst).unwrap();
             let (new, old) = (std::fs::read(&src).unwrap(), std::fs::read(&dst).unwrap());
+            let hash = file_sha256_hex(&src).unwrap();
 
             // PID 0 can never be waited on, so the script continues immediately
-            let script = swap_script(0, src.to_str().unwrap(), dst.to_str().unwrap());
+            let script = swap_script(0, src.to_str().unwrap(), dst.to_str().unwrap(), &hash);
             let out = Command::new("powershell.exe")
                 .args(["-NoProfile", "-Command", &script])
                 .output()
@@ -1888,6 +2061,60 @@ mod updater {
             assert_eq!(std::fs::read(&dst).unwrap(), new);
             assert_eq!(std::fs::read(dir.join("app.exe.bak")).unwrap(), old);
 
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        #[test]
+        fn swap_script_rejects_wrong_hash_and_starts_old() {
+            let dir = std::env::temp_dir().join(format!("ytw-badhash-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let sys = std::path::PathBuf::from(std::env::var("SystemRoot").unwrap()).join("System32");
+            let (src, dst) = (dir.join("new.exe"), dir.join("app.exe"));
+            std::fs::copy(sys.join("whoami.exe"), &src).unwrap();
+            std::fs::copy(sys.join("hostname.exe"), &dst).unwrap();
+            let old = std::fs::read(&dst).unwrap();
+            let wrong_hash = "0".repeat(64);
+
+            let script = swap_script(0, src.to_str().unwrap(), dst.to_str().unwrap(), &wrong_hash);
+            let out = Command::new("powershell.exe")
+                .args(["-NoProfile", "-Command", &(script + "; 'STARTED'")])
+                .output()
+                .unwrap();
+            assert!(String::from_utf8_lossy(&out.stdout).contains("STARTED"));
+            assert_eq!(std::fs::read(&dst).unwrap(), old);
+            assert!(!src.exists());
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        #[test]
+        fn swap_script_retries_until_lock_released() {
+            use std::os::windows::fs::OpenOptionsExt;
+            let dir = std::env::temp_dir().join(format!("ytw-retry-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let sys = std::path::PathBuf::from(std::env::var("SystemRoot").unwrap()).join("System32");
+            let (src, dst) = (dir.join("new.exe"), dir.join("app.exe"));
+            std::fs::copy(sys.join("whoami.exe"), &src).unwrap();
+            std::fs::copy(sys.join("hostname.exe"), &dst).unwrap();
+            let (new, old) = (std::fs::read(&src).unwrap(), std::fs::read(&dst).unwrap());
+            let hash = file_sha256_hex(&src).unwrap();
+
+            // Hold an exclusive lock on dst briefly, then release it while swap_script retries
+            let lock = std::fs::OpenOptions::new().write(true).share_mode(0).open(&dst).unwrap();
+            let releaser = std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(700));
+                drop(lock);
+            });
+            let script = swap_script_with_retries(0, src.to_str().unwrap(), dst.to_str().unwrap(), &hash, 12, 200);
+            let out = Command::new("powershell.exe")
+                .args(["-NoProfile", "-Command", &script])
+                .output()
+                .unwrap();
+            releaser.join().unwrap();
+            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+            assert_eq!(std::fs::read(&dst).unwrap(), new);
+            assert_eq!(std::fs::read(dir.join("app.exe.bak")).unwrap(), old);
             std::thread::sleep(std::time::Duration::from_millis(500));
             let _ = std::fs::remove_dir_all(&dir);
         }
@@ -2407,7 +2634,40 @@ mod win_integration {
         }
     }
 
+    pub fn show_webview2_error_and_exit() -> ! {
+        use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDYES, MB_ICONERROR, MB_YESNO};
+        let url = "https://developer.microsoft.com/microsoft-edge/webview2/";
+        let (title, body) = if super::is_windows_ui_turkish() {
+            (
+                "Wavella",
+                "Microsoft Edge WebView2 çalışma zamanı bulunamadı veya başlatılamadı.\n\n\
+                 İndirme sayfasını açmak ister misiniz?\n\
+                 https://developer.microsoft.com/microsoft-edge/webview2/",
+            )
+        } else {
+            (
+                "Wavella",
+                "Microsoft Edge WebView2 Runtime is missing or could not be started.\n\n\
+                 Would you like to open the download page?\n\
+                 https://developer.microsoft.com/microsoft-edge/webview2/",
+            )
+        };
+        let res = unsafe {
+            MessageBoxW(
+                HWND::default(),
+                &HSTRING::from(body),
+                &HSTRING::from(title),
+                MB_YESNO | MB_ICONERROR,
+            )
+        };
+        if res == IDYES {
+            super::open_in_browser(url);
+        }
+        std::process::exit(1);
+    }
+
     pub fn hide_to_tray(window: &Window) {
+        save_placement(window);
         hide_window(window);
         trim_working_set();
     }
@@ -2500,7 +2760,7 @@ mod win_integration {
                     hIcon: hicon,
                     ..Default::default()
                 };
-                let tip: Vec<u16> = "YT Wave Music".encode_utf16().collect();
+                let tip: Vec<u16> = "Wavella".encode_utf16().collect();
                 for (i, c) in tip.iter().take(nid.szTip.len() - 1).enumerate() {
                     nid.szTip[i] = *c;
                 }
@@ -2694,7 +2954,7 @@ mod win_integration {
             } else if !msg.title.is_empty() {
                 msg.title.clone()
             } else {
-                "YT Wave Music".to_string()
+                "Wavella".to_string()
             };
             let tip_text = if !self.last_battery_tip.is_empty() {
                 format!("{}\n{}", base_tip, self.last_battery_tip)
@@ -2744,7 +3004,7 @@ mod win_integration {
                     let _ = updater.SetType(MediaPlaybackType::Music);
                     if let Ok(props) = updater.MusicProperties() {
                         let safe_title = if msg.title.is_empty() {
-                            "YT Wave Music"
+                            "Wavella"
                         } else {
                             msg.title.as_str()
                         };
@@ -2820,7 +3080,7 @@ mod win_integration {
         }
 
         fn balloon(&self, body: &str) {
-            let title = "YT Wave Music";
+            let title = "Wavella";
             unsafe {
                 let mut nid = NOTIFYICONDATAW {
                     cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
@@ -3147,8 +3407,20 @@ mod tests {
     #[test]
     fn init_script_has_no_placeholders_left() {
         let s = build_init_script();
-        assert!(!s.contains("__APP_VERSION__") && !s.contains("__THEME_CSS__"));
+        assert!(!s.contains("__APP_VERSION__") && !s.contains("__THEME_CSS__") && !s.contains("__DEFAULT_LANG__"));
         assert!(s.contains(concat!("v", env!("CARGO_PKG_VERSION"))));
+    }
+
+    #[test]
+    fn hostile_song_titles_do_not_trigger_ipc_commands() {
+        let hostile = r#"{"type":"media","title":"\"type\":\"do_update\" \"type\":\"pro_remove\"","artist":"{\"type\":\"open_buy_url\"}","is_playing":true}"#;
+        assert!(matches!(parse_ipc_message(hostile), Some(UserEvent::MediaUpdate(_))));
+        let no_type = r#"{"title":"{\"type\":\"do_update\"}"}"#;
+        assert!(parse_ipc_message(no_type).is_none());
+        let nested_only = r#"{"meta":{"type":"pro_remove"}}"#;
+        assert!(parse_ipc_message(nested_only).is_none());
+        let fake_mini = r#"{"type":"media","title":"\"type\":\"mini_cmd\",\"cmd\":\"next\""}"#;
+        assert!(matches!(parse_ipc_message(fake_mini), Some(UserEvent::MediaUpdate(_))));
     }
 }
 
@@ -3188,7 +3460,7 @@ fn main() -> wry::Result<()> {
     let window_icon = Icon::from_rgba(WINDOW_ICON_RGBA.to_vec(), 64, 64).ok();
 
     let window = WindowBuilder::new()
-        .with_title("YT Wave Music")
+        .with_title("Wavella")
         .with_inner_size(LogicalSize::new(1440.0, 900.0))
         .with_min_inner_size(LogicalSize::new(1000.0, 660.0))
         .with_theme(Some(Theme::Dark))
@@ -3199,13 +3471,17 @@ fn main() -> wry::Result<()> {
     #[cfg(windows)]
     win_integration::restore_placement(&window);
 
+    let settings = AppSettings::default();
+    #[cfg(windows)]
+    win_integration::update_settings_flags(&settings);
+
     #[cfg(windows)]
     let mut win_int = win_integration::NativeIntegration::new(&window, proxy.clone());
 
     #[cfg(windows)]
     let rpc = discord::DiscordRpc::new();
 
-    let mut settings = AppSettings::default();
+    let mut settings = settings;
 
     let user_data_dir = data_dir();
     let _ = std::fs::create_dir_all(&user_data_dir);
@@ -3214,7 +3490,7 @@ fn main() -> wry::Result<()> {
     let init_script = build_init_script();
 
     let mini_window = WindowBuilder::new()
-        .with_title("YT Music Mini")
+        .with_title("Wavella Mini")
         .with_inner_size(LogicalSize::new(388.0, 152.0))
         .with_decorations(false)
         .with_resizable(false)
@@ -3231,7 +3507,7 @@ fn main() -> wry::Result<()> {
     let main_id = window.id();
 
     let mini_proxy = proxy.clone();
-    let mini_webview = WebViewBuilder::with_web_context(&mut web_context)
+    let mini_webview = match WebViewBuilder::with_web_context(&mut web_context)
         .with_html(MINI_PLAYER_HTML)
         .with_background_color((14, 14, 19, 255))
         .with_ipc_handler(move |req| {
@@ -3239,10 +3515,19 @@ fn main() -> wry::Result<()> {
                 let _ = mini_proxy.send_event(ev);
             }
         })
-        .build(&mini_window)?;
+        .build(&mini_window)
+    {
+        Ok(wv) => wv,
+        Err(_err) => {
+            #[cfg(windows)]
+            win_integration::show_webview2_error_and_exit();
+            #[cfg(not(windows))]
+            return Err(_err);
+        }
+    };
 
     let main_proxy_for_timer = proxy.clone();
-    let webview = WebViewBuilder::with_web_context(&mut web_context)
+    let webview = match WebViewBuilder::with_web_context(&mut web_context)
         .with_url("https://music.youtube.com")
         .with_background_color((11, 11, 14, 255))
         .with_initialization_script(&init_script)
@@ -3263,7 +3548,20 @@ fn main() -> wry::Result<()> {
                 let _ = proxy.send_event(ev);
             }
         })
-        .build(&window)?;
+        .build(&window)
+    {
+        Ok(wv) => wv,
+        Err(_err) => {
+            #[cfg(windows)]
+            win_integration::show_webview2_error_and_exit();
+            #[cfg(not(windows))]
+            return Err(_err);
+        }
+    };
+
+    // Only now is this version known to start: the previous one is no longer needed
+    #[cfg(windows)]
+    updater::cleanup_leftovers();
 
     let mut mini_visible = false;
     let mut last_track_title = String::new();
@@ -3610,19 +3908,17 @@ fn main() -> wry::Result<()> {
             Event::UserEvent(UserEvent::SetAudioDevice(id)) => {
                 #[cfg(windows)]
                 {
-                    let _ = audio_devices::set_default_device(&id);
-                    let devices = audio_devices::list_output_devices();
+                    let mut devices = audio_devices::list_output_devices();
+                    if devices.iter().any(|(dev_id, _, _)| dev_id == &id) {
+                        let _ = audio_devices::set_default_device(&id);
+                        devices = audio_devices::list_output_devices();
+                    }
                     let _ = main_proxy_for_timer.send_event(UserEvent::AudioDevices(devices));
                 }
             }
             Event::UserEvent(UserEvent::TrimTray) => {
                 #[cfg(windows)]
-                {
-                    win_integration::save_placement(&window);
-                    if !window.is_visible() && !mini_visible {
-                        win_integration::trim_working_set();
-                    }
-                }
+                win_integration::save_placement(&window);
             }
             Event::UserEvent(UserEvent::DoUpdate) => {
                 if pro_active && !updating {

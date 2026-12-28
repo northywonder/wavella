@@ -1,5 +1,5 @@
 /* ==========================================================================
-   YT Wave Music — Listen Together UI
+   Wavella — Listen Together UI
    Reuses .ytm-fr-* classes and --accent-* variables from theme.css.
    No infinite animations, no backdrop-filter, no transition: all.
    ========================================================================== */
@@ -319,4 +319,97 @@
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.06);
+}
+
+.ytm-lt-join-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ytm-lt-join-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ytm-lt-join-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ytm-lt-join-box .ytm-input {
+  margin-top: 0;
+  height: 30px;
+  flex: 1;
+  min-width: 0;
+}
+
+.ytm-lt-join-code {
+  font-family: "Consolas", "Segoe UI", monospace;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.ytm-lt-join-code::placeholder {
+  font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.ytm-lt-join-btn {
+  height: 30px;
+  padding: 0 12px;
+}
+
+.ytm-lt-free-note {
+  font-size: 10.5px;
+  color: var(--accent-green, #1db954);
+  opacity: 0.9;
+}
+
+.ytm-lt-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.07);
+  margin: 2px 0;
+}
+
+.ytm-lt-code-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.ytm-lt-get-code-btn {
+  width: 100%;
+  height: 30px;
+  justify-content: center;
+}
+
+.ytm-lt-code-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.ytm-lt-code-value {
+  font-family: "Consolas", "Segoe UI", monospace;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: var(--text-main, #f4f4f6);
+  user-select: text;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ytm-lt-copy-btn {
+  height: 28px;
+  padding: 0 10px;
 }

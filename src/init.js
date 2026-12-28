@@ -18,7 +18,7 @@
 
   const I18N = {
     tr: {
-      gearTitle: "YT Wave Music Ayarları (Ctrl + ,)",
+      gearTitle: "Wavella Ayarları (Ctrl + ,)",
       settingsTitleSub: "Ayarlar",
       langLabel: "Dil / Language",
       minTray: "Küçültünce sistem tepsisine gizle",
@@ -111,7 +111,7 @@
       frPaused: "Duraklatıldı",
     },
     en: {
-      gearTitle: "YT Wave Music Settings (Ctrl + ,)",
+      gearTitle: "Wavella Settings (Ctrl + ,)",
       settingsTitleSub: "Settings",
       langLabel: "Language / Dil",
       minTray: "Minimize to system tray",
@@ -229,6 +229,16 @@
     hotkeys: { ...defaultHotkeys },
   };
 
+  function detectDefaultLang() {
+    try {
+      const fromWindows = "__DEFAULT_LANG__"; // filled in by the app
+      if (fromWindows === "tr" || fromWindows === "en") return fromWindows;
+      return String(navigator.language || "").toLowerCase().startsWith("tr") ? "tr" : "en";
+    } catch (_) {
+      return "en";
+    }
+  }
+
   function loadSettings() {
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
@@ -241,7 +251,7 @@
         };
       }
     } catch (_) {}
-    return { ...defaultSettings, hotkeys: { ...defaultHotkeys } };
+    return { ...defaultSettings, lang: detectDefaultLang(), hotkeys: { ...defaultHotkeys } };
   }
 
   function sendHotkeys(hk) {
@@ -504,7 +514,7 @@
         renderSleep(false);
       });
 
-      const verLabel = el("span", { text: "YT Wave Music v__APP_VERSION__" });
+      const verLabel = el("span", { text: "Wavella v__APP_VERSION__" });
       const checkUpdBtn = el("button", { class: "ytm-check-upd-btn", text: t0.checkUpd });
       checkUpdBtn.addEventListener("click", () => {
         const t = getT(loadSettings().lang);
@@ -673,7 +683,7 @@
         recordingKey = null;
       }, true);
 
-      const modalTitleBrand = el("span", { class: "ytm-title-brand", text: "YT Wave Music" });
+      const modalTitleBrand = el("span", { class: "ytm-title-brand", text: "Wavella" });
       const modalTitleAccent = el("span", { class: "ytm-title-bar" });
       const modalTitleSub = el("span", { class: "ytm-title-sub", text: t0.settingsTitleSub });
       const langTitleNode = el("div", { style: "font-size: 13px; font-weight: 600;", text: t0.langLabel });
@@ -696,7 +706,7 @@
         sleepRow,
       ]);
 
-      const proTitle = el("span", { text: "YT Wave Pro" });
+      const proTitle = el("span", { text: "Wavella Pro" });
       const proBadge = el("span", { class: "ytm-pro-badge", text: "PRO" });
       const proStatusPill = el("span", { class: "ytm-pro-status-pill", text: "" });
       const proDesc = el("div", { class: "ytm-pro-desc", text: "" });
@@ -951,11 +961,11 @@
       };
       window.__ytmRefreshUpdateUI = ensureUpdateUI;
 
-      // Built-in YT Music Wave Friends Cloud (Supabase Publishable Key — zero user setup!)
+      // Built-in Wavella Friends Cloud (Supabase Publishable Key — zero user setup!)
       const BUILTIN_SB_URL = "https://aasdrawgxgextamfmrka.supabase.co";
       const BUILTIN_SB_KEY = "sb_publishable_VrYpK_og_2THszjvovxGiA_PNvt9h1o";
 
-      // --- YT Wave Pro License Manager (Authoritative server-verified via Rust host) ---
+      // --- Wavella Pro License Manager (Authoritative server-verified via Rust host) ---
       let proActiveMem = false;
       let proKeyMem = "";
       let proTrialEnds = 0; // Unix seconds: 0 = no trial on this PC, in the past = used up
@@ -1001,7 +1011,8 @@
           ? {
               free: "Free",
               active: "PRO Active ✓",
-              desc: "One-time $2 — Unlocks Friends, Listen Together, Bluetooth Battery & One-Click Auto-Update.",
+              freeNote: "Free: join a friend's Listen Together room with a code — no Pro, trial or account needed.",
+              desc: "One-time $2 — Unlocks Friends, Listen Together hosting, Bluetooth Battery & One-Click Auto-Update.",
               trialBtn: "Try Pro free for 30 days",
               trialNote: "The trial needs no card and no account, and it ends by itself.",
               trialPill: (d) => "Trial: " + d + (d === 1 ? " day left" : " days left"),
@@ -1024,7 +1035,8 @@
           : {
               free: "Ücretsiz",
               active: "PRO Aktif ✓",
-              desc: "Tek seferlik $2 — Arkadaşlar, Ortak Dinle, Bluetooth Şarj ve Otomatik Güncellemeyi açar.",
+              freeNote: "Ücretsiz: arkadaşının Ortak Dinle odasına kodla katıl — Pro, deneme veya hesap gerekmez.",
+              desc: "Tek seferlik $2 — Arkadaşlar, Ortak Dinle oda kurma, Bluetooth Şarj ve Otomatik Güncellemeyi açar.",
               trialBtn: "Pro'yu 30 gün ücretsiz dene",
               trialNote: "Deneme için kart ve hesap gerekmez, süresi dolunca kendiliğinden biter.",
               trialPill: (d) => "Deneme: " + d + " gün kaldı",
@@ -1216,17 +1228,19 @@
         const frLockBtn = el("button", { class: "ytm-fr-btn", type: "button", text: "Aktif Et" });
         const frLockBuyBtn = el("button", { class: "ytm-pro-buy-btn", type: "button", text: "" });
         const frLockTrialBtn = el("button", { class: "ytm-pro-trial-btn", type: "button", text: "" });
+        const frLockFree = el("div", { class: "ytm-pro-free-note", text: "" });
         const frLockDesc = el("div", { class: "ytm-pro-desc", text: "" });
         const frLockMsg = el("div", { class: "ytm-pro-msg", text: "" });
         const frLockCard = el("div", { class: "ytm-pro-card", style: "display:none;" }, [
           el("div", { class: "ytm-pro-head" }, [
             el("span", { class: "ytm-pro-title" }, [
-              el("span", { text: "YT Wave Pro" }),
+              el("span", { text: "Wavella Pro" }),
               el("span", { class: "ytm-pro-badge", text: "PRO" }),
             ]),
           ]),
-          frLockDesc,
+          frLockFree,
           frLockTrialBtn,
+          frLockDesc,
           el("div", { class: "ytm-pro-row" }, [frLockInput, frLockBtn]),
           frLockBuyBtn,
           frLockMsg,
@@ -1276,6 +1290,7 @@
         function renderFriendsProGate() {
           const active = isProActive();
           const pt = proText(loadSettings().lang);
+          frLockFree.textContent = pt.freeNote;
           frLockDesc.textContent = canStartTrial() ? pt.desc + " " + pt.trialNote : pt.desc;
           frLockBtn.textContent = pt.activate;
           frLockBuyBtn.textContent = pt.buyBtn;
@@ -1310,6 +1325,15 @@
           return isProActive() && Boolean(s.friend_nick && s.device_secret);
         };
         window.__ytmMyNick = () => loadSettings().friend_nick || "";
+        window.__ytmPublicRpc = async (fn, args) => {
+          const res = await fetch(`${BUILTIN_SB_URL}/rest/v1/rpc/${fn}`, {
+            method: "POST",
+            headers: sbHeaders(),
+            signal: AbortSignal.timeout(8000),
+            body: JSON.stringify(args || {}),
+          });
+          return res.ok ? await res.json().catch(() => null) : null;
+        };
         window.__ytmFriendRpc = async (fn, args) => {
           const s = loadSettings();
           const res = await fetch(`${BUILTIN_SB_URL}/rest/v1/rpc/${fn}`, {
@@ -1679,11 +1703,24 @@
         }
         window.__ytmPublishPresence = publishMyPresence;
 
-        // Send a lightweight heartbeat every 30s so friends know we're still online (Pro only)
-        setInterval(() => {
-          if (!isProActive()) return;
-          publishMyPresence(getMediaState(), true);
-        }, 30000);
+        // Heartbeat: 30s while playing & visible, 60s while idle/paused or hidden (online threshold is 90s)
+        let presenceHeartbeatTimer = null;
+        function nextPresenceDelay() {
+          const st = getMediaState();
+          return (st && st.isPlaying && !document.hidden) ? 30000 : 60000;
+        }
+        function schedulePresenceHeartbeat() {
+          clearTimeout(presenceHeartbeatTimer);
+          presenceHeartbeatTimer = setTimeout(() => {
+            if (isProActive()) publishMyPresence(getMediaState(), true);
+            schedulePresenceHeartbeat();
+          }, nextPresenceDelay());
+        }
+        schedulePresenceHeartbeat();
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden && isProActive()) publishMyPresence(getMediaState(), true);
+          schedulePresenceHeartbeat();
+        });
 
         // Smooth 1s local tick for friend playback timestamps (zero extra network requests)
         setInterval(() => {
@@ -2418,9 +2455,9 @@
 
       const windowTitle = state.title
         ? state.artist
-          ? `${state.title} - ${state.artist} · YT Wave Music`
-          : `${state.title} · YT Wave Music`
-        : "YT Wave Music";
+          ? `${state.title} - ${state.artist} · Wavella`
+          : `${state.title} · Wavella`
+        : "Wavella";
 
       if (document.title !== windowTitle) {
         document.title = windowTitle;

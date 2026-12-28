@@ -22,6 +22,8 @@ use windows::{
 };
 
 pub const APP_ID: &str = "YTMusic.Desktop";
+const SHORTCUT_NAME: &str = "Wavella.lnk";
+const LEGACY_SHORTCUT_NAME: &str = "YT Wave Music.lnk";
 
 pub fn spawn_registration() {
     let _ = std::thread::Builder::new().spawn(|| unsafe {
@@ -29,10 +31,51 @@ pub fn spawn_registration() {
             return;
         }
         if let (Some(dir), Ok(exe)) = (programs_dir(), std::env::current_exe()) {
-            let _ = register(&dir.join("YT Wave Music.lnk"), &exe);
+            let _ = register_in_dir(&dir, &exe);
         }
         CoUninitialize();
     });
+}
+
+unsafe fn register_in_dir(dir: &Path, exe: &Path) -> Result<bool> {
+    let lnk = dir.join(SHORTCUT_NAME);
+    migrate_legacy(&dir.join(LEGACY_SHORTCUT_NAME), &lnk);
+    register(&lnk, exe)
+}
+
+/// Removes or renames the old "YT Wave Music.lnk" when it carries our APP_ID,
+/// so Windows does not keep showing the former name on the media card.
+unsafe fn migrate_legacy(old_lnk: &Path, new_lnk: &Path) {
+    if !old_lnk.exists() {
+        return;
+    }
+    let Ok(link) = CoCreateInstance::<_, IShellLinkW>(&ShellLink, None, CLSCTX_INPROC_SERVER) else {
+        return;
+    };
+    let Ok(file) = link.cast::<IPersistFile>() else {
+        return;
+    };
+    if file.Load(&HSTRING::from(old_lnk.as_os_str()), STGM_READ).is_err() {
+        return;
+    }
+    let Ok(store) = link.cast::<IPropertyStore>() else {
+        return;
+    };
+    let is_ours = store
+        .GetValue(&PKEY_AppUserModel_ID)
+        .map(|v| v.to_string() == APP_ID)
+        .unwrap_or(false);
+    drop(store);
+    drop(file);
+    drop(link);
+    if !is_ours {
+        return;
+    }
+    if !new_lnk.exists() {
+        let _ = std::fs::rename(old_lnk, new_lnk);
+    } else {
+        let _ = std::fs::remove_file(old_lnk);
+    }
 }
 
 unsafe fn programs_dir() -> Option<PathBuf> {
@@ -154,6 +197,53 @@ mod tests {
             std::fs::write(&lnk, "damaged").unwrap();
             assert!(register(&lnk, &dir.join("b.exe")).unwrap());
             assert_eq!(read(&lnk).1, APP_ID);
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn legacy_shortcut_migrates_only_when_it_carries_our_app_id() {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let dir = std::env::temp_dir().join(format!("ytw-legacy-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let old = dir.join(LEGACY_SHORTCUT_NAME);
+            let new = dir.join(SHORTCUT_NAME);
+            let exe = dir.join("app.exe");
+            std::fs::write(&exe, "").unwrap();
+
+            // Case 1: old shortcut carries our APP_ID, new does not exist -> rename
+            assert!(register(&old, &exe).unwrap());
+            assert!(old.exists() && !new.exists());
+            register_in_dir(&dir, &exe).unwrap();
+            assert!(!old.exists() && new.exists());
+            assert_eq!(read(&new), (exe.clone(), APP_ID.to_string()));
+
+            // Case 2: both exist and old carries our APP_ID -> delete old, keep new
+            assert!(register(&old, &exe).unwrap());
+            let new_bytes = std::fs::read(&new).unwrap();
+            register_in_dir(&dir, &exe).unwrap();
+            assert!(!old.exists() && new.exists());
+            assert_eq!(std::fs::read(&new).unwrap(), new_bytes);
+
+            // Case 3: old shortcut has a different APP_ID -> leave it alone
+            let _ = std::fs::remove_file(&new);
+            let link: IShellLinkW =
+                CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+            link.SetPath(&HSTRING::from(exe.as_os_str())).unwrap();
+            let store: IPropertyStore = link.cast().unwrap();
+            store
+                .SetValue(&PKEY_AppUserModel_ID, &PROPVARIANT::from("Other.App"))
+                .unwrap();
+            store.Commit().unwrap();
+            let file: IPersistFile = link.cast().unwrap();
+            file.Save(&HSTRING::from(old.as_os_str()), true).unwrap();
+            register_in_dir(&dir, &exe).unwrap();
+            assert!(old.exists() && new.exists());
+            assert_eq!(read(&old).1, "Other.App");
+            assert_eq!(read(&new).1, APP_ID);
+
             std::fs::remove_dir_all(&dir).unwrap();
         }
     }

@@ -7,6 +7,7 @@ use crate::json::json_escape_str;
 use crate::MediaMessage;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
+use std::os::windows::io::AsRawHandle;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -14,6 +15,7 @@ const CLIENT_ID: &str = "1583591693150593046";
 /// Discord allows 5 activity updates per 20 seconds.
 const MIN_UPDATE_GAP: Duration = Duration::from_secs(4);
 const RECONNECT_GAP: Duration = Duration::from_secs(15);
+const REPLY_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Debug, PartialEq)]
 struct Activity {
@@ -127,7 +129,7 @@ fn run(rx: Receiver<Command>) {
 
         last_send = Some(Instant::now());
         let payload = activity_payload(wanted.as_ref());
-        if write_frame(f, 1, &payload).and_then(|_| read_reply(f)).is_ok() {
+        if write_frame(f, 1, &payload).and_then(|_| read_reply_from_pipe(f)).is_ok() {
             shown = wanted.clone();
         } else {
             pipe = None;
@@ -142,7 +144,7 @@ fn connect() -> Option<File> {
         let path = format!("\\\\.\\pipe\\discord-ipc-{}", i);
         let mut f = OpenOptions::new().read(true).write(true).open(path).ok()?;
         write_frame(&mut f, 0, &hello).ok()?;
-        read_reply(&mut f).ok()?;
+        read_reply_from_pipe(&mut f).ok()?;
         Some(f)
     })
 }
@@ -155,8 +157,68 @@ fn write_frame(f: &mut File, op: u32, payload: &str) -> std::io::Result<()> {
     f.write_all(&buf)
 }
 
+fn wait_for_pipe_bytes(f: &File, needed: usize, timeout: Duration) -> std::io::Result<()> {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn PeekNamedPipe(
+            h_named_pipe: *mut std::ffi::c_void,
+            lp_buffer: *mut std::ffi::c_void,
+            n_buffer_size: u32,
+            lp_bytes_read: *mut u32,
+            lp_total_bytes_avail: *mut u32,
+            lp_bytes_left_this_message: *mut u32,
+        ) -> i32;
+    }
+    let deadline = Instant::now() + timeout;
+    let handle = f.as_raw_handle();
+    loop {
+        let mut avail: u32 = 0;
+        let ok = unsafe {
+            PeekNamedPipe(
+                handle,
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                &mut avail,
+                std::ptr::null_mut(),
+            )
+        };
+        if ok == 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        if avail as usize >= needed {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+}
+
+/// Reads one reply with a bounded wait so a frozen Discord cannot stall the worker.
+fn read_reply_from_pipe(f: &mut File) -> std::io::Result<()> {
+    const OP_CLOSE: u32 = 2;
+    wait_for_pipe_bytes(f, 8, REPLY_TIMEOUT)?;
+    let mut hdr = [0u8; 8];
+    f.read_exact(&mut hdr)?;
+    if u32::from_le_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]) == OP_CLOSE {
+        return Err(std::io::ErrorKind::ConnectionAborted.into());
+    }
+    let len = u32::from_le_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]);
+    if len > 1024 * 1024 {
+        return Err(std::io::ErrorKind::InvalidData.into());
+    }
+    if len > 0 {
+        wait_for_pipe_bytes(f, len as usize, REPLY_TIMEOUT)?;
+        f.read_exact(&mut vec![0u8; len as usize])?;
+    }
+    Ok(())
+}
+
 /// Reads one reply. Discord answers with opcode 2 (CLOSE) when it drops us,
 /// e.g. while it is shutting down; that must trigger a reconnect.
+#[cfg(test)]
 fn read_reply(f: &mut impl Read) -> std::io::Result<()> {
     const OP_CLOSE: u32 = 2;
     let mut hdr = [0u8; 8];
@@ -197,15 +259,15 @@ fn activity_payload(activity: Option<&Activity>) -> String {
                 format!(
                     ",\"assets\":{{\"large_image\":{},\"large_text\":{}}}",
                     json_escape_str(&a.art),
-                    discord_text(&a.album, "YT Wave Music")
+                    discord_text(&a.album, "Wavella")
                 )
             } else {
                 String::new()
             };
             format!(
                 "{{\"type\":2,\"details\":{},\"state\":{},\"timestamps\":{{\"start\":{}{}}}{}}}",
-                discord_text(&a.title, "YT Wave Music"),
-                discord_text(&a.artist, "YT Wave Music"),
+                discord_text(&a.title, "Wavella"),
+                discord_text(&a.artist, "Wavella"),
                 a.start,
                 end,
                 assets

@@ -3,18 +3,24 @@
 (() => {
   if (window.top !== window || location.hostname !== "music.youtube.com" || window.__ytmListen) return;
 
-  const POLL_ROOM = 2000;
-  const POLL_IDLE = 8000;
+  const POLL_ROOM_PLAYING = 2000;
+  const POLL_ROOM_PAUSED = 4000;
+  const POLL_IDLE = 20000;
   const POLL_HIDDEN = 30000;
   const SEEK_DRIFT = 1; // seconds; smaller differences are closed by playing slightly faster or slower
   const NUDGE_DRIFT = 0.12;
   const STALE_MS = 10000; // without news from the host for this long, stop steering the player
   const RELOAD_KEY = "ytm_listen_reload";
+  const GUEST_NAME_KEY = "ytm_listen_guest_name";
+  const GUEST_SESSION_KEY = "ytm_listen_guest_session";
+  const GUEST_SECRET_KEY = "ytm_listen_guest_secret";
 
   let role = "none";
   let room = null;
   let members = [];
+  let guests = [];
   let invites = [];
+  let joinCode = "";
   let syncStatus = "idle";
   let pausedByGuest = false;
   let pending = 0;
@@ -22,6 +28,7 @@
   let eventId = 0;
   let leaving = false;
   let lastNick = ""; // init.js forgets the nick as soon as the license is gone
+  let guestSession = loadGuestSession();
 
   const dismissed = new Set();
   const listeners = new Set();
@@ -33,6 +40,53 @@
   const adShowing = () => Boolean(document.querySelector("#movie_player.ad-showing"));
   const enabled = () => Boolean(window.__ytmFriendsReady && window.__ytmFriendsReady());
 
+  function loadGuestSession() {
+    try {
+      const raw = localStorage.getItem(GUEST_SESSION_KEY);
+      if (!raw) return null;
+      const s = JSON.parse(raw);
+      if (s && typeof s.guestId === "string" && s.guestId && typeof s.secret === "string" && s.secret.length >= 12) {
+        return { guestId: s.guestId, host: String(s.host || ""), secret: s.secret };
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function saveGuestSession(s) {
+    guestSession = s;
+    try {
+      if (s) localStorage.setItem(GUEST_SESSION_KEY, JSON.stringify(s));
+      else localStorage.removeItem(GUEST_SESSION_KEY);
+    } catch (_) {}
+  }
+
+  function getGuestName() {
+    try { return localStorage.getItem(GUEST_NAME_KEY) || ""; } catch (_) { return ""; }
+  }
+
+  function setGuestName(name) {
+    try { localStorage.setItem(GUEST_NAME_KEY, String(name || "")); } catch (_) {}
+  }
+
+  function getGuestSecret() {
+    try {
+      let s = localStorage.getItem(GUEST_SECRET_KEY) || "";
+      if (s.length >= 12) return s;
+      s = (typeof crypto !== "undefined" && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2));
+      localStorage.setItem(GUEST_SECRET_KEY, s);
+      return s;
+    } catch (_) {
+      return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);
+    }
+  }
+
+  function publicRpc(fn, args) {
+    if (window.__ytmPublicRpc) return window.__ytmPublicRpc(fn, args);
+    return Promise.resolve(null);
+  }
+
   function playerVideoId() {
     try {
       const d = player().getVideoData();
@@ -43,15 +97,21 @@
   }
 
   function getState() {
+    const isCodeGuest = Boolean(guestSession);
     return {
       enabled: enabled(),
+      isCodeGuest,
       myNick: (window.__ytmMyNick && window.__ytmMyNick()) || "",
-      role,
+      guestName: getGuestName(),
+      myGuestId: isCodeGuest ? guestSession.guestId : "",
+      joinCode: role === "host" ? joinCode : "",
+      role: isCodeGuest ? "guest" : role,
       room: room && {
         id: room.id, host: room.host, videoId: room.video_id, title: room.title,
         artist: room.artist, art: room.art, isPlaying: room.is_playing,
       },
       members,
+      guests,
       invites: invites.filter((i) => !dismissed.has(i.room)),
       allInvites: invites, // with the ones whose pop-up was closed
       friends: window.__ytmFriendList || [],
@@ -258,21 +318,55 @@
   let running = false;
   let again = false;
 
+  function nextPollMs() {
+    if (role !== "none") {
+      if (role === "host") {
+        const v = video();
+        const playing = v ? (!v.paused && !v.ended) : Boolean(lastHostState && lastHostState.is_playing);
+        return playing ? POLL_ROOM_PLAYING : POLL_ROOM_PAUSED;
+      }
+      const playing = Boolean(room && room.is_playing && !pausedByGuest);
+      return playing ? POLL_ROOM_PLAYING : POLL_ROOM_PAUSED;
+    }
+    if (!enabled() && !guestSession) return 0; // no listen polling for free users not in a room
+    return document.hidden ? POLL_HIDDEN : POLL_IDLE;
+  }
+
   function schedule(ms) {
     clearTimeout(timer);
-    timer = setTimeout(tick, ms);
+    timer = null;
+    if (ms > 0) timer = setTimeout(tick, ms);
   }
 
   // One request at a time, so an old answer can never overwrite a newer one
   async function tick() {
     clearTimeout(timer);
+    timer = null;
     if (running) {
       again = true;
       return;
     }
     running = true;
     try {
-      if (!enabled()) {
+      if (guestSession) {
+        // Code-guest session stays alive even if the user had Pro and lost it
+        const sent = now();
+        const data = await publicRpc("listen_guest_sync", {
+          p_guest: guestSession.guestId,
+          p_secret: guestSession.secret,
+        });
+        if (data && data.ok) {
+          apply(data, (now() - sent) / 2);
+        } else if (data && (data.error === "ended" || data.error === "unauthorized")) {
+          saveGuestSession(null);
+          stopFollowing();
+          role = "none";
+          room = null;
+          members = [];
+          guests = [];
+          if (!leaving) lastEvent = { id: ++eventId, type: "host_left" };
+        }
+      } else if (!enabled()) {
         if (role !== "none") {
           stopFollowing();
           // The license was removed: do not leave an empty seat (or a silent host) behind
@@ -281,7 +375,9 @@
         role = "none";
         room = null;
         members = [];
+        guests = [];
         invites = [];
+        joinCode = "";
       } else {
         lastNick = window.__ytmMyNick();
         const state = role === "host" ? hostState() : null;
@@ -301,9 +397,9 @@
     follow();
     if (again) {
       again = false;
-      schedule(0);
+      schedule(1);
     } else {
-      schedule(role !== "none" ? POLL_ROOM : document.hidden ? POLL_HIDDEN : POLL_IDLE);
+      schedule(nextPollMs());
     }
   }
 
@@ -313,7 +409,14 @@
     role = d.role || "none";
     room = d.room || null;
     members = Array.isArray(d.members) ? d.members : [];
+    guests = Array.isArray(d.guests) ? d.guests : [];
     invites = Array.isArray(d.invites) ? d.invites : [];
+    if (role === "host") {
+      if (typeof d.code === "string" && d.code) joinCode = d.code;
+      else if (d.code === null) joinCode = "";
+    } else {
+      joinCode = "";
+    }
 
     if (before === "guest" && role !== "guest" && !leaving) {
       lastEvent = { id: ++eventId, type: "host_left" };
@@ -349,15 +452,99 @@
     invite: (nick) => call("listen_invite", { p_target: nick }),
     respond: (roomId, accept) => call("listen_respond", { p_room: roomId, p_accept: Boolean(accept) }),
     kick: (nick) => call("listen_kick", { p_target: nick }),
+    kickGuest: (guestId) => call("listen_guest_kick", { p_guest: guestId }),
+    async getRoomCode() {
+      pending++;
+      notify();
+      let r = null;
+      try { r = await window.__ytmFriendRpc("listen_code", {}); } catch (_) {}
+      pending--;
+      if (r && r.ok && typeof r.code === "string") {
+        joinCode = r.code;
+        role = "host";
+      }
+      notify();
+      tick();
+      return r && typeof r.ok === "boolean" ? r : { ok: false, error: "net_error" };
+    },
+    async joinByCode(code, name) {
+      const cleanName = String(name || "").replace(/[\u0000-\u001F\u007F]/g, "").trim();
+      const cleanCode = String(code || "").replace(/[\s-]+/g, "").toUpperCase();
+      setGuestName(cleanName);
+      if (role === "host" || (role === "guest" && !guestSession)) {
+        return { ok: false, error: "in_room" };
+      }
+      if (cleanName.length < 1 || cleanName.length > 24) {
+        return { ok: false, error: "invalid_name" };
+      }
+      if (!/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/.test(cleanCode)) {
+        return { ok: false, error: "not_found" };
+      }
+      pending++;
+      notify();
+      let r = null;
+      const secret = getGuestSecret();
+      try {
+        r = await publicRpc("listen_guest_join", {
+          p_code: cleanCode,
+          p_name: cleanName,
+          p_secret: secret,
+        });
+      } catch (_) {}
+      pending--;
+      if (r && r.ok && r.guest) {
+        saveGuestSession({ guestId: r.guest, host: String(r.host || ""), secret });
+        role = "guest";
+        room = {
+          id: "", host: String(r.host || ""), video_id: "", title: "", artist: "", art: "",
+          position_sec: 0, is_playing: false,
+        };
+        members = [];
+        guests = [];
+        invites = [];
+        syncStatus = "syncing";
+        notify();
+        tick();
+      } else {
+        notify();
+      }
+      return r && typeof r.ok === "boolean" ? r : { ok: false, error: "net_error" };
+    },
     async leave() {
       leaving = true;
-      const r = await call("listen_leave");
-      if (r.ok) {
-        role = "none";
-        room = null;
-        members = [];
-        stopFollowing();
+      let r = null;
+      if (guestSession) {
+        const gs = guestSession;
+        pending++;
         notify();
+        try {
+          r = await publicRpc("listen_guest_leave", { p_guest: gs.guestId, p_secret: gs.secret });
+        } catch (_) {}
+        pending--;
+        r = r && typeof r.ok === "boolean" ? r : { ok: false, error: "net_error" };
+        if (r.ok || r.error === "unauthorized" || r.error === "ended") {
+          saveGuestSession(null);
+          role = "none";
+          room = null;
+          members = [];
+          guests = [];
+          stopFollowing();
+          notify();
+          r = { ok: true };
+        } else {
+          notify();
+        }
+      } else {
+        r = await call("listen_leave");
+        if (r.ok) {
+          role = "none";
+          room = null;
+          members = [];
+          guests = [];
+          joinCode = "";
+          stopFollowing();
+          notify();
+        }
       }
       setTimeout(() => { leaving = false; }, 5000);
       return r;
@@ -380,8 +567,10 @@
     // Called by init.js when the language, nick, license or friend list changed
     refresh(poll) {
       notify(true);
-      if (poll) tick();
+      if (poll && (enabled() || guestSession)) tick();
     },
+    // Exposed for diagnostics/tests
+    getPollMs: nextPollMs,
   };
 
   // --- Player events ----------------------------------------------------------
@@ -409,6 +598,15 @@
     attach();
     if (role === "guest") follow();
   }, 1000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
-  schedule(3000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && (enabled() || guestSession)) tick();
+  });
+  if (guestSession) schedule(100);
+  else if (enabled()) schedule(3000);
+  else {
+    // Wait briefly for init.js to finish loading Pro state; do NOT poll if still free
+    setTimeout(() => {
+      if (enabled() || guestSession) tick();
+    }, 3000);
+  }
 })();

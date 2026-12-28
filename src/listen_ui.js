@@ -38,10 +38,24 @@
       evHostLeftNamed: "@{host} ile ortak dinleme sona erdi",
       evHostLeft: "Ortak dinleme sona erdi",
       evRemoved: "Odadan çıkarıldın",
+      getCode: "Oda kodu al",
+      copyInvite: "Daveti kopyala",
+      copied: "Kopyalandı ✓",
+      inviteCopyText: "Wavella'da benimle ortak dinle!\nOda kodu: {code}\nKatılmak için: Arkadaşlar paneli > Kodla katıl (Ücretsiz, Pro gerekmez)\nİndir: https://github.com/northywonder/wavella/releases/latest",
+      joinByCode: "Kodla katıl",
+      joinNamePlaceholder: "Adın",
+      joinCodePlaceholder: "Oda kodu (ör. ABCD23)",
+      joinFreeNote: "Ücretsiz, Pro gerekmez",
+      guestBadge: "Misafir",
       err_not_friend: "Bu kullanıcı arkadaş listende değil.",
       err_full: "Oda dolu.",
       err_cooldown: "Biraz bekleyip tekrar dene.",
       err_expired: "Davetin süresi dolmuş.",
+      err_not_found: "Oda kodu bulunamadı veya oda kapanmış.",
+      err_invalid_name: "Adın 1-24 karakter olmalı.",
+      err_in_room: "Önce mevcut odadan ayrıl.",
+      err_code_unavailable: "Oda kodu şu an oluşturulamadı.",
+      err_ended: "Oda sona erdi.",
       err_net_error: "Bağlantı hatası. Tekrar dene.",
       err_unauthorized: "Oturum doğrulanamadı.",
       err_generic: "İşlem tamamlanamadı.",
@@ -81,10 +95,24 @@
       evHostLeftNamed: "Your session with @{host} has ended",
       evHostLeft: "The session has ended",
       evRemoved: "You were removed from the room",
+      getCode: "Get room code",
+      copyInvite: "Copy invite",
+      copied: "Copied ✓",
+      inviteCopyText: "Listen together with me on Wavella!\nRoom code: {code}\nHow to join: Friends panel > Join with a code (Free, no Pro needed)\nDownload: https://github.com/northywonder/wavella/releases/latest",
+      joinByCode: "Join with a code",
+      joinNamePlaceholder: "Your name",
+      joinCodePlaceholder: "Room code (e.g. ABCD23)",
+      joinFreeNote: "Free, no Pro needed",
+      guestBadge: "Guest",
       err_not_friend: "This user is not on your friends list.",
       err_full: "The room is full.",
       err_cooldown: "Please wait a moment and try again.",
       err_expired: "This invite has expired.",
+      err_not_found: "Room code not found or room has ended.",
+      err_invalid_name: "Name must be 1-24 characters.",
+      err_in_room: "Leave your current room first.",
+      err_code_unavailable: "Could not create a room code right now.",
+      err_ended: "The room has ended.",
       err_net_error: "Network error. Please try again.",
       err_unauthorized: "Authorization failed.",
       err_generic: "Action could not be completed.",
@@ -100,6 +128,10 @@
   let lastRoomHost = "";
   let notice = null; // { kind: "info"|"error", key: string, host?: string }
   let noticeTimer = null;
+  let draftGuestName = null;
+  let draftJoinCode = "";
+  let copiedUntil = 0;
+  let lastRole = "none";
 
   function getLang() {
     try {
@@ -287,6 +319,113 @@
     ]);
   }
 
+  function buildGuestRow(guest, canKick, pending) {
+    const id = String((guest && guest.id) || "");
+    const name = String((guest && guest.name) || "");
+
+    let kickBtn = null;
+    if (canKick) {
+      kickBtn = el("button", {
+        type: "button",
+        class: "ytm-fr-btn ghost ytm-lt-btn-sm",
+        text: t("kick"),
+        disabled: pending,
+      });
+      kickBtn.addEventListener("click", () => callApi("kickGuest", [id]));
+    }
+
+    return el("div", { class: "ytm-fr-item" + (guest && guest.online === false ? " offline" : "") }, [
+      buildAvatar(name, "ytm-lt-avatar"),
+      el("div", { class: "ytm-lt-meta" }, [
+        el("div", { class: "ytm-lt-nick", text: name, title: name }),
+        el("div", { class: "ytm-lt-sub live", text: t("guestBadge") }),
+      ]),
+      kickBtn,
+    ]);
+  }
+
+  function buildJoinByCodeForm(state, pending) {
+    if (draftGuestName === null) {
+      draftGuestName = String((state && state.guestName) || "");
+    }
+    const nameInput = el("input", {
+      type: "text",
+      class: "ytm-input ytm-lt-join-name",
+      placeholder: t("joinNamePlaceholder"),
+      maxlength: "24",
+      "aria-label": t("joinNamePlaceholder"),
+    });
+    nameInput.value = draftGuestName;
+    nameInput.addEventListener("input", () => { draftGuestName = nameInput.value; });
+
+    const codeInput = el("input", {
+      type: "text",
+      class: "ytm-input ytm-lt-join-code",
+      placeholder: t("joinCodePlaceholder"),
+      maxlength: "12",
+      "aria-label": t("joinCodePlaceholder"),
+    });
+    codeInput.value = draftJoinCode;
+    codeInput.addEventListener("input", () => { draftJoinCode = codeInput.value; });
+
+    const joinBtn = el("button", {
+      type: "button",
+      class: "ytm-fr-btn ytm-lt-btn-sm ytm-lt-join-btn",
+      text: t("join"),
+      disabled: pending,
+    });
+    const submit = () => {
+      const n = nameInput.value;
+      const c = codeInput.value;
+      draftGuestName = n;
+      draftJoinCode = c;
+      callApi("joinByCode", [c, n]);
+    };
+    joinBtn.addEventListener("click", submit);
+    codeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+    nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") codeInput.focus(); });
+
+    return el("div", { class: "ytm-lt-join-box" }, [
+      el("div", { class: "ytm-fr-label ytm-lt-section-label", text: t("joinByCode") }),
+      el("div", { class: "ytm-lt-join-fields" }, [nameInput]),
+      el("div", { class: "ytm-lt-join-row" }, [codeInput, joinBtn]),
+      el("div", { class: "ytm-lt-free-note", text: t("joinFreeNote") }),
+    ]);
+  }
+
+  function buildHostCodeSection(joinCode, pending) {
+    if (!joinCode) {
+      const getBtn = el("button", {
+        type: "button",
+        class: "ytm-fr-btn ghost ytm-lt-btn-sm ytm-lt-get-code-btn",
+        text: t("getCode"),
+        disabled: pending,
+      });
+      getBtn.addEventListener("click", () => callApi("getRoomCode"));
+      return el("div", { class: "ytm-lt-code-actions" }, [getBtn]);
+    }
+    const isCopied = Date.now() < copiedUntil;
+    const copyBtn = el("button", {
+      type: "button",
+      class: "ytm-fr-btn ytm-lt-btn-sm ytm-lt-copy-btn",
+      text: isCopied ? t("copied") : t("copyInvite"),
+      disabled: pending,
+    });
+    copyBtn.addEventListener("click", () => {
+      const msg = t("inviteCopyText", { code: joinCode });
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(msg).catch(() => {});
+      }
+      copiedUntil = Date.now() + 2500;
+      renderAll();
+      setTimeout(() => renderAll(), 2600);
+    });
+    return el("div", { class: "ytm-lt-code-box" }, [
+      el("div", { class: "ytm-lt-code-value", text: joinCode }),
+      copyBtn,
+    ]);
+  }
+
   function getSyncStatusInfo(syncStatus) {
     switch (syncStatus) {
       case "synced":
@@ -345,7 +484,7 @@
   function updateFriendsButton(state) {
     const btn = document.getElementById("ytm-friends-btn");
     if (!btn) return;
-    const inRoom = Boolean(state && state.enabled && (state.role === "host" || state.role === "guest"));
+    const inRoom = Boolean(state && (state.role === "host" || state.role === "guest"));
     if (btn.classList.contains("co-listening") !== inRoom) {
       btn.classList.toggle("co-listening", inRoom);
     }
@@ -360,13 +499,21 @@
     if (!card) return;
 
     const enabled = Boolean(state && state.enabled);
+    const isCodeGuest = Boolean(state && state.isCodeGuest);
+    const role = (state && state.role) || "none";
+    const joinCode = String((state && state.joinCode) || "");
+    const copied = Date.now() < copiedUntil;
     const snapshot = JSON.stringify({
       lang,
       enabled,
-      role: (state && state.role) || "none",
+      isCodeGuest,
+      role,
+      joinCode,
+      copied,
       myNick: (state && state.myNick) || "",
       room: (state && state.room) || null,
       members: (state && state.members) || [],
+      guests: (state && state.guests) || [],
       friends: (state && state.friends) || [],
       invites: (state && state.allInvites) || [],
       syncStatus: (state && state.syncStatus) || "idle",
@@ -377,20 +524,24 @@
     if (snapshot === lastCardKey) return;
     lastCardKey = snapshot;
 
-    if (!enabled) {
-      card.hidden = true;
-      clearChildren(card);
+    // Never wipe an input the user is actively typing into
+    const activeEl = document.activeElement;
+    const typingInJoin = activeEl && card.contains(activeEl) &&
+      (activeEl.classList.contains("ytm-lt-join-name") || activeEl.classList.contains("ytm-lt-join-code"));
+    if (typingInJoin && role === "none" && !notice) {
+      lastCardKey = "";
       return;
     }
 
     card.hidden = false;
     clearChildren(card);
 
-    const role = state.role || "none";
-    const pending = Boolean(state.pending);
-    const friends = Array.isArray(state.friends) ? state.friends : [];
-    const members = Array.isArray(state.members) ? state.members : [];
-    const myNick = String(state.myNick || "").toLowerCase();
+    const pending = Boolean(state && state.pending);
+    const friends = state && Array.isArray(state.friends) ? state.friends : [];
+    const members = state && Array.isArray(state.members) ? state.members : [];
+    const guests = (state && Array.isArray(state.guests) ? state.guests : [])
+      .filter((g) => !(isCodeGuest && g && g.id === state.myGuestId));
+    const myNick = String((state && state.myNick) || "").toLowerCase();
 
     const header = el("div", { class: "ytm-lt-head" }, [
       el("span", { class: "ytm-fr-label ytm-lt-title", text: t("title") }),
@@ -411,35 +562,41 @@
       );
     }
 
-    for (const inv of Array.isArray(state.allInvites) ? state.allInvites : []) {
-      const host = String(inv.host || "");
-      const no = el("button", {
-        type: "button", class: "ytm-fr-btn ghost ytm-lt-btn-sm", text: t("decline"), disabled: pending,
-      });
-      no.addEventListener("click", () => callApi("respond", [inv.room, false]));
-      const yes = el("button", {
-        type: "button", class: "ytm-fr-btn ytm-lt-btn-sm", text: t("join"), disabled: pending,
-      });
-      yes.addEventListener("click", () => callApi("respond", [inv.room, true]));
-      card.appendChild(
-        el("div", { class: "ytm-lt-invite" }, [
-          el("div", { class: "ytm-lt-desc", text: t("toastMsg", { host }) }),
-          el("div", { class: "ytm-lt-actions" }, [no, yes]),
-        ])
-      );
+    if (enabled) {
+      for (const inv of Array.isArray(state.allInvites) ? state.allInvites : []) {
+        const host = String(inv.host || "");
+        const no = el("button", {
+          type: "button", class: "ytm-fr-btn ghost ytm-lt-btn-sm", text: t("decline"), disabled: pending,
+        });
+        no.addEventListener("click", () => callApi("respond", [inv.room, false]));
+        const yes = el("button", {
+          type: "button", class: "ytm-fr-btn ytm-lt-btn-sm", text: t("join"), disabled: pending,
+        });
+        yes.addEventListener("click", () => callApi("respond", [inv.room, true]));
+        card.appendChild(
+          el("div", { class: "ytm-lt-invite" }, [
+            el("div", { class: "ytm-lt-desc", text: t("toastMsg", { host }) }),
+            el("div", { class: "ytm-lt-actions" }, [no, yes]),
+          ])
+        );
+      }
     }
 
     if (role === "host") {
       card.appendChild(el("div", { class: "ytm-lt-desc", text: t("hostLine") }));
+      card.appendChild(buildHostCodeSection(joinCode, pending));
       if (state.room) card.appendChild(buildTrackRow(state.room));
 
       card.appendChild(el("div", { class: "ytm-fr-label ytm-lt-section-label", text: t("members") }));
       const memberList = el("div", { class: "ytm-lt-list" });
-      if (members.length === 0) {
+      if (members.length === 0 && guests.length === 0) {
         memberList.appendChild(el("div", { class: "ytm-lt-empty", text: t("noMembers") }));
       } else {
         for (const m of members) {
           memberList.appendChild(buildMemberRow(m, true, pending));
+        }
+        for (const g of guests) {
+          memberList.appendChild(buildGuestRow(g, true, pending));
         }
       }
       card.appendChild(memberList);
@@ -492,11 +649,14 @@
       card.appendChild(statusRow);
 
       const others = members.filter((m) => String((m && m.nick) || "").toLowerCase() !== myNick);
-      if (others.length > 0) {
+      if (others.length > 0 || guests.length > 0) {
         card.appendChild(el("div", { class: "ytm-fr-label ytm-lt-section-label", text: t("otherMembers") }));
         const otherList = el("div", { class: "ytm-lt-list" });
         for (const m of others) {
           otherList.appendChild(buildMemberRow(m, false, pending));
+        }
+        for (const g of guests) {
+          otherList.appendChild(buildGuestRow(g, false, pending));
         }
         card.appendChild(otherList);
       }
@@ -509,8 +669,11 @@
       });
       leaveBtn.addEventListener("click", () => callApi("leave"));
       card.appendChild(el("div", { class: "ytm-lt-actions" }, [leaveBtn]));
-    } else {
+    } else if (enabled) {
+      card.appendChild(buildJoinByCodeForm(state, pending));
+      card.appendChild(el("div", { class: "ytm-lt-divider" }));
       card.appendChild(el("div", { class: "ytm-lt-desc", text: t("noneDesc") }));
+      card.appendChild(buildHostCodeSection("", pending));
       const list = sortFriends(
         friends.filter((f) => {
           const n = String((f && f.nick) || "").toLowerCase();
@@ -526,6 +689,8 @@
         }
       }
       card.appendChild(friendList);
+    } else {
+      card.appendChild(buildJoinByCodeForm(state, pending));
     }
   }
 
@@ -633,6 +798,12 @@
   function renderAll(incomingState) {
     const state = incomingState || getState();
     const lang = getLang();
+    // An error from before entering or leaving a room no longer applies
+    const roleNow = (state && state.role) || "none";
+    if (roleNow !== lastRole) {
+      lastRole = roleNow;
+      if (notice && notice.kind === "error") notice = null;
+    }
     processEvent(state);
     updateFriendsButton(state);
     renderCard(state, lang);
