@@ -39,7 +39,7 @@
 
       lt_label: "Listen Together",
       lt_h2: "One room code. Everyone in sync.",
-      lt_sub: "Play the same track with friends at the same moment. The host controls playback; guests join free with a 6-character code - no Pro, no trial, and no nickname needed.",
+      lt_sub: "Play the same track with friends at the same moment. Everyone in the room can change, pause, and seek; guests join free with a 6-character code - no Pro, no trial, and no nickname needed.",
       lt_step1_b: "Host creates a room",
       lt_step1: " with Wavella Pro (or the 30-day free trial) and shares the 6-character code.",
       lt_step2_b: "Guests join free",
@@ -191,7 +191,7 @@
 
       lt_label: "Ortak Dinle",
       lt_h2: "Tek oda kodu. Herkes senkron.",
-      lt_sub: "Arkadaşlarınızla aynı şarkıyı aynı saniyede dinleyin. Oynatmayı oda sahibi yönetir; misafirler 6 karakterli kodla ücretsiz katılır - Pro, deneme veya kullanıcı adı gerekmez.",
+      lt_sub: "Arkadaşlarınızla aynı şarkıyı aynı saniyede dinleyin. Odadaki herkes şarkı değiştirebilir, duraklatıp sarabilir; misafirler 6 karakterli kodla ücretsiz katılır - Pro, deneme veya kullanıcı adı gerekmez.",
       lt_step1_b: "Oda sahibi oda açar",
       lt_step1: " (Wavella Pro veya 30 günlük ücretsiz deneme ile) ve 6 karakterli kodu paylaşır.",
       lt_step2_b: "Misafirler ücretsiz katılır",

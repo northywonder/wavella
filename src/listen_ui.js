@@ -444,6 +444,8 @@
       friends: (state && state.friends) || [],
       invites: (state && state.allInvites) || [],
       syncStatus: (state && state.syncStatus) || "idle",
+      sharedControl: Boolean(state && state.sharedControl),
+      lastControlBy: (state && state.lastControlBy) || "",
       pending: Boolean(state && state.pending),
       notice,
     });
@@ -558,6 +560,14 @@
       card.appendChild(
         el("div", { class: "ytm-lt-desc", text: hostNick ? t("guestLine", { host: hostNick }) : t("title") })
       );
+      if (state.room && state.room.id) {
+        card.appendChild(
+          el("div", {
+            class: "ytm-lt-sub" + (state.sharedControl ? " live" : ""),
+            text: state.sharedControl ? t("sharedControlNote") : t("oldHostNote"),
+          })
+        );
+      }
       if (state.room) card.appendChild(buildTrackRow(state.room));
 
       const syncInfo = getSyncStatusInfo(state.syncStatus);
