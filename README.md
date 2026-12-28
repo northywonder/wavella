@@ -1,160 +1,211 @@
 <div align="center">
-  <img src="docs/icon.jpg" alt="YT Wave Music Icon" width="110" style="border-radius: 22px;" />
+  <img src="docs/icon.jpg" alt="YT Wave Music logo" width="96" />
   <h1>YT Wave Music</h1>
-  <p>A lightweight, fast, and customizable unofficial YouTube Music desktop client for Windows, built with <strong>Rust + WebView2</strong>.</p>
+  <p>An unofficial YouTube Music desktop client for Windows built with Rust and WebView2.</p>
 
   <p>
     <a href="https://github.com/northywonder/yt-wave-music/releases/latest">
-      <img src="https://img.shields.io/badge/⬇_Download-YT_Wave_Music_(Windows)-1DB954?style=for-the-badge" alt="Download" />
+      <img src="https://img.shields.io/badge/Download_for_Windows-YT--Wave--Music.exe-1DB954?style=for-the-badge" alt="Download YT Wave Music for Windows" />
     </a>
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?style=flat-square" alt="Platform" />
-    <img src="https://img.shields.io/badge/portable-~1.2%20MB_.exe-1DB954?style=flat-square" alt="Portable" />
-    <img src="https://img.shields.io/badge/language-Rust-DEA584?style=flat-square" alt="Rust" />
-    <img src="https://img.shields.io/badge/license-MIT-FF5500?style=flat-square" alt="License" />
+    <a href="https://github.com/northywonder/yt-wave-music/releases/latest">
+      <img src="https://img.shields.io/github/v/release/northywonder/yt-wave-music?style=flat-square&color=1DB954&label=release" alt="Latest release" />
+    </a>
+    <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?style=flat-square" alt="Platform Windows 10/11" />
+    <img src="https://img.shields.io/badge/size-~1.2%20MB-2ea44f?style=flat-square" alt="Executable size about 1.2 MB" />
+    <img src="https://img.shields.io/badge/license-MIT-555555?style=flat-square" alt="MIT License" />
+  </p>
+
+  <p>
+    <a href="#highlights">Features</a> ·
+    <a href="#listen-together">Listen Together</a> ·
+    <a href="#download">Download</a> ·
+    <a href="#free-vs-pro">Free vs Pro</a> ·
+    <a href="#faq">FAQ</a> ·
+    <a href="#türkçe">Türkçe</a>
   </p>
 </div>
 
-> **Legal Disclaimer**: This project is an independent, unofficial open-source project and is **not** affiliated with, endorsed by, sponsored by, or connected to **YouTube**, **Google LLC**, **Spotify AB**, **SoundCloud Limited**, or **Microsoft Corporation**. It does **not** host, store, download, or redistribute copyrighted content, nor does it bypass ads, DRM, or subscriptions. It simply displays the official `https://music.youtube.com` web application inside a native Windows WebView2 window. See [DISCLAIMER.md](DISCLAIMER.md) for full details.
+<p align="center">
+  <sub>Unofficial open-source client — not affiliated with, endorsed by, or sponsored by YouTube or Google LLC. See the <a href="#legal-disclaimer">legal disclaimer</a> below.</sub>
+</p>
+
+![YT Wave Music main window showing an album page](docs/v170-hero.png)
 
 ---
 
-## Preview
+## Highlights
 
-![YT Wave Music Preview](docs/v140-main.png)
-
-### Settings & Multi-Language (`TR` / `EN`)
-<p align="center">
-  <img src="docs/v091-settings.png" alt="YT Wave Music Settings" width="760" />
-</p>
-
-### Interactive Mini-Player & Track-Change Notification
-<p align="center">
-  <img src="docs/v140-mini.png" alt="YT Wave Music Mini-Player" width="350" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/v092-toast.png" alt="YT Wave Music 3s Notification" width="350" />
-</p>
-
-### Audio Output Device Switcher
-<p align="center">
-  <img src="docs/v140-audio-output.png" alt="YT Wave Music Audio Output Switcher" width="460" />
-</p>
-
-### Friends Activity & Discord Rich Presence
-<p align="center">
-  <img src="docs/v110-friends.png" alt="YT Wave Music Friends Activity" width="320" />
-  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="docs/v120-discord-rpc.png" alt="YT Wave Music Discord Rich Presence" width="320" />
-</p>
-
-### System Tray Menu & Taskbar Thumbnail Controls
-<p align="center">
-  <img src="docs/v100-tray-menu.png" alt="YT Music Wave System Tray Menu" height="200" />
-  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="docs/v100-taskbar-controls.png" alt="YT Music Wave Taskbar Controls" height="200" />
-</p>
+<table>
+  <tr>
+    <td width="33%" valign="top"><strong>Listen Together</strong><br />Invite friends to hear the same track in sync while the host controls playback.</td>
+    <td width="33%" valign="top"><strong>Smooth interface</strong><br />Hardware-accelerated rendering keeps scrolling responsive during playback.</td>
+    <td width="33%" valign="top"><strong>Mini-player</strong><br />A compact always-on-top player with seek bar, like button, and track notifications.</td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Friends &amp; notifications</strong><br />See what friends are playing. A counter badge shows waiting requests and invites.</td>
+    <td valign="top"><strong>Bluetooth battery</strong><br />Headset battery level in the top bar, mini-player, and tray tooltip.</td>
+    <td valign="top"><strong>Windows integration</strong><br />Tray, taskbar buttons, media overlay, global hotkeys, audio switcher, and Discord status.</td>
+  </tr>
+</table>
 
 ---
 
-## Download & Run (Plug & Play — No Setup Required)
+## Listen Together
 
-No Rust, no Visual Studio, and no installer needed!
+Listen to the same YouTube Music track with friends in real time. Both the host and each invited guest need **v1.7.0** and an active **YT Wave Pro** license.
 
-1. Go to the **[Latest Release](https://github.com/northywonder/yt-wave-music/releases/latest)** page.
+![YT Wave Music Listen Together host and invited guest view](docs/v170-listen-together.png)
+
+1. **Invite friends**: Open the **Friends** panel and send an invite to friends on your list (up to **5 invitees** per session).
+2. **Accept & join**: Invited friends see the pending counter badge on the Friends button — and a Windows notification if the window is in the background — and click **Join**.
+3. **Stay in sync**: The host controls playback. Track changes, position, and play/pause stay synchronized for everyone in the room.
+
+---
+
+## Mini-Player & Track Notifications
+
+Click the system tray icon (or press `Ctrl + Alt + Y`) to switch to the compact always-on-top mini-player. When a new track starts while the app is hidden in the tray, a 3-second non-intrusive notification appears in the bottom-right corner without stealing focus.
+
+![YT Wave Music mini-player and 3-second track-change notification](docs/v170-mini.png)
+
+---
+
+## Settings, Themes & Language
+
+Switch live between **Turkish (`TR`)** and **English (`EN`)** without restarting. Choose between **Wave**, **Green**, and **Orange** accent themes, toggle dynamic album-art ambient colors, configure the sleep timer, rebind global hotkeys, manage **Discord Rich Presence**, and activate **YT Wave Pro**.
+
+![YT Wave Music settings panel with themes, language, hotkeys, and Pro options](docs/v170-settings.png)
+
+---
+
+## Windows Integration
+
+Control playback and switch audio outputs without leaving your current window.
+
+| Audio Output Switcher | Discord Rich Presence | Taskbar Controls | System Tray Menu |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/v140-audio-output.png" alt="Audio output device switcher popup" width="220" /> | <img src="docs/v120-discord-rpc.png" alt="Discord Rich Presence showing current track" width="220" /> | <img src="docs/v100-taskbar-controls.png" alt="Windows taskbar thumbnail playback controls" width="200" /> | <img src="docs/v100-tray-menu.png" alt="Windows system tray right-click menu" width="160" /> |
+| Switch default output when 2+ devices are connected. | Show current track, artwork, and progress on Discord. | Hover the taskbar icon for Previous, Play/Pause, and Next. | Quick access to playback, Settings, and Quit. |
+
+---
+
+## Download
+
+No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 include the WebView2 Runtime by default.
+
+1. Open the **[Latest Release](https://github.com/northywonder/yt-wave-music/releases/latest)** page on GitHub.
 2. Download **`YT-Wave-Music.exe`** (`~1.2 MB`).
-3. Double-click **`YT-Wave-Music.exe`** and start listening immediately.
+3. Double-click **`YT-Wave-Music.exe`** to launch.
 
-> **Note**: Windows 10/11 already includes WebView2 Runtime out of the box. If Windows SmartScreen displays a warning (because the executable is open-source and unsigned), click **More info → Run anyway**.
+> **Windows SmartScreen note**: Because the executable is open-source and unsigned, Windows may show a SmartScreen warning on first launch. Click **More info → Run anyway**.
 
----
-
-## Features
-
-- **Ultra-Lightweight Portable App**: Single `~1.2 MB` executable with low RAM and CPU usage.
-- **Full Turkish & English Language Support (`TR` / `EN`)**: Switch live in **Settings** without restarting — updates Settings, Mini-Player, 3s Toast Popup, System Tray menu, Taskbar tooltips, and hotkey conflict messages instantly.
-- **One-Click Automatic Updates (GitHub Releases)**: Checks GitHub Releases in the background on startup; when a newer version is published, an **`Update available`** badge appears right next to the Settings icon. Click it, confirm, and the app automatically downloads, replaces itself, and restarts. Also includes a manual **Check for Updates** button in Settings.
-- **Live Bluetooth Headset Battery Indicator**: Automatically detects connected Bluetooth headphones/earbuds and displays the device name and battery percentage (with a color-coded status dot: green `>35%`, amber `16–35%`, red `≤15%`) in the **main top bar**, **Mini-Player**, and **System Tray tooltip**.
-  - Supports **Apple AirPods / Beats** via live Windows BLE Proximity Pairing advertisements — shows **`L` / `R`** levels and **charging case battery (`Case: XX%`) automatically only when broadcast by the headset** (models that don't report case battery never show empty placeholders).
-  - Supports standard **Bluetooth headsets** (Sony, JBL, Samsung, Bose, etc.) via Windows PnP battery reporting.
-  - **Dynamic Instant Disconnect & Startup Sync**: Uses native Windows `IMMDeviceEnumerator` audio endpoint monitoring to detect disconnects in ~1 second (zero flicker while connected) and immediately syncs when launching with headphones already connected.
-- **Spotify-Style Audio Output Device Switcher**: When **2 or more** audio output devices are connected (wired/wireless headphones, speakers, monitors, etc.), a clean **Connect to a device** icon automatically appears between the **Volume** and **Repeat** buttons in the player bar (also accessible by clicking the Bluetooth battery pill). Click to switch the active Windows default audio output device instantly via native Win32 COM (`IMMDeviceEnumerator` + `IPolicyConfig`).
-- **Friends Activity (Plug & Play — Zero User Setup)**: Create a unique **`@nick`** linked to your Pro license (enter your license after a reinstall or on a new PC and your nick and friends come right back), send friend invites (Accept / Decline / Cancel with notification dot), toggle privacy (*"Share what I'm listening to"*), view each friend's **live playback timestamp & mini progress bar**, and use invite-based **Listen Together** (the host controls playback; track, position, and play/pause stay synced for up to 5 invitees) — powered by built-in Supabase cloud with Row Level Security (RLS).
-- **Sleep Timer**: Pause automatically after 15–120 minutes or at the end of the current track (**Settings → Sleep timer**).
-- **Remembers Your Window**: Size, position and maximized state are restored on the next launch.
-- **Native Discord Rich Presence (ON/OFF)**: Shows the track with album artwork and a progress bar. Pure Rust Windows named-pipe (`\\.\pipe\discord-ipc-0`) client with zero extra dependencies — built-in Discord integration, just toggle on/off anytime in Settings.
-- **Dynamic Album-Art Ambient Color**: Subtly tints the main app background and **Mini-Player / 3s Toast** to match the dominant color of the currently playing album artwork (toggleable in Settings).
-- **Audio Compressor / Volume Leveler**: Optional Web Audio `DynamicsCompressorNode` toggle to smooth out loud peaks and quiet tracks.
-- **Auto-Dismiss "Still listening?" Prompt**: Optional toggle (OFF by default) to prevent YouTube Music from pausing during long background playlists.
-- **Start with Windows**: Optional toggle in Settings to launch automatically at Windows sign-in (`HKCU\...\Run`).
-- **Custom Dark Hybrid Theme & Accent Presets**:
-  - **Wave** (Orange + Green gradient)
-  - **Green**
-  - **Orange**
-  - Main window and **Mini-Player** theme colors stay synchronized in real time.
-  - Inline animated **equalizer (waveform)** inside the player bar (toggleable in Settings).
-- **Native Windows SMTC Integration**:
-  - Displays **YT Wave Music**, the custom app icon, high-resolution album artwork (`512x512`), a seekable progress bar, and playback controls directly in the Windows 11 media card.
-- **Taskbar Thumbnail Toolbar Controls (`ITaskbarList3`)**:
-  - Hover over the taskbar icon for instant **Previous**, **Play / Pause** (dynamic icon), and **Next** controls.
-- **System Tray & Interactive Mini-Player**:
-  - Optionally minimize or close to the system tray while music continues playing in the background.
-  - **Main window visible** → click tray icon to hide it to the tray.
-  - **In tray** → 1st click opens the **Mini-Player**:
-    - Smooth **draggable seek bar** with live scrubbing
-    - **Like button** and elapsed time, **remaining time**, and total duration
-    - Smooth **marquee scrolling** for long song titles
-    - Native Windows 11 hardware-accelerated rounded corners (`DWMWA_WINDOW_CORNER_PREFERENCE`)
-    - Stays pinned on top until you click `✕` or click the tray icon again
-  - **Mini-Player open** → 2nd click closes the Mini-Player and restores the main window.
-  - Right-click menu: Show / Open, Play / Pause, Previous, Next, Settings, Quit.
-- **3-Second Track-Change Notification (`toast-mode`)**:
-  - When a track changes while minimized to the tray, a non-intrusive popup (`SW_SHOWNOACTIVATE`, never steals focus) displays large album art, track title, and artist for 3 seconds (toggleable in Settings).
-- **Customizable Global Hotkeys (`RegisterHotKey`)**:
-  - Works globally even while minimized to the tray, in full-screen games, or in other apps.
-  - Rebind any action directly inside **Settings** (**Click → Press key/combo → Save**). Combine keys with `Ctrl`, `Alt`, `Shift` or `Win`; function and media keys also work alone:
-
-| Action | Default Global Hotkey |
-| :--- | :--- |
-| Play / Pause | `Ctrl + Alt + Space` |
-| Next Track | `Ctrl + Alt + Right` |
-| Previous Track | `Ctrl + Alt + Left` |
-| Mute | `Ctrl + Alt + M` |
-| Volume Up | `Ctrl + Alt + Up` |
-| Volume Down | `Ctrl + Alt + Down` |
-| Toggle Mini-Player | `Ctrl + Alt + Y` |
-| Open Settings (In-App) | `Ctrl + ,` |
-
-- **Privacy & Persistent Session**:
-  - Your Google session is stored locally on your machine (`%LOCALAPPDATA%\ytm-desktop\webview`). No data is sent to any third-party server.
-  - All theme, tray, notification, and keybind preferences are saved automatically.
+> **Updating from v1.3.0 or earlier**: Please download **`YT-Wave-Music.exe`** from the latest release and replace your old file manually once. The built-in updater in v1.3.0 and earlier restores the old version instead of installing the new one.
 
 ---
 
-## Performance & RAM Usage
+## Free vs Pro
 
-Measured live on Windows 11 during playback (`~1.2 MB` single `.exe` on disk, `target/release/ytm-desktop.exe`). Working Set reflects OS-paged memory (including after trim), while **Private Bytes** reflects real committed RAM used by WebView2.
+| Feature | Free | YT Wave Pro ($2 one-time) |
+| :--- | :---: | :---: |
+| Portable Windows app, themes, equalizer & ambient color | ✅ | ✅ |
+| Mini-player & 3-second track-change notification | ✅ | ✅ |
+| Global hotkeys, Windows media controls, tray & taskbar buttons | ✅ | ✅ |
+| Discord Rich Presence & audio output device switcher | ✅ | ✅ |
+| Sleep timer, audio compressor, window memory & `TR` / `EN` UI | ✅ | ✅ |
+| **Friends Activity (`@nick` & live listening status)** | — | ✅ |
+| **Listen Together** *(v1.7.0+ & Pro required on both sides)* | — | ✅ |
+| **Live Bluetooth headset battery indicator** | — | ✅ |
+| **In-app automatic updater** | — | ✅ |
 
-> **v1.7.0+ GPU mode**: Hardware-accelerated rendering is enabled (capped with `--force-gpu-mem-available-mb=96`). Total private memory during active music playback is approximately **590 MB** (measured on this PC).
+### How to Activate YT Wave Pro
 
-The table below reflects measurements from **v1.6 and earlier** (when GPU rendering was disabled):
+1. Purchase a one-time license key (**$2 USD** via **[Shopier](https://www.shopier.com/northwonder/54418032)** — 1 account / 1 device).
+2. Open **YT Wave Music → Settings → YT Wave Pro** (or click the **Friends** icon in the top bar).
+3. Paste your key and click **Activate**. Your `@nick` and friends list are tied to the license and return when you enter it again after a reinstall. A license can be moved to a new PC once every 30 days.
 
-| Metric | Before Optimization (Baseline) | After Optimization (`v1.3.0`–`v1.6`) | Notes |
-| :--- | :---: | :---: | :--- |
-| **Rust host (`YT-Wave-Music.exe`)** | `71.7 MB` WS / `8.1 MB` Private | **`3.7 MB` WS** *(tray)* / **`7.6–8.2 MB` Private** | Single-instance guard, SMTC, Tray, Taskbar, Audio Switcher & Hotkeys |
-| **WebView2 `gpu-process` (Private)** | `578.8 MB` | **`23.2 MB`** | `--disable-gpu --disable-software-rasterizer` *(v1.6 and earlier)* |
-| **WebView2 total (8 processes, Private)** | `936.2 MB` | **`~326–349 MB`** | `--enable-low-end-device-mode`, V8 `160 MB` cap, `wry::MemoryUsageLevel::Low` on hide |
-| **WebView2 total (Working Set, trimmed)** | `1206.8 MB` | **`~73.9 MB`** *(tray trim)* / **`~710–730 MB`** *(active)* | OS Working Set drops on tray trim; pages may fault back in during active playback |
-
-> **Conditions**: Windows 11, active YouTube Music playback (`~10–15s` post-launch measurement). `MemoryUsageLevel::Low` and `set_visible(false)` activate automatically when minimized or hidden to tray.
+> **Important**: YT Wave Pro is a one-time fee strictly for optional independent companion features developed by the author (**Friends**, **Listen Together**, **Bluetooth** battery reader, and in-app updater) — **not** for YouTube Music content, ad removal, or Google services. See [TERMS.md](TERMS.md) for full license terms.
 
 ---
+
+## Keyboard Shortcuts
+
+Global hotkeys work even when the app is minimized to the tray or behind full-screen windows. You can rebind them in **Settings** by combining keys with `Ctrl`, `Alt`, `Shift`, or `Win` (function and media keys also work alone).
+
+| Action | Default Shortcut | Scope |
+| :--- | :--- | :--- |
+| Play / Pause | `Ctrl + Alt + Space` | Global |
+| Next Track | `Ctrl + Alt + Right` | Global |
+| Previous Track | `Ctrl + Alt + Left` | Global |
+| Mute | `Ctrl + Alt + M` | Global |
+| Volume Up | `Ctrl + Alt + Up` | Global |
+| Volume Down | `Ctrl + Alt + Down` | Global |
+| Toggle Mini-Player | `Ctrl + Alt + Y` | Global |
+| Open Settings | `Ctrl + ,` | In-app |
+
+<details>
+<summary><strong>Full feature list & technical details</strong></summary>
+
+- **Portable binary**: Single `~1.2 MB` Windows executable (`YT-Wave-Music.exe`) built with Rust, `tao`, and `wry` over WebView2.
+- **Appearance & audio**: Dark hybrid theme with **Wave**, **Green**, and **Orange** accents; optional inline animated equalizer; dynamic album-art ambient tint; optional Web Audio `DynamicsCompressorNode` volume leveler.
+- **Playback helpers**: Sleep timer (`15–120` minutes or end of track); optional auto-dismiss for the *"Still listening?"* prompt (off by default); remembers window size, position, and maximized state; optional start with Windows (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
+- **Mini-player & tray**: Docked in the bottom-right corner with draggable seek bar, like button, elapsed/remaining/total time, marquee titles, and rounded corners (`DWMWA_WINDOW_CORNER_PREFERENCE`). Tray click toggles between main window, mini-player, and tray. 3-second track popup uses `SW_SHOWNOACTIVATE` so it never steals focus.
+- **Windows shell integration**: Native media controls via `SystemMediaTransportControls` (title, artist, album, cover art, seekable timeline), taskbar thumbnail buttons (`ITaskbarList3`), global hotkeys (`RegisterHotKey`), and audio output switching (`IMMDeviceEnumerator` + `IPolicyConfig`).
+- **Bluetooth battery indicator (Pro)**: Supports Apple AirPods / Beats via Windows WinRT BLE Proximity Pairing advertisements (`L` / `R` and charging case levels when broadcast) and standard Bluetooth headsets via Windows `cfgmgr32` device properties (no PowerShell polling). Battery clears when disconnected and is only shown for active Bluetooth audio outputs.
+- **Discord Rich Presence**: Optional local named-pipe client (`\\.\pipe\discord-ipc-0`) showing track, artist, album art, and elapsed/remaining time. Ads are skipped so Discord keeps the last real track.
+- **Friends & Listen Together (Pro)**: `@nick` linked to your license, friend requests with Accept / Decline / Cancel / Remove, retry on connection errors, privacy toggle (*"Share what I'm listening to"*), live timestamp/progress bar, pending request and invite counter badge, Windows background notification that opens Friends on click, and invite-based Listen Together rooms (up to 5 invitees; host controls playback).
+- **Auto-updater (Pro)**: Checks GitHub Releases at startup and once a day (retries every 15 minutes on network failure), verifies the SHA-256 digest from the release metadata before replacing the binary, and restarts automatically.
+
+</details>
+
+---
+
+## Performance
+
+In **v1.7.0**, hardware-accelerated GPU rendering is enabled for WebView2 so scrolling stays smooth on high-refresh-rate displays (measured on a 240 Hz test PC).
+
+- **Memory usage**: Approximately **590 MB** total private memory during active music playback (with GPU memory capped via `--force-gpu-mem-available-mb=96`).
+- **Background behavior**: When minimized or hidden to the tray, the app lowers WebView2 memory usage level and trims the working set periodically.
+
+---
+
+## FAQ
+
+**Does YT Wave Music block ads?**
+No. It displays the official `https://music.youtube.com` web app and does not block ads, bypass DRM, or alter YouTube Music subscriptions.
+
+**Do I need YouTube Music Premium?**
+No. You can use it with either a free or Premium account, and YouTube Music's own rules and limitations apply.
+
+**Why does Windows SmartScreen show a warning?**
+The executable is an open-source, unsigned binary. Windows SmartScreen warns about apps without a paid code-signing certificate. Click **More info → Run anyway** if you trust the release downloaded from this repository.
+
+**Where is my data stored?**
+Your Google session and preferences stay locally on your computer (`%LOCALAPPDATA%\ytm-desktop\webview`). If you use Pro features, license verification and optional Friends/Listen Together data are sent to Supabase. Update checks contact GitHub. See [Privacy](#privacy) and [PRIVACY.md](PRIVACY.md) for details.
+
+**How do I move my Pro license to a new PC?**
+You can move a Pro license to a new PC once every **30 days**. Enter your license key in **Settings → YT Wave Pro** on the new machine to restore your Pro access, `@nick`, and friends list.
+
+---
+
+## Privacy
+
+- **Local Google session**: When you sign in to `https://music.youtube.com`, your cookies and browser storage stay on your computer in `%LOCALAPPDATA%\ytm-desktop\webview`. Your Google password and email are not read or uploaded by this app.
+- **Local preferences**: Theme, language, hotkeys, and window placement are stored locally.
+- **Pro license verification (Supabase)**: Activating or verifying a **YT Wave Pro** key sends your license key and a local device ID to **Supabase** solely to verify the license and enforce device limits.
+- **Optional Friends & Listen Together (Supabase)**: Only when you are a Pro user and create a `@nick`, your `@nick`, online status, and — if sharing is turned on — your currently playing track (title, artist, public artwork URL, play/pause state) are sent to **Supabase** (`eu-central-1`). You can turn off *"Share what I'm listening to"* anytime in the Friends panel. While you are in a **Listen Together** room, its current track, playback position, and member list are also stored there so everyone stays in sync.
+- **Update checks (GitHub)**: The app checks GitHub Releases (`api.github.com`) for new versions.
+- **Local-only integrations**: Bluetooth battery readings and audio device lists stay on your PC. When enabled, Discord Rich Presence talks only to your local Discord desktop client.
+- **No analytics or ad trackers**: There are no telemetry SDKs, crash reporters, or ad trackers in this app.
+
+See [PRIVACY.md](PRIVACY.md) for the full English & Turkish (KVKK) privacy policy.
 
 ---
 
 <details>
-<summary><strong>🛠️ Build from Source (For Developers Only)</strong></summary>
+<summary><strong>Build from Source (For Developers)</strong></summary>
 
 Requirements:
 - Windows 10 / 11 (WebView2 Runtime)
@@ -167,15 +218,15 @@ cd yt-wave-music
 cargo build --release
 ```
 
-Output binary: `target\release\ytm-desktop.exe` *(distributed in releases as **`YT-Wave-Music.exe`**)*
+Output binary: `target\release\ytm-desktop.exe` (distributed in releases as **`YT-Wave-Music.exe`**).
 
 </details>
 
 ---
 
-## ☕ Buy Me a Coffee
+## Support
 
-If you enjoy this project and would like to support development, you can send a tip to:
+If you would like to support development, you can send a tip to:
 
 - **Network**: `Tron (TRX) / TRC20`
 - **Token**: `USDT` or `TRX`
@@ -184,35 +235,11 @@ If you enjoy this project and would like to support development, you can send a 
   TGDoHF1M3GgmZhuGWW9odNDRuXGV88Eb2e
   ```
 
-Thank you for your support!
-
----
-
-## Free vs. YT Wave Pro (\$2 One-Time)
-
-| Feature | Free | YT Wave Pro (\$2 One-Time) |
-| :--- | :---: | :---: |
-| Portable Windows App, Themes, EQ, Ambient Color | ✅ | ✅ |
-| Mini-Player & 3s Track-Change Notification | ✅ | ✅ |
-| Global Hotkeys, SMTC, System Tray & Taskbar Controls | ✅ | ✅ |
-| Discord Rich Presence & Audio Output Device Switcher | ✅ | ✅ |
-| Multi-Language (`TR` / `EN`) | ✅ | ✅ |
-| **Friends Activity (Cloud Sync)** | — | ✅ |
-| **Live Bluetooth Headset Battery Indicator (`L` / `R` / `Case`)** | — | ✅ |
-| **One-Click Auto-Updater** | — | ✅ |
-
-### How to Activate YT Wave Pro
-1. Get a license key (one-time **\$2 USD** via **[Shopier](https://www.shopier.com/northwonder/54418032)** — 1 account / 1 device).
-2. Open **YT Wave Music → Settings → YT Wave Pro** *(or click the **Friends** icon in the top bar)*.
-3. Paste your license key and click **Activate**. Keys are verified securely online against Supabase and stay linked to your device. Your `@nick` and friends are tied to the license, so entering it after a reinstall restores them automatically. A full license can be moved to a new PC once every 30 days.
-
-> **Important**: YT Wave Pro is a one-time fee strictly for optional independent companion features developed by the author (**Friends** cloud service and **Bluetooth** battery reader) — **not** for YouTube Music content, ad removal, or Google services. See [TERMS.md](TERMS.md) for full license & privacy terms.
-
 ---
 
 ## Author
 
-**Designed & Coded by NorthyWonder**
+**NorthyWonder**
 
 ## License & Legal
 
@@ -220,3 +247,37 @@ Thank you for your support!
 - Legal disclaimer & trademarks: [DISCLAIMER.md](DISCLAIMER.md)
 - YT Wave Pro terms: [TERMS.md](TERMS.md)
 - Privacy policy (KVKK / GDPR): [PRIVACY.md](PRIVACY.md)
+
+## Legal Disclaimer
+
+This project is an independent, unofficial open-source project and is **not** affiliated with, endorsed by, sponsored by, or connected to **YouTube**, **Google LLC**, **Spotify AB**, **SoundCloud Limited**, or **Microsoft Corporation**. It does **not** host, store, download, or redistribute copyrighted content, nor does it bypass ads, DRM, or subscriptions. It simply displays the official `https://music.youtube.com` web application inside a native Windows WebView2 window. See [DISCLAIMER.md](DISCLAIMER.md) for full details.
+
+---
+
+## Türkçe
+
+**YT Wave Music**, Windows 10/11 için Rust ve WebView2 ile geliştirilmiş, resmi olmayan bir YouTube Music masaüstü istemcisidir.
+
+### Öne çıkan özellikler
+
+- **Ortak Dinle (davetli)**: Arkadaşlarınızı davet edip aynı şarkıyı aynı anda dinleyin (en çok 5 davetli). Ev sahibi oynatmayı yönetir; şarkı, konum ve durdur/devam tüm katılımcılarda eşitlenir. İki tarafta da **v1.7.0** ve aktif **YT Wave Pro** lisansı gerekir.
+- **Akıcı arayüz**: Donanım hızlandırmalı çizim sayesinde yüksek yenileme hızlı ekranlarda kaydırma akıcıdır (v1.7.0'da çalarken yaklaşık 590 MB toplam özel bellek; 240 Hz test PC'sinde ölçüldü).
+- **Mini oynatıcı ve bildirim**: Sistem tepsisindeyken tek tıkla (veya `Ctrl + Alt + Y` ile) üstte kalan mini oynatıcı açılır; arka planda şarkı değişince odak çalmayan 3 saniyelik bildirim görünür.
+- **Arkadaşlar ve bildirim sayacı**: `@nick` ile arkadaşlarınızın ne dinlediğini görün; bekleyen arkadaşlık istekleri ve Ortak Dinle davetleri tek sayaçla gösterilir, pencere arka plandayken Windows bildirimi gelir.
+- **Bluetooth pil göstergesi (Pro)**: Bağlı kulaklıkların pil yüzdesi (AirPods/Beats için `L` / `R` ve yayınlanıyorsa kutu pili dahil) üst çubukta, mini oynatıcıda ve tepsi ipucunda gösterilir.
+- **Windows entegrasyonu**: Sistem tepsisi, görev çubuğu düğmeleri, Windows medya kartı, küresel kısayollar, ses çıkış değiştirici ve isteğe bağlı Discord Rich Presence.
+- **Canlı dil ve tema desteği**: Yeniden başlatmadan `TR` / `EN` dil değişimi ve `Wave` / `Yeşil` / `Turuncu` temaları.
+
+### Kurulum
+
+1. GitHub **[Son Sürüm](https://github.com/northywonder/yt-wave-music/releases/latest)** sayfasını açın.
+2. **`YT-Wave-Music.exe`** (`~1.2 MB`) dosyasını indirin.
+3. Dosyaya çift tıklayarak çalıştırın (kurulum gerekmez).
+
+> **SmartScreen uyarısı**: Uygulama açık kaynaklı ve imzasız olduğu için Windows SmartScreen uyarı gösterebilir. **Daha fazla bilgi → Yine de çalıştır** seçeneğini kullanın.
+
+> **v1.3.0 veya daha eski sürümden güncelleme**: Eski sürümlerdeki güncelleyici yeni sürüm yerine eski dosyayı geri yüklediği için **`YT-Wave-Music.exe`** dosyasını bir kez elle indirip eskisinin yerine koyun.
+
+### YT Wave Pro
+
+İsteğe bağlı ve tek seferlik **$2 USD** lisans ([Shopier](https://www.shopier.com/northwonder/54418032)), yalnızca geliştiricinin ek özelliklerini (**Arkadaşlar**, **Ortak Dinle**, **Bluetooth pil göstergesi** ve **uygulama içi otomatik güncelleyici**) açar. YouTube Music içeriği, reklam kaldırma veya Google hizmetleri için ücret alınmaz. Lisans, 30 günde bir yeni bir bilgisayara taşınabilir. Ayrıntılar için [TERMS.md](TERMS.md) ve [PRIVACY.md](PRIVACY.md) dosyalarına bakın.
