@@ -2145,7 +2145,7 @@ mod win_integration {
         },
         Storage::Streams::RandomAccessStreamReference,
         Win32::{
-            Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
+            Foundation::{HWND, LPARAM, LRESULT, RECT, POINT, WPARAM},
             Graphics::Gdi::{
                 CreateBitmap, CreateDIBSection, DeleteObject, GetMonitorInfoW, MonitorFromWindow,
                 BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, MONITORINFO,
@@ -2536,6 +2536,10 @@ mod win_integration {
             || (wp.flags & WPF_RESTORETOMAXIMIZED) == WPF_RESTORETOMAXIMIZED;
         let r = wp.rcNormalPosition;
         let text = format!("{} {} {} {} {}", r.left, r.top, r.right, r.bottom, maximized as i32);
+        // A collapsed window (see ensure_usable_size) must not replace the last good size
+        if parse_placement(&text).is_none() {
+            return;
+        }
         if let (Ok(mut last), Some(path)) = (LAST_PLACEMENT.lock(), placement_path()) {
             if *last != text && std::fs::write(path, &text).is_ok() {
                 *last = text;
@@ -2548,6 +2552,56 @@ mod win_integration {
         let v: [i32; 5] = v.try_into().ok()?;
         // Ignore damaged files instead of opening a window nobody can see
         (v[2] - v[0] >= 400 && v[3] - v[1] >= 300).then_some(v)
+    }
+
+    /// Wanted size, no larger than the work area, centered in it: left, top, width, height.
+    fn centered_in(work: &RECT, width: i32, height: i32) -> [i32; 4] {
+        let (max_w, max_h) = (work.right - work.left, work.bottom - work.top);
+        let (w, h) = (width.min(max_w), height.min(max_h));
+        [work.left + (max_w - w) / 2, work.top + (max_h - h) / 2, w, h]
+    }
+
+    /// When the display scale changes while the window is minimized (docking a laptop,
+    /// another resolution), tao computes the new size from an empty client area and only
+    /// the 14x38 frame is left. Called whenever the window becomes visible again.
+    pub fn ensure_usable_size(window: &Window) {
+        unsafe {
+            let hwnd = HWND(window.hwnd() as _);
+            let mut wp = WINDOWPLACEMENT {
+                length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
+                ..Default::default()
+            };
+            if GetWindowPlacement(hwnd, &mut wp).is_err() {
+                return;
+            }
+            let r = wp.rcNormalPosition;
+            if r.right - r.left >= 400 && r.bottom - r.top >= 300 {
+                return;
+            }
+            let mut info = MONITORINFO {
+                cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
+            if !GetMonitorInfoW(monitor, &mut info).as_bool() {
+                return;
+            }
+            let saved = placement_path()
+                .and_then(|p| std::fs::read_to_string(p).ok())
+                .and_then(|t| parse_placement(&t));
+            let scale = window.scale_factor();
+            let (w, h) = saved.map_or(((1440.0 * scale) as i32, (900.0 * scale) as i32), |v| {
+                (v[2] - v[0], v[3] - v[1])
+            });
+            let [left, top, w, h] = centered_in(&info.rcWork, w, h);
+            wp.showCmd = if wp.showCmd == SW_SHOWMAXIMIZED.0 as u32 || saved.is_some_and(|v| v[4] == 1) {
+                SW_SHOWMAXIMIZED.0
+            } else {
+                SW_SHOWNORMAL.0
+            } as u32;
+            wp.rcNormalPosition = RECT { left, top, right: left + w, bottom: top + h };
+            let _ = SetWindowPlacement(hwnd, &wp);
+        }
     }
 
     pub fn restore_placement(window: &Window) {
@@ -3370,6 +3424,16 @@ mod win_integration {
         }
 
         #[test]
+        fn collapsed_window_gets_a_size_that_fits_the_screen() {
+            let work = RECT { left: 1920, top: 0, right: 3840, bottom: 1040 };
+            assert_eq!(centered_in(&work, 1440, 900), [2160, 70, 1440, 900]);
+            // Saved on a larger monitor that is gone now
+            assert_eq!(centered_in(&work, 2800, 1800), [1920, 0, 1920, 1040]);
+            // The collapsed frame itself is never accepted as a saved size
+            assert_eq!(parse_placement("246 103 260 141 0"), None);
+        }
+
+        #[test]
         fn damaged_placement_files_are_ignored() {
             assert_eq!(parse_placement("0 0 1440 900 1"), Some([0, 0, 1440, 900, 1]));
             for bad in ["", "1 2 3", "0 0 10 10 0", "a b c d e", "0 0 1440 900 1 7"] {
@@ -4082,6 +4146,9 @@ fn main() -> wry::Result<()> {
                     let hidden = !window.is_visible() || window.is_minimized();
                     if hidden != was_hidden {
                         was_hidden = hidden;
+                        if !hidden {
+                            win_integration::ensure_usable_size(&window);
+                        }
                         let _ = webview.set_visible(!hidden);
                         let _ = webview.set_memory_usage_level(if hidden {
                             MemoryUsageLevel::Low
