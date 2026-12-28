@@ -41,5 +41,5 @@
 6. **Gizlilik ve Kişisel Veriler**: Yerel saklama, Supabase verileri, en fazla 14 gün tutulan günlük yedekler ve silme talepleri için [PRIVACY.md](PRIVACY.md) dosyasına bakın.
 7. **Kullanılabilirlik ve Garanti**: Wavella Pro özellikleri **"OLDUĞU GİBİ"** sunulur. Üçüncü taraf sitelerdeki (YouTube Music vb.) veya işletim sistemi/donanım (Windows/Bluetooth) güncellemelerindeki değişiklikler özellikleri etkileyebilir.
 8. **Sorumluluğun Sınırlandırılması**: Yürürlükteki hukukun izin verdiği azami ölçüde geliştiricinin (**NorthyWonder**) toplam sorumluluğu, ilgili lisans anahtarı için fiilen ödenen tutar ile sınırlıdır.
-9. **Fikri Mülkiyet**: Çekirdek masaüstü istemcisinin kaynak kodu MIT Lisansı ([LICENSE](LICENSE)) altında açık olsa da **Wavella Pro** lisans anahtarları, Supabase bulut altyapısı ve marka varlıkları **NorthyWonder**'nun kontrolündedir.
+9. **Fikri Mülkiyet**: Çekirdek masaüstü istemcisinin kaynak kodu MIT Lisansı ([LICENSE](LICENSE)) altında açık olsa da **Wavella Pro** lisans anahtarları, Supabase bulut altyapısı ve marka varlıkları **NorthyWonder**'ın kontrolündedir.
 10. **Uygulanacak Hukuk**: İşbu koşullar Türkiye Cumhuriyeti kanunlarına tabidir. Tüketicilerin emredici yasal hakları saklıdır.
