@@ -1338,12 +1338,20 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   letter-spacing: 0.4px;
   color: rgba(255, 255, 255, 0.48);
 }
-.ytm-credit strong {
+.ytm-credit a {
   background: var(--accent-grad);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ytm-credit a:hover,
+.ytm-credit a:focus-visible {
+  text-decoration: underline;
+  text-decoration-color: var(--accent-orange);
+  text-underline-offset: 3px;
 }
 
 .ytm-fr-remove {

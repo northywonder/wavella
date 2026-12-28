@@ -2969,7 +2969,7 @@ dependencies = [
 
 [[package]]
 name = "ytm-desktop"
-version = "4.1.0"
+version = "4.1.1"
 dependencies = [
  "dirs",
  "tao",

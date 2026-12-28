@@ -561,7 +561,7 @@
         el("div", { class: "ytm-version-bar" }, [verLabel, checkUpdBtn]),
         el("div", { class: "ytm-credit" }, [
           "Designed & Coded by ",
-          el("strong", { text: "NorthyWonder" }),
+          el("a", { href: "https://github.com/northywonder/wavella", target: "_blank", rel: "noopener", title: "github.com/northywonder/wavella", text: "NorthyWonder" }),
         ]),
       ]);
 
@@ -578,7 +578,7 @@
 
       // Shared accessible dialog focus-trap & Escape-to-close helpers
       let lastFocusBeforeDialog = null;
-      const FOCUSABLE_SEL = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+      const FOCUSABLE_SEL = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
       function getOpenDialog() {
         const j = document.getElementById("ytm-join-confirm-overlay");
         if (j && j.classList.contains("open")) return j.querySelector("#ytm-join-confirm-modal");
