@@ -83,7 +83,7 @@
 
       pro_title: "Wavella Pro",
       pro_badge: "One-time",
-      pro_price: "100 TL",
+      pro_price: "100 TL (≈ $2)",
       pro_note: "One-time payment via Shopier (1 device, movable every 30 days) · 30-day free trial with no card.",
       pro_f1: "Everything in Free",
       pro_f2_b: "Host Listen Together rooms",
@@ -227,7 +227,7 @@
 
       pro_title: "Wavella Pro",
       pro_badge: "Tek seferlik",
-      pro_price: "100 TL",
+      pro_price: "100 TL (≈ $2)",
       pro_note: "Shopier üzerinden tek seferlik ödeme (1 cihaz, 30 günde bir taşınabilir) · Kartsız 30 gün ücretsiz deneme.",
       pro_f1: "Ücretsiz plandaki her şey",
       pro_f2_b: "Ortak Dinle odası açma",
