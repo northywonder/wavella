@@ -1,11 +1,11 @@
 # YT Wave Pro — Terms of Service & License / Kullanım ve Lisans Koşulları
 
-*Last updated / Son güncelleme: 2026-12-19*
+*Last updated / Son güncelleme: 2026-12-28*
 
 ## English
 
 1. **What YT Wave Pro Covers**: **YT Wave Pro** is an optional, one-time fee (**\$2 USD** or equivalent local currency via **Shopier**) license for **independent companion features** developed by **NorthyWonder** — specifically:
-   - **Friends Activity Cloud Service** (hosted on Supabase)
+   - **Friends Activity & Listen Together Cloud Service** (hosted on Supabase)
    - **Bluetooth Headset Battery Indicator** (local Windows BLE / PnP reader)
    - **One-Click Auto-Updater** (automatic update checks & in-app installation)
 2. **Not a YouTube Music Subscription**: Payment is **strictly NOT** for access to YouTube Music, copyrighted music/video content, ad removal, downloading, DRM bypass, or any Google LLC service. YouTube Music remains governed exclusively by Google's Terms of Service.
@@ -23,7 +23,7 @@
 ## Türkçe
 
 1. **YT Wave Pro Neyi Kapsar?**: **YT Wave Pro**, **NorthyWonder** tarafından geliştirilen **bağımsız ek özellikler** için isteğe bağlı, tek seferlik (**\$2 USD** veya **Shopier** üzerinden yerel karşılığı) bir lisanstır:
-   - **Arkadaş Aktivitesi (Friends) Bulut Servisi** (Supabase üzerinde barındırılır)
+   - **Arkadaş Aktivitesi (Friends) ve Ortak Dinle Bulut Servisi** (Supabase üzerinde barındırılır)
    - **Bluetooth Kulaklık Şarj Göstergesi** (yerel Windows BLE / PnP okuyucu)
    - **Tek Tıkla Otomatik Güncelleyici** (otomatik sürüm kontrolü ve uygulama içi kurulum)
 2. **YouTube Music Aboneliği Değildir**: Ödeme **kesinlikle** YouTube Music erişimi, telifli içerik, reklam engelleme, indirme, DRM aşma veya herhangi bir Google LLC hizmeti için **değildir**. YouTube Music yalnızca Google'ın kendi Kullanım Koşullarına tabidir.
