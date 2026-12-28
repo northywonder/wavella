@@ -94,7 +94,10 @@
       frSent: "Davet gönderildi",
       frCancel: "İptal",
       frWaiting: "Onay bekleniyor…",
-      frNeedServer: "Devam etmek için bir @nick belirleyin.",
+      frNeedServer: "Bir @nick belirleyin. Pro lisansınıza bağlanır; format atsanız bile lisansı girince geri gelir.",
+      frNickTaken: "alınmış, başka bir nick deneyin.",
+      frNickRules: "3-24 karakter: a-z, 0-9 ve _ (Türkçe harf olmaz).",
+      frNickNoLicense: "Pro lisansı bu cihazda doğrulanamadı.",
       frEmpty: "Henüz ekli arkadaş yok.",
       frOffline: "Çevrimdışı",
       frPaused: "Duraklatıldı",
@@ -176,7 +179,10 @@
       frSent: "Invite sent",
       frCancel: "Cancel",
       frWaiting: "Waiting for approval…",
-      frNeedServer: "Set a @nick above to get started.",
+      frNeedServer: "Choose a @nick. It is linked to your Pro license and comes back when you enter the license on a new PC.",
+      frNickTaken: "is taken, please try another one.",
+      frNickRules: "3-24 characters: a-z, 0-9 and _",
+      frNickNoLicense: "The Pro license could not be verified on this device.",
       frEmpty: "No friends added yet.",
       frOffline: "Offline",
       frPaused: "Paused",
@@ -929,7 +935,7 @@
               errEmpty: "Please enter a license key.",
               errNotFound: "Invalid license key.",
               errRevoked: "This license key has been revoked.",
-              errMax: "Activation limit reached for this key.",
+              errMax: "This key is in use on another device. It can move to a new device once every 30 days.",
               errNet: "Connection error. Please try again.",
               ok: "Pro unlocked ✓",
               buyBtn: "Get Pro License Key (Shopier) ↗",
@@ -944,7 +950,7 @@
               errEmpty: "Lütfen bir lisans anahtarı girin.",
               errNotFound: "Geçersiz lisans anahtarı.",
               errRevoked: "Bu lisans anahtarı iptal edilmiş.",
-              errMax: "Bu anahtarın cihaz limiti dolmuş.",
+              errMax: "Bu anahtar başka bir cihazda kullanılıyor. Yeni cihaza 30 günde bir taşınabilir.",
               errNet: "Bağlantı hatası. Tekrar deneyin.",
               ok: "Pro aktif edildi ✓",
               buyBtn: "Pro Lisans Anahtarı Al (Shopier) ↗",
@@ -1246,6 +1252,10 @@
             if (seq !== friendsRefreshSeq) return;
             listEl.textContent = "";
             liveFriendNodes = [];
+            if (retryNickSession(frData)) {
+              listEl.appendChild(el("div", { class: "ytm-fr-status", text: "…" }));
+              return;
+            }
             const rels = frData && frData.ok && Array.isArray(frData.friendships) ? frData.friendships : [];
             const profsAll = frData && frData.ok && Array.isArray(frData.profiles) ? frData.profiles : [];
             if (rels.length === 0) {
@@ -1429,6 +1439,7 @@
             });
             if (!frRes.ok) return;
             const frData = await frRes.json().catch(() => null);
+            retryNickSession(frData);
             if (!frData || !frData.ok || !Array.isArray(frData.friendships)) return;
             if (fPanel.classList.contains("open")) return;
             const hasInvite = frData.friendships.some(
@@ -1519,6 +1530,7 @@
               body: JSON.stringify({ p_nick: s.friend_nick, p_secret: s.device_secret, p_target: targetNick }),
             });
             const data = resp.ok ? await resp.json().catch(() => null) : null;
+            if (retryNickSession(data)) return;
             const p = data && data.ok ? data.profile : null;
             if (!p || !p.share_activity) {
               setListenAlongNick("");
@@ -1575,35 +1587,114 @@
           statusEl.textContent = proText(loadSettings().lang).errNet;
         };
 
-        nickSave.addEventListener("click", async () => {
+        // The nick belongs to the Pro license: the app signs in with the saved
+        // license, so the nick and its friends come back after a reinstall.
+        const NICK_SYNC_KEY = "ytm_wave_nick_synced_at";
+        let claimingNick = "";
+        let claimedNick = false;
+        let claimTimer = null;
+        function endClaim() {
+          claimingNick = "";
+          clearTimeout(claimTimer);
+        }
+
+        function requestNickSession(nick) {
+          if (!window.ipc || !window.ipc.postMessage) return;
           const cur = loadSettings();
-          if (cur.friend_nick) { renderNickLock(cur.friend_nick); return; }
-          const clean = nickInput.value.trim().toLowerCase().replace(/^@/, "").replace(/[^a-z0-9_]/g, "");
-          if (clean.length < 3) { statusEl.textContent = "Min 3 chars (a-z, 0-9, _)"; return; }
-          if (!cur.device_secret) {
+          if (!cur.device_secret || cur.device_secret.length < 12) {
             cur.device_secret = (typeof crypto !== "undefined" && crypto.randomUUID)
               ? crypto.randomUUID()
               : (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2));
+            saveSettings(cur);
           }
-          const res = await fetch(`${BUILTIN_SB_URL}/rest/v1/rpc/create_profile`, {
-            method: "POST",
-            headers: sbHeaders(),
-            body: JSON.stringify({ p_nick: clean, p_secret: cur.device_secret, p_share: Boolean(cur.share_activity) }),
-          }).catch(() => null);
-          if (!res) { showNetError(); return; }
-          const data = res.ok ? await res.json().catch(() => null) : null;
-          if (!data || !data.ok) {
-            statusEl.textContent = "@" + clean + " (taken / error)";
+          window.ipc.postMessage(JSON.stringify({
+            type: "nick_session",
+            nick: nick || "",
+            secret: cur.device_secret,
+            share: Boolean(cur.share_activity),
+          }));
+        }
+
+        function setLocalNick(nick) {
+          const cur = loadSettings();
+          if (cur.friend_nick !== nick) {
+            cur.friend_nick = nick;
+            saveSettings(cur);
+          }
+          nickInput.value = nick;
+          renderNickLock(nick);
+        }
+
+        // `asked` is the nick the request was for, empty for the automatic sign-in
+        window.__ytmNickSession = (r, asked) => {
+          const t = getT(loadSettings().lang);
+          const claimed = asked || "";
+          if (r && r.ok) {
+            // Late answer to the automatic sign-in that was sent before the nick was claimed
+            if (!r.nick && (claimingNick || claimedNick)) return;
+            const waiting = claimed || claimingNick;
+            endClaim();
+            if (r.nick) claimedNick = true;
+            try { sessionStorage.setItem(NICK_SYNC_KEY, String(Date.now())); } catch (_) {}
+            setLocalNick(r.nick || "");
+            if (waiting && r.nick) statusEl.textContent = "@" + r.nick + " ✓";
+            if (fPanel.classList.contains("open")) refreshFriends();
+            else pollIncomingInvites();
             return;
           }
-          cur.friend_nick = clean;
-          nickInput.value = clean;
-          saveSettings(cur);
-          renderNickLock(clean);
-          statusEl.textContent = "@" + clean + " ✓";
-          refreshFriends();
-        });
+          if (!claimed || claimed !== claimingNick) return;
+          endClaim();
+          const err = r && r.error;
+          if (err === "taken") statusEl.textContent = "@" + claimed + " " + t.frNickTaken;
+          else if (err === "invalid_input") statusEl.textContent = t.frNickRules;
+          else if (err === "unauthorized" || err === "no_license") statusEl.textContent = t.frNickNoLicense;
+          else statusEl.textContent = proText(loadSettings().lang).errNet;
+        };
 
+        let wasProForNick = false;
+        function syncNickWithLicense() {
+          const nowPro = isProActive();
+          if (nowPro && !wasProForNick) {
+            // Every page load runs this script again, so skip the request right after a sign-in
+            let last = 0;
+            try { last = Number(sessionStorage.getItem(NICK_SYNC_KEY)) || 0; } catch (_) {}
+            if (!loadSettings().friend_nick || Date.now() - last > 600000) requestNickSession("");
+          } else if (!nowPro && wasProForNick) {
+            // License removed: its nick stays reserved and returns with the license
+            claimedNick = false;
+            endClaim();
+            try { sessionStorage.removeItem(NICK_SYNC_KEY); } catch (_) {}
+            setListenAlongNick("");
+            setLocalNick("");
+          }
+          wasProForNick = nowPro;
+        }
+        proListeners.push(syncNickWithLicense);
+        syncNickWithLicense();
+
+        let lastNickRetry = 0;
+        function retryNickSession(data) {
+          if (!data || data.ok || data.error !== "unauthorized" || Date.now() - lastNickRetry < 60000) return false;
+          lastNickRetry = Date.now();
+          claimedNick = false;
+          requestNickSession("");
+          return true;
+        }
+
+        nickSave.addEventListener("click", () => {
+          const cur = loadSettings();
+          if (cur.friend_nick) { renderNickLock(cur.friend_nick); return; }
+          if (claimingNick) return;
+          const clean = nickInput.value.trim().toLowerCase().replace(/^@/, "");
+          if (!/^[a-z0-9_]{3,24}$/.test(clean)) { statusEl.textContent = getT(cur.lang).frNickRules; return; }
+          claimingNick = clean;
+          statusEl.textContent = "…";
+          claimTimer = setTimeout(() => {
+            endClaim();
+            statusEl.textContent = proText(loadSettings().lang).errNet;
+          }, 15000);
+          requestNickSession(clean);
+        });
         addBtn.addEventListener("click", async () => {
           const cur = loadSettings();
           const target = addInput.value.trim().toLowerCase().replace(/^@/, "");

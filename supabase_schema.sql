@@ -17,9 +17,11 @@ create table if not exists public.profiles (
 
 -- 2. Private hashed secrets table (unreachable from anon/authenticated)
 create table if not exists public.profile_secrets (
-  nick text primary key references public.profiles(nick) on delete cascade,
+  nick text not null references public.profiles(nick) on delete cascade,
+  device_id text not null default '',
   secret_hash text not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  primary key (nick, device_id)
 );
 
 -- 3. Friendships (NO public SELECT/INSERT/UPDATE/DELETE; strictly via RPCs)
@@ -32,7 +34,7 @@ create table if not exists public.friendships (
   unique (requester_nick, addressee_nick)
 );
 
--- 4. Pro licenses (unreachable directly; verified strictly via RPCs)
+-- 4. Pro licenses (unreachable directly; verified strictly via RPCs; after profiles for FK)
 create table if not exists public.pro_licenses (
   id uuid primary key default gen_random_uuid(),
   license_key text not null unique,
@@ -41,6 +43,8 @@ create table if not exists public.pro_licenses (
   activated_devices jsonb not null default '[]'::jsonb,
   is_active boolean not null default true,
   is_comp boolean not null default false,
+  nick text unique references public.profiles(nick) on delete set null,
+  moved_at timestamptz,
   created_at timestamptz not null default now(),
   activated_at timestamptz
 );
@@ -72,6 +76,7 @@ drop policy if exists profiles_public_select on public.profiles;
 drop policy if exists friendships_public_select on public.friendships;
 
 -- Internal SHA-256 verification helper
+-- Friends access ends as soon as the license is revoked or moved to another PC
 create or replace function public._verify_profile_secret(p_nick text, p_secret text)
 returns boolean
 language sql
@@ -79,37 +84,125 @@ security definer
 set search_path = ''
 as $$
   select exists (
-    select 1 from public.profile_secrets
-    where nick = lower(btrim(coalesce(p_nick, '')))
-      and secret_hash = encode(extensions.digest(btrim(coalesce(p_secret, '')), 'sha256'), 'hex')
+    select 1
+    from public.profile_secrets s
+    join public.pro_licenses l on l.nick = s.nick
+    where s.nick = lower(btrim(coalesce(p_nick, '')))
+      and s.secret_hash = encode(extensions.digest(btrim(coalesce(p_secret, '')), 'sha256'), 'hex')
+      and l.is_active
+      and l.activated_devices ? s.device_id
   );
 $$;
 revoke all on function public._verify_profile_secret(text, text) from public, anon, authenticated;
 
--- Friends write RPCs
-create or replace function public.create_profile(p_nick text, p_secret text, p_share boolean default true)
+-- Pro license activation (a full license can move to a new PC once every 30 days)
+create or replace function public.activate_pro_license(p_key text, p_device_id text)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_nick text := lower(btrim(coalesce(p_nick, '')));
-  v_secret text := btrim(coalesce(p_secret, ''));
+  v_key text := upper(btrim(coalesce(p_key, '')));
+  v_dev text := btrim(coalesce(p_device_id, ''));
+  v_row public.pro_licenses%rowtype;
 begin
-  if length(v_nick) < 3 or length(v_nick) > 24 or v_nick !~ '^[a-z0-9_]+$' or length(v_secret) < 12 then
+  if v_key = '' or v_dev = '' then
     return jsonb_build_object('ok', false, 'error', 'invalid_input');
   end if;
-  if exists (select 1 from public.profiles where nick = v_nick) then
-    return jsonb_build_object('ok', false, 'error', 'taken');
+
+  select * into v_row
+  from public.pro_licenses
+  where license_key = v_key
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'not_found');
   end if;
-  insert into public.profiles (nick, share_activity, updated_at)
-  values (v_nick, coalesce(p_share, true), now());
-  insert into public.profile_secrets (nick, secret_hash)
-  values (v_nick, encode(extensions.digest(v_secret, 'sha256'), 'hex'));
+
+  if not v_row.is_active then
+    return jsonb_build_object('ok', false, 'error', 'revoked');
+  end if;
+
+  if v_row.activated_devices ? v_dev then
+    return jsonb_build_object('ok', true, 'status', 'already_active', 'is_comp', v_row.is_comp);
+  end if;
+
+  if jsonb_array_length(v_row.activated_devices) >= v_row.max_activations then
+    if v_row.moved_at > now() - interval '30 days' then
+      return jsonb_build_object('ok', false, 'error', 'max_activations_reached');
+    end if;
+    -- The oldest device makes room for the new one
+    update public.pro_licenses
+    set activated_devices = (activated_devices - 0) || to_jsonb(v_dev),
+        moved_at = now()
+    where id = v_row.id;
+    return jsonb_build_object('ok', true, 'status', 'moved', 'is_comp', v_row.is_comp);
+  end if;
+
+  update public.pro_licenses
+  set activated_devices = activated_devices || to_jsonb(v_dev),
+      activated_at = coalesce(activated_at, now())
+  where id = v_row.id;
+
+  return jsonb_build_object('ok', true, 'status', 'activated', 'is_comp', v_row.is_comp);
+end;
+$$;
+
+-- Signs this device in to the nick of its license, or claims p_nick if the license has none yet
+create or replace function public.nick_session(
+  p_key text, p_device_id text, p_secret text, p_nick text default '', p_share boolean default true
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_key text := upper(btrim(coalesce(p_key, '')));
+  v_dev text := btrim(coalesce(p_device_id, ''));
+  v_secret text := btrim(coalesce(p_secret, ''));
+  v_nick text := lower(btrim(coalesce(p_nick, '')));
+  v_row public.pro_licenses%rowtype;
+begin
+  if v_key = '' or v_dev = '' or length(v_secret) not between 12 and 200 then
+    return jsonb_build_object('ok', false, 'error', 'invalid_input');
+  end if;
+
+  select * into v_row from public.pro_licenses where license_key = v_key for update;
+  if not found or not v_row.is_active or not (v_row.activated_devices ? v_dev) then
+    return jsonb_build_object('ok', false, 'error', 'unauthorized');
+  end if;
+
+  if v_row.nick is not null then
+    v_nick := v_row.nick;
+  elsif v_nick = '' then
+    return jsonb_build_object('ok', true, 'nick', '');
+  elsif v_nick !~ '^[a-z0-9_]{3,24}$' then
+    return jsonb_build_object('ok', false, 'error', 'invalid_input');
+  else
+    insert into public.profiles (nick, share_activity)
+    values (v_nick, coalesce(p_share, true))
+    on conflict (nick) do nothing;
+    if not found then
+      return jsonb_build_object('ok', false, 'error', 'taken');
+    end if;
+    update public.pro_licenses set nick = v_nick where id = v_row.id;
+  end if;
+
+  -- Devices the license has left can no longer be used
+  delete from public.profile_secrets
+  where nick = v_nick and not (v_row.activated_devices ? device_id);
+
+  insert into public.profile_secrets (nick, device_id, secret_hash)
+  values (v_nick, v_dev, encode(extensions.digest(v_secret, 'sha256'), 'hex'))
+  on conflict (nick, device_id) do update set secret_hash = excluded.secret_hash;
+
   return jsonb_build_object('ok', true, 'nick', v_nick);
 end;
 $$;
+
+-- Friends write RPCs
 
 create or replace function public.update_presence(
   p_nick text, p_secret text,
@@ -304,7 +397,8 @@ begin
 end;
 $$;
 
-revoke all on function public.create_profile(text, text, boolean) from public;
+revoke all on function public.activate_pro_license(text, text) from public;
+revoke all on function public.nick_session(text, text, text, text, boolean) from public;
 revoke all on function public.update_presence(text, text, text, text, text, text, integer, integer, boolean, boolean, boolean) from public;
 revoke all on function public.send_friend_request(text, text, text) from public;
 revoke all on function public.respond_friend_request(text, text, uuid, boolean) from public;
@@ -312,7 +406,8 @@ revoke all on function public.delete_friendship(text, text, uuid) from public;
 revoke all on function public.get_my_friends(text, text) from public;
 revoke all on function public.get_friend_sync(text, text, text) from public;
 
-grant execute on function public.create_profile(text, text, boolean) to anon, authenticated;
+grant execute on function public.activate_pro_license(text, text) to anon, authenticated;
+grant execute on function public.nick_session(text, text, text, text, boolean) to anon, authenticated;
 grant execute on function public.update_presence(text, text, text, text, text, text, integer, integer, boolean, boolean, boolean) to anon, authenticated;
 grant execute on function public.send_friend_request(text, text, text) to anon, authenticated;
 grant execute on function public.respond_friend_request(text, text, uuid, boolean) to anon, authenticated;

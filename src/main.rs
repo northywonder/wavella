@@ -120,6 +120,9 @@ enum UserEvent {
     RefreshAudioDevices,
     ProActivate(String),
     ProRemove,
+    /// Sign in to the Friends nick of the saved license (empty nick) or claim a new one
+    NickSession { nick: String, secret: String, share: bool },
+    NickSessionResult(String),
     OpenBuyUrl,
     ProVerified { active: bool, key: String, status: &'static str },
     TrimTray,
@@ -179,6 +182,12 @@ fn parse_ipc_message(body: &str) -> Option<UserEvent> {
         Some(UserEvent::ProActivate(key))
     } else if body.contains("\"type\":\"pro_remove\"") {
         Some(UserEvent::ProRemove)
+    } else if body.contains("\"type\":\"nick_session\"") {
+        Some(UserEvent::NickSession {
+            nick: extract_json_string(body, "nick").unwrap_or_default(),
+            secret: extract_json_string(body, "secret")?,
+            share: extract_json_bool(body, "share").unwrap_or(true),
+        })
     } else if body.contains("\"type\":\"open_buy_url\"") {
         Some(UserEvent::OpenBuyUrl)
     } else if body.contains("\"type\":\"audio_set\"") {
@@ -337,11 +346,17 @@ mod pro_license {
     }
 
     fn post_rpc(fn_name: &str, key: &str, dev: &str) -> Option<String> {
+        post_rpc_with(fn_name, key, dev, "")
+    }
+
+    /// `extra` is appended to the JSON arguments, e.g. `,"p_share":true`
+    fn post_rpc_with(fn_name: &str, key: &str, dev: &str, extra: &str) -> Option<String> {
         let url = format!("{}/rest/v1/rpc/{}", SB_URL, fn_name);
         let payload = format!(
-            "{{\"p_key\":{},\"p_device_id\":{}}}",
+            "{{\"p_key\":{},\"p_device_id\":{}{}}}",
             json_escape_str(key),
-            json_escape_str(dev)
+            json_escape_str(dev),
+            extra
         );
         let out = Command::new("curl.exe")
             .args([
@@ -410,6 +425,77 @@ mod pro_license {
                 key: String::new(),
                 status: "revoked",
             });
+        }
+    }
+
+    /// Signs the Friends nick of the saved license in on this PC. The page never
+    /// sees the device id, so it cannot be used to sign in from elsewhere.
+    pub fn spawn_nick_session(
+        proxy: EventLoopProxy<UserEvent>,
+        nick: String,
+        secret: String,
+        share: bool,
+    ) {
+        std::thread::spawn(move || {
+            let key = saved_key();
+            let body = key.as_ref().map(|k| {
+                let extra = format!(
+                    ",\"p_secret\":{},\"p_nick\":{},\"p_share\":{}",
+                    json_escape_str(&secret),
+                    json_escape_str(&nick),
+                    share
+                );
+                post_rpc_with("nick_session", k, &device_id(), &extra)
+            });
+            // The license may have been removed or replaced in the meantime
+            let result = if saved_key() != key {
+                nick_session_result(None)
+            } else {
+                nick_session_result(body.as_ref().map(|b| b.as_deref()))
+            };
+            // The requested nick goes back too, so the page can tell answers apart
+            let _ = proxy.send_event(UserEvent::NickSessionResult(format!(
+                "{}, {}",
+                result,
+                json_escape_str(&nick)
+            )));
+        });
+    }
+
+    /// JSON for `window.__ytmNickSession`: outer None = no license, inner None = no connection
+    fn nick_session_result(body: Option<Option<&str>>) -> String {
+        let error = match body {
+            None => "no_license".to_string(),
+            Some(None) => "net_error".to_string(),
+            Some(Some(b)) => match (extract_json_bool(b, "ok"), extract_json_string(b, "error")) {
+                (Some(true), _) => {
+                    let nick = extract_json_string(b, "nick").unwrap_or_default();
+                    return format!("{{\"ok\":true,\"nick\":{}}}", json_escape_str(&nick));
+                }
+                (Some(false), Some(e)) => e,
+                // Gateway errors and outages have no "ok" field
+                _ => "net_error".to_string(),
+            },
+        };
+        format!("{{\"ok\":false,\"error\":{}}}", json_escape_str(&error))
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::nick_session_result;
+
+        #[test]
+        fn nick_session_outcomes() {
+            assert_eq!(nick_session_result(None), r#"{"ok":false,"error":"no_license"}"#);
+            assert_eq!(nick_session_result(Some(None)), r#"{"ok":false,"error":"net_error"}"#);
+            for (body, expected) in [
+                (r#"{"ok": true, "nick": "mert"}"#, r#"{"ok":true,"nick":"mert"}"#),
+                (r#"{"ok": true, "nick": ""}"#, r#"{"ok":true,"nick":""}"#),
+                (r#"{"ok": false, "error": "taken"}"#, r#"{"ok":false,"error":"taken"}"#),
+                (r#"{"message":"no such function"}"#, r#"{"ok":false,"error":"net_error"}"#),
+            ] {
+                assert_eq!(nick_session_result(Some(Some(body))), expected);
+            }
         }
     }
 
@@ -2995,6 +3081,16 @@ fn main() -> wry::Result<()> {
             Event::UserEvent(UserEvent::ProActivate(key)) => {
                 #[cfg(windows)]
                 pro_license::spawn_activate(main_proxy_for_timer.clone(), key);
+            }
+            Event::UserEvent(UserEvent::NickSession { nick, secret, share }) => {
+                #[cfg(windows)]
+                pro_license::spawn_nick_session(main_proxy_for_timer.clone(), nick, secret, share);
+            }
+            Event::UserEvent(UserEvent::NickSessionResult(args)) => {
+                let _ = webview.evaluate_script(&format!(
+                    "window.__ytmNickSession && window.__ytmNickSession({});",
+                    args
+                ));
             }
             Event::UserEvent(UserEvent::OpenBuyUrl) => {
                 #[cfg(windows)]

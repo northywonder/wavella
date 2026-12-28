@@ -80,7 +80,7 @@ No Rust, no Visual Studio, and no installer needed!
   - Supports standard **Bluetooth headsets** (Sony, JBL, Samsung, Bose, etc.) via Windows PnP battery reporting.
   - **Dynamic Instant Disconnect & Startup Sync**: Uses native Windows `IMMDeviceEnumerator` audio endpoint monitoring to detect disconnects in ~1 second (zero flicker while connected) and immediately syncs when launching with headphones already connected.
 - **Spotify-Style Audio Output Device Switcher**: When **2 or more** audio output devices are connected (wired/wireless headphones, speakers, monitors, etc.), a clean **Connect to a device** icon automatically appears between the **Volume** and **Repeat** buttons in the player bar (also accessible by clicking the Bluetooth battery pill). Click to switch the active Windows default audio output device instantly via native Win32 COM (`IMMDeviceEnumerator` + `IPolicyConfig`).
-- **Friends Activity (Plug & Play — Zero User Setup)**: Create a permanent one-time unique **`@nick`**, send friend invites (Accept / Decline / Cancel with notification dot), toggle privacy (*"Share what I'm listening to"*), view each friend's **live playback timestamp & mini progress bar**, and click any friend to **Listen Along** in real time (syncs track, seek position, and play/pause automatically) — powered by built-in Supabase cloud with Row Level Security (RLS).
+- **Friends Activity (Plug & Play — Zero User Setup)**: Create a unique **`@nick`** linked to your Pro license (enter your license after a reinstall or on a new PC and your nick and friends come right back), send friend invites (Accept / Decline / Cancel with notification dot), toggle privacy (*"Share what I'm listening to"*), view each friend's **live playback timestamp & mini progress bar**, and click any friend to **Listen Along** in real time (syncs track, seek position, and play/pause automatically) — powered by built-in Supabase cloud with Row Level Security (RLS).
 - **Sleep Timer**: Pause automatically after 15–120 minutes or at the end of the current track (**Settings → Sleep timer**).
 - **Remembers Your Window**: Size, position and maximized state are restored on the next launch.
 - **Native Discord Rich Presence (ON/OFF)**: Shows the track with album artwork and a progress bar. Pure Rust Windows named-pipe (`\\.\pipe\discord-ipc-0`) client with zero extra dependencies — built-in Discord integration, just toggle on/off anytime in Settings.
@@ -200,7 +200,7 @@ Thank you for your support!
 ### How to Activate YT Wave Pro
 1. Get a license key (one-time **\$2 USD** via **[Shopier](https://www.shopier.com/northwonder/54418032)** — 1 account / 1 device).
 2. Open **YT Wave Music → Settings → YT Wave Pro** *(or click the **Friends** icon in the top bar)*.
-3. Paste your license key and click **Activate**. Keys are verified securely online against Supabase and stay linked to your device.
+3. Paste your license key and click **Activate**. Keys are verified securely online against Supabase and stay linked to your device. Your `@nick` and friends are tied to the license, so entering it after a reinstall restores them automatically. A full license can be moved to a new PC once every 30 days.
 
 > **Important**: YT Wave Pro is a one-time fee strictly for optional independent companion features developed by the author (**Friends** cloud service and **Bluetooth** battery reader) — **not** for YouTube Music content, ad removal, or Google services. See [TERMS.md](TERMS.md) for full license & privacy terms.
 
