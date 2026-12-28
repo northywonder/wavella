@@ -73,6 +73,14 @@ Click the system tray icon (or press `Ctrl + Alt + Y`) to switch to the compact 
 
 ---
 
+## Bluetooth Headset Battery
+
+The device name and battery level appear in the top bar, the mini-player, and the tray tooltip. AirPods and Beats show separate left and right levels, plus the case when it is broadcast. Requires **YT Wave Pro**.
+
+![Top bar showing Mert's AirPods with left and right battery at 90%](docs/v170-battery.png)
+
+---
+
 ## Settings, Themes & Language
 
 Switch live between **Turkish (`TR`)** and **English (`EN`)** without restarting. Choose between **Wave**, **Green**, and **Orange** accent themes, toggle dynamic album-art ambient colors, configure the sleep timer, rebind global hotkeys, manage **Discord Rich Presence**, and activate **YT Wave Pro**.
