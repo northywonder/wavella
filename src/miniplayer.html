@@ -287,6 +287,14 @@
       fill: currentColor;
     }
 
+    /* The battery pill adds a third text row: tighten the rest so it never touches the seek bar */
+    body:not(.toast-mode) .card:has(.mini-bat.visible) { padding: 9px 16px; }
+    body:not(.toast-mode) .card:has(.mini-bat.visible) .title { line-height: 17px; }
+    body:not(.toast-mode) .card:has(.mini-bat.visible) .artist { line-height: 15px; margin-top: 1px; }
+    body:not(.toast-mode) .card:has(.mini-bat.visible) .mini-bat { display: flex; width: fit-content; height: 18px; }
+    body:not(.toast-mode) .card:has(.mini-bat.visible) .seek-area { gap: 3px; }
+    body:not(.toast-mode) .card:has(.mini-bat.visible) .times { line-height: 13px; }
+    body:not(.toast-mode) .card:has(.mini-bat.visible) .ctrl-btn.play { width: 36px; height: 36px; }
     /* Toast Mode: same window size, only large balanced album art + song info */
     body.toast-mode .seek-area,
     body.toast-mode .controls,
