@@ -38,6 +38,8 @@
 
 ![Wavella main window showing an album page](docs/v300-hero.png)
 
+<p align="center"><a href="https://northywonder.github.io/wavella/wavella-video.mp4"><b>&#9654; Watch the 23-second video</b></a> &middot; <a href="https://northywonder.github.io/wavella/">Website</a></p>
+
 ---
 
 ## Highlights
