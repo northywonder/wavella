@@ -130,7 +130,7 @@ No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 in
 
 ### How to Activate YT Wave Pro
 
-1. Purchase a one-time license key (**$2 USD** via **[Shopier](https://www.shopier.com/northwonder/54418032)** — 1 account / 1 device).
+1. Purchase a one-time license key (about **$2 USD**, charged as **100 TL** on **[Shopier](https://www.shopier.com/northwonder/54418032)** — 1 account / 1 device). The store page is in Turkish: **Hemen al** means *Buy now*.
 2. Open **YT Wave Music → Settings → YT Wave Pro** (or click the **Friends** icon in the top bar).
 3. Paste your key and click **Activate**. Your `@nick` and friends list are tied to the license and return when you enter it again after a reinstall. A license can be moved to a new PC once every 30 days.
 
@@ -289,4 +289,4 @@ This project is an independent, unofficial open-source project and is **not** af
 
 ### YT Wave Pro
 
-İsteğe bağlı ve tek seferlik **$2 USD** lisans ([Shopier](https://www.shopier.com/northwonder/54418032)), yalnızca geliştiricinin ek özelliklerini (**Arkadaşlar**, **Ortak Dinle**, **Bluetooth pil göstergesi** ve **uygulama içi otomatik güncelleyici**) açar. YouTube Music içeriği, reklam kaldırma veya Google hizmetleri için ücret alınmaz. Lisans, 30 günde bir yeni bir bilgisayara taşınabilir. Ayrıntılar için [TERMS.md](TERMS.md) ve [PRIVACY.md](PRIVACY.md) dosyalarına bakın.
+İsteğe bağlı ve tek seferlik **100 TL** (yaklaşık $2) lisans ([Shopier](https://www.shopier.com/northwonder/54418032)), yalnızca geliştiricinin ek özelliklerini (**Arkadaşlar**, **Ortak Dinle**, **Bluetooth pil göstergesi** ve **uygulama içi otomatik güncelleyici**) açar. YouTube Music içeriği, reklam kaldırma veya Google hizmetleri için ücret alınmaz. Lisans, 30 günde bir yeni bir bilgisayara taşınabilir. Ayrıntılar için [TERMS.md](TERMS.md) ve [PRIVACY.md](PRIVACY.md) dosyalarına bakın.
