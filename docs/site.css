@@ -1201,7 +1201,7 @@ main {
   }
 }
 
-/* Video card: a plain link, so nothing loads from YouTube until it is clicked. */
+/* Self-hosted video: nothing loads from YouTube, and the file loads only on play. */
 .video-card {
   position: relative;
   display: block;
@@ -1213,7 +1213,7 @@ main {
   box-shadow: var(--shadow-md);
 }
 
-.video-card img {
+.video-card video {
   display: block;
   width: 100%;
   height: auto;
@@ -1225,6 +1225,9 @@ main {
   bottom: 7%;
   transform: translateX(-50%);
   padding: 10px 20px;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
   border-radius: var(--radius-pill);
   background: var(--green);
   color: #08110b;
@@ -1232,7 +1235,17 @@ main {
   white-space: nowrap;
 }
 
-.video-card:hover .video-play {
+.video-play[hidden] {
+  display: none;
+}
+
+.video-link {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+.video-play:hover {
   background: var(--green-hover);
 }
 

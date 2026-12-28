@@ -30,6 +30,8 @@
       hero_img_alt: "Wavella main window displaying an album page and playback controls",
 
       vid_h2: "See it in 23 seconds.",
+      vid_play: "Play video",
+      vid_src: "wavella-video.mp4",
       vid_cta: "Watch on YouTube",
       vid_url: "https://youtu.be/vRxD-i703j8",
       vid_img: "video-en.jpg",
@@ -180,6 +182,8 @@
       hero_img_alt: "Wavella ana penceresinde albüm sayfası ve oynatma denetimleri",
 
       vid_h2: "23 saniyede Wavella.",
+      vid_play: "Videoyu oynat",
+      vid_src: "wavella-video-tr.mp4",
       vid_cta: "YouTube'da izle",
       vid_url: "https://youtu.be/saIwzrjXey8",
       vid_img: "video-tr.jpg",
@@ -355,12 +359,13 @@
       if (val !== "") el.setAttribute("alt", val);
     }
 
-    // Only these two attributes, with values from the fixed dictionary above.
-    ["href", "src"].forEach((attr) => {
+    // Only these attributes, with values from the fixed dictionary above.
+    // Unchanged values are skipped: setting src again would restart the video.
+    ["href", "src", "poster", "aria-label"].forEach((attr) => {
       const nodes = document.querySelectorAll("[data-i18n-" + attr + "]");
       for (let i = 0; i < nodes.length; i++) {
         const val = t(nodes[i].getAttribute("data-i18n-" + attr));
-        if (val !== "") nodes[i].setAttribute(attr, val);
+        if (val !== "" && nodes[i].getAttribute(attr) !== val) nodes[i].setAttribute(attr, val);
       }
     });
 
@@ -517,6 +522,27 @@
     }
 
     applyStaticI18n();
+
+    const video = document.getElementById("intro-video");
+    const playBtn = document.getElementById("video-play");
+    if (video && playBtn) {
+      // Cover = poster + one button. Without JS the native controls stay visible.
+      const showCover = (on) => {
+        playBtn.hidden = !on;
+        video.controls = !on;
+      };
+      const start = () => {
+        const started = video.play();
+        if (started) started.catch(() => {});
+        video.focus();
+      };
+      showCover(true);
+      playBtn.addEventListener("click", start);
+      video.addEventListener("click", () => { if (!video.controls) start(); });
+      video.addEventListener("play", () => showCover(false));
+      // The language switch swaps the file, so show the cover again.
+      video.addEventListener("emptied", () => showCover(true));
+    }
   }
 
   if (document.readyState === "loading") {
