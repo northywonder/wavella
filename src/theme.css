@@ -27,7 +27,7 @@ ytmusic-app-layout > #content,
 #browse-page {
   background-color: var(--bg-base) !important;
   color: var(--text-main) !important;
-  font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-family: "Segoe UI Variable", "Segoe UI", "Nirmala UI", "Yu Gothic UI", "Microsoft YaHei UI", -apple-system, BlinkMacSystemFont, sans-serif !important;
   -webkit-font-smoothing: antialiased !important;
 }
 
@@ -306,12 +306,13 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   display: none !important;
 }
 
-/* Subtle Update Available Pill — placed right to the left of Settings button */
+/* Subtle Update Available Pill — left of Friends button (or Settings gear) */
 #ytm-update-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  box-sizing: border-box;
+  height: 36px;
   padding: 0 12px;
   margin-right: 8px;
   border-radius: 999px;
@@ -352,7 +353,7 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   padding: 20px 22px;
   color: #f4f4f6;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-  font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+  font-family: "Segoe UI Variable", "Segoe UI", "Nirmala UI", "Yu Gothic UI", "Microsoft YaHei UI", sans-serif;
 }
 .ytm-update-msg {
   font-size: 13.5px;
@@ -422,7 +423,7 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   padding: 18px 22px 16px;
   color: #f4f4f6;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-  font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+  font-family: "Segoe UI Variable", "Segoe UI", "Nirmala UI", "Yu Gothic UI", "Microsoft YaHei UI", sans-serif;
 }
 .ytm-modal-grid {
   display: grid;
@@ -434,8 +435,8 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   min-width: 0;
 }
 .ytm-col-right {
-  border-left: 1px solid rgba(255, 255, 255, 0.07);
-  padding-left: 22px;
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.07);
+  padding-inline-start: 22px;
 }
 @media (max-width: 720px) {
   .ytm-modal-grid {
@@ -443,8 +444,8 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
     gap: 14px;
   }
   .ytm-col-right {
-    border-left: none;
-    padding-left: 0;
+    border-inline-start: none;
+    padding-inline-start: 0;
     border-top: 1px solid rgba(255, 255, 255, 0.07);
     padding-top: 12px;
   }
@@ -497,9 +498,11 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 30px;
+  box-sizing: border-box;
+  height: 36px;
   padding: 0 13px;
-  margin-right: 10px;
+  margin-inline-start: 12px;
+  margin-right: 8px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(24, 24, 30, 0.92);
@@ -591,7 +594,7 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   backdrop-filter: blur(18px);
   z-index: 10050;
   display: none;
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: "Segoe UI", "Nirmala UI", "Yu Gothic UI", "Microsoft YaHei UI", system-ui, sans-serif;
 }
 #ytm-audio-popover.open {
   display: block;
@@ -732,6 +735,8 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   font-family: "Consolas", "Segoe UI", monospace;
   font-size: 12px;
   letter-spacing: 0.4px;
+  direction: ltr;
+  text-align: left;
 }
 .ytm-pro-row .ytm-fr-btn {
   height: 32px;
@@ -761,6 +766,8 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   font-family: "Consolas", "Segoe UI", monospace;
   font-size: 12px;
   color: #d4d4d8;
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 .ytm-pro-rm-btn {
   background: rgba(255, 255, 255, 0.06);
@@ -881,7 +888,7 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   transition: transform 0.22s ease, visibility 0s linear 0.22s;
   color: #f4f4f6;
   overflow-y: auto;
-  font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Nirmala UI", "Yu Gothic UI", "Microsoft YaHei UI", sans-serif;
 }
 #ytm-friends-panel.open {
   transform: translateX(0);
@@ -987,6 +994,8 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   font-size: 12px;
   font-weight: 700;
   color: var(--accent-green);
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 .ytm-fr-track {
   font-size: 11.5px;
@@ -1028,6 +1037,8 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   flex-shrink: 0;
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 .ytm-fr-nick-row {
   display: flex;
@@ -1162,17 +1173,42 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
 }
 .ytm-select {
   flex-shrink: 0;
+  max-width: 190px;
   padding: 5px 8px;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: #1f1f27;
   color: #f4f4f6;
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Nirmala UI", "Yu Gothic UI", "Microsoft YaHei UI", sans-serif;
   font-size: 12px;
   cursor: pointer;
   outline: none;
 }
 .ytm-select:focus {
   border-color: var(--accent-green);
+}
+[dir="rtl"] .ytm-fr-nick,
+[dir="rtl"] .ytm-lt-nick,
+[dir="rtl"] .ytm-audio-item {
+  text-align: right;
+}
+[dir="rtl"] .ytm-switch input:checked + .ytm-slider::before {
+  transform: translateX(-18px);
+}
+[dir="rtl"] .ytm-slider::before {
+  left: auto;
+  right: 3px;
+}
+[dir="rtl"] .ytm-setting-label {
+  min-width: 0;
+}
+.ytm-setting-label {
+  min-width: 0;
+}
+.ytm-hk-row > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ytm-accent-group {
   display: flex;
@@ -1225,6 +1261,7 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
 }
 .ytm-hk-btn {
   min-width: 128px;
+  max-width: 210px;
   padding: 5px 10px;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -1234,6 +1271,11 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   font-weight: 600;
   cursor: pointer;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: ltr;
+  unicode-bidi: isolate;
   transition: all 0.14s ease;
 }
 .ytm-hk-btn:hover {

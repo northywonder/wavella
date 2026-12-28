@@ -1,6 +1,6 @@
 # Privacy Policy / Gizlilik ve Kişisel Verilerin Korunması Politikası
 
-*Last updated / Son güncelleme: 2026-12-28 (v3.0.0)*
+*Last updated / Son güncelleme: 2026-12-28 (v4.0.0)*
 
 ## English
 
@@ -10,7 +10,7 @@ This Privacy Policy explains how **Wavella** (formerly YT Wave Music, developed 
    - When you sign in to `https://music.youtube.com`, your session cookies and browser storage remain on your own computer inside `%LOCALAPPDATA%\ytm-desktop\webview`.
    - Wavella does not collect your Google password, email, or account credentials. The YouTube Music website itself communicates with Google under Google's own privacy policy.
 2. **Local Preferences**:
-   - Theme, language (defaults to Turkish on Turkish Windows systems and English everywhere else on first start), hotkey bindings, and window preferences are stored locally and are not uploaded.
+   - Theme, language (follows the Windows display language on first start), hotkey bindings, and window preferences are stored locally and are not uploaded.
 3. **Optional Pro License Verification & Free Trial (`Wavella Pro`)**:
    - If you activate a Pro license key, the **license key** (`YTW-...`) and a **device ID** (`dev-...`) are sent to our Supabase backend when you activate, at startup, and about once a day, to verify the license and enforce the device limit. In v3.0.0+, license data is no longer visible to other programs on the PC while it is being checked.
    - The device ID is created once on your PC as a hash of the computer name, Windows user name, and creation time. The computer name and user name themselves are not sent.
@@ -56,7 +56,7 @@ Bu metin, **NorthyWonder** tarafından geliştirilen **Wavella** masaüstü uygu
    - `https://music.youtube.com` hesabınıza giriş yaptığınızda oturum çerezleriniz ve tarayıcı verileriniz kendi bilgisayarınızda (`%LOCALAPPDATA%\ytm-desktop\webview`) tutulur.
    - Uygulama Google şifrenizi, e-posta adresinizi veya oturum bilgilerinizi toplamaz. YouTube Music sitesinin kendisi, Google'ın gizlilik politikası kapsamında Google ile iletişim kurar.
 2. **Yerel Ayarlar**:
-   - Tema, dil (ilk açılışta Türkçe Windows sistemlerde Türkçe, diğer tüm sistemlerde İngilizce), kısayol tuşları ve pencere tercihleri cihazınızda saklanır, sunucuya gönderilmez.
+   - Tema, dil (ilk açılışta Windows'un görüntü dili), kısayol tuşları ve pencere tercihleri cihazınızda saklanır, sunucuya gönderilmez.
 3. **İsteğe Bağlı Pro Lisans Doğrulaması ve Ücretsiz Deneme (`Wavella Pro`)**:
    - Pro lisans anahtarı etkinleştirdiğinizde **lisans anahtarı** (`YTW-...`) ve **cihaz kimliği** (`dev-...`); etkinleştirme sırasında, uygulama açılışında ve yaklaşık günde bir kez, lisansı doğrulamak ve cihaz sınırını uygulamak için Supabase sunucusuna gönderilir. v3.0.0 ve sonrasında lisans verileri doğrulama sırasında bilgisayardaki diğer programlara görünmez.
    - Cihaz kimliği, bilgisayar adı, Windows kullanıcı adı ve oluşturulma zamanından özet (hash) olarak bilgisayarınızda bir kez üretilir. Bilgisayar adınız ve kullanıcı adınız gönderilmez.

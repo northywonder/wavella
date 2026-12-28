@@ -94,9 +94,9 @@ The device name and battery level appear in the top bar, the mini-player, and th
 
 ## Settings, Themes & Language
 
-On first start, the app uses **Turkish** on Turkish Windows systems and **English** everywhere else. You can switch live between **Turkish (`TR`)** and **English (`EN`)** in Settings without restarting. Choose between **Wave**, **Green**, and **Orange** accent themes, toggle dynamic album-art ambient colors, configure the sleep timer, rebind global hotkeys, manage **Discord Rich Presence**, and activate **Wavella Pro**.
+The app speaks **12 languages**: English, Türkçe, Español, Português (Brasil), Français, Deutsch, Русский, العربية, हिन्दी, Bahasa Indonesia, 日本語, and 简体中文. On first start it follows your Windows display language (English if yours is not in the list), and you can change it any time in Settings without restarting. The translations are machine-made; corrections are welcome as an [issue](https://github.com/northywonder/wavella/issues). Choose between **Wave**, **Green**, and **Orange** accent themes, toggle dynamic album-art ambient colors, configure the sleep timer, rebind global hotkeys, manage **Discord Rich Presence**, and activate **Wavella Pro**.
 
-![Wavella settings panel with themes, language, hotkeys, and Pro options](docs/v300-settings.png)
+![Wavella settings panel with themes, language, hotkeys, and Pro options](docs/v400-settings.png)
 
 ---
 
@@ -122,7 +122,7 @@ Control playback and switch audio outputs without leaving your current window.
 No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 usually include the WebView2 Runtime; if it is missing, the app tells you on startup.
 
 1. Open the **[Latest Release](https://github.com/northywonder/wavella/releases/latest)** page on GitHub.
-2. Download **`Wavella.exe`** (`~1.4 MB`).
+2. Download **`Wavella.exe`** (`~1.5 MB`).
 3. Double-click **`Wavella.exe`** to launch. The app adds a Start menu shortcut, which Windows needs to show its name on the media card.
 
 > **Windows SmartScreen note**: Because the executable is open-source and unsigned, Windows may show a SmartScreen warning on first launch. Click **More info → Run anyway**.
@@ -182,7 +182,7 @@ Global hotkeys work even when the app is minimized to the tray or behind full-sc
 <details>
 <summary><strong>Full feature list & technical details</strong></summary>
 
-- **Portable binary**: Single `~1.4 MB` Windows executable (`Wavella.exe`) built with Rust, `tao`, and `wry` over WebView2. Tells you on startup if WebView2 Runtime is missing.
+- **Portable binary**: Single `~1.5 MB` Windows executable (`Wavella.exe`) built with Rust, `tao`, and `wry` over WebView2. Tells you on startup if WebView2 Runtime is missing.
 - **Appearance & audio**: Dark hybrid theme with **Wave**, **Green**, and **Orange** accents; optional inline animated equalizer; dynamic album-art ambient tint; optional Web Audio `DynamicsCompressorNode` volume leveler.
 - **Playback helpers**: Sleep timer (`15–120` minutes or end of track); optional auto-dismiss for the *"Still listening?"* prompt (off by default); remembers window size, position, and maximized state; optional start with Windows (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
 - **Mini-player & tray**: Docked in the bottom-right corner with draggable seek bar, like button, elapsed/remaining/total time, marquee titles, and rounded corners (`DWMWA_WINDOW_CORNER_PREFERENCE`). Tray click toggles between main window, mini-player, and tray. 3-second track popup uses `SW_SHOWNOACTIVATE` so it never steals focus.
@@ -313,13 +313,13 @@ This project is an independent, unofficial open-source project and is **not** af
 - **Arkadaşlar ve bildirim sayacı**: `@nick` ile arkadaşlarınızın ne dinlediğini görün; bekleyen arkadaşlık istekleri ve Ortak Dinle davetleri tek sayaçla gösterilir, pencere arka plandayken Windows bildirimi gelir.
 - **Bluetooth / AirPods pil göstergesi (Pro)**: Bağlı kulaklıkların pil yüzdesi (AirPods/Beats için `L` / `R` ve yayınlanıyorsa kutu pili dahil) üst çubukta, mini oynatıcıda ve tepsi ipucunda gösterilir.
 - **Windows entegrasyonu**: Sistem tepsisi, görev çubuğu düğmeleri, Windows medya kartı, küresel kısayollar, ses çıkış değiştirici ve isteğe bağlı Discord Rich Presence.
-- **Dil ve tema**: İlk açılışta Türkçe sistemlerde Türkçe, diğer tüm sistemlerde İngilizce açılır; **Ayarlar**'dan yeniden başlatmadan `TR` / `EN` ve `Wave` / `Yeşil` / `Turuncu` temaları değiştirilebilir.
+- **Dil ve tema**: 12 dil var. İlk açılışta Windows'un dilinde açılır (dil listede yoksa İngilizce); **Ayarlar**'dan yeniden başlatmadan dil ve `Wave` / `Yeşil` / `Turuncu` temaları değiştirilebilir.
 - **v3.0.0 iyileştirmeleri**: WebView2 eksikse uygulama bunu bildirir. Daha güvenli uygulama içi güncellemeler, daha az arka plan isteği ve lisans doğrulaması sırasında lisans verilerinin bilgisayardaki diğer programlara görünmemesi sağlanmıştır.
 
 ### Kurulum
 
 1. GitHub **[Son Sürüm](https://github.com/northywonder/wavella/releases/latest)** sayfasını açın.
-2. **`Wavella.exe`** (`~1.4 MB`) dosyasını indirin.
+2. **`Wavella.exe`** (`~1.5 MB`) dosyasını indirin.
 3. Dosyaya çift tıklayarak çalıştırın (kurulum gerekmez). WebView2 eksikse uygulama açılışta uyarır. Uygulama Başlat menüsüne bir kısayol ekler; Windows medya kartında adını gösterebilmek için buna ihtiyaç duyar.
 
 > **SmartScreen uyarısı**: Uygulama açık kaynaklı ve imzasız olduğu için Windows SmartScreen uyarı gösterebilir. **Daha fazla bilgi → Yine de çalıştır** seçeneğini kullanın.

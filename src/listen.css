@@ -170,6 +170,8 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 
 .ytm-lt-sub {
@@ -246,10 +248,10 @@
   border-radius: 12px;
   background: var(--bg-surface, #141419);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-left: 3px solid var(--accent-green, #1db954);
+  border-inline-start: 3px solid var(--accent-green, #1db954);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   color: var(--text-main, #f4f4f6);
-  font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Nirmala UI", "Yu Gothic UI", "Microsoft YaHei UI", sans-serif;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -350,6 +352,8 @@
   font-family: "Consolas", "Segoe UI", monospace;
   letter-spacing: 0.8px;
   text-transform: uppercase;
+  direction: ltr;
+  text-align: left;
 }
 
 .ytm-lt-join-code::placeholder {
@@ -407,6 +411,8 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 
 .ytm-lt-copy-btn {

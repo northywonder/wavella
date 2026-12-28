@@ -16,197 +16,21 @@
     vol_down: "Ctrl+Alt+Down",
   };
 
-  const I18N = {
-    tr: {
-      gearTitle: "Wavella Ayarları (Ctrl + ,)",
-      settingsTitleSub: "Ayarlar",
-      langLabel: "Dil / Language",
-      minTray: "Küçültünce sistem tepsisine gizle",
-      minTraySub: "Alta alındığında sağ alt bildirim alanına iner",
-      closeTray: "Kapatınca arka planda çalmaya devam et",
-      closeTraySub: "X tuşu uygulamayı kapatmak yerine tepsiye gizler",
-      notify: "Şarkı değişince 3 sn bildirim göster",
-      notifySub: "Arka plandayken sağ altta kısa önizleme açılır",
-      eq: "Canlı ekolayzer",
-      eqSub: "Oynatıcıda şarkı adının yanında gösterilir",
-      accentTitle: "Vurgu Teması",
-      accentWave: "Wave",
-      accentGreen: "Yeşil",
-      accentOrange: "Turuncu",
-      hkTitle: "Global Kısayollar",
-      hkSub: "Tıkla → Tuşa Bas → Kaydet",
-      hkPlayPause: "Oynat / Duraklat",
-      hkNext: "Sonraki Şarkı",
-      hkPrev: "Önceki Şarkı",
-      hkMute: "Sessiz",
-      hkMini: "Mini Oynatıcı Aç/Kapat",
-      hkVolUp: "Sesi Aç",
-      hkVolDown: "Sesi Kıs",
-      hkUnbound: "Atanmadı",
-      hkPressKey: "Tuşa basın…",
-      hkSave: "Kısayolları Kaydet",
-      hkReset: "Sıfırla",
-      hkSaved: "Kaydedildi ✓ (Tepsideyken de çalışır)",
-      hkResetDone: "Varsayılana sıfırlandı ✓",
-      updateBadge: "Güncelleme mevcut",
-      updateTitle: "Güncelleme Mevcut",
-      updateConfirm: "Yeni sürüm ({v}) mevcut. Şimdi güncellemek istediğinizden emin misiniz?",
-      updateYes: "Evet, Güncelle",
-      updateCancel: "Vazgeç",
-      updateDownloading: "İndiriliyor… Uygulama otomatik yeniden başlatılacak.",
-      updateFailed: "Güncelleme indirilemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.",
-      sleepTimer: "Uyku zamanlayıcısı",
-      sleepTimerSub: "Süre dolunca müziği duraklatır",
-      sleepOff: "Kapalı",
-      sleepMin: "{n} dakika",
-      sleepEnd: "Şarkı bitince",
-      sleepLeft: "Kalan süre: {t}",
-      sleepEndActive: "Bu şarkı bitince duracak",
-      hkNeedMod: "Ctrl, Alt, Shift veya Win ile birlikte basın",
-      ambient: "Dinamik albüm kapağı rengi",
-      ambientSub: "Arka plan ve mini oynatıcı kapak rengine uyar",
-      autoConfirm: "\"Hâlâ dinliyor musunuz?\" otomatik geç",
-      autoConfirmSub: "Uzun listelerde duraklatma uyarısını kapatır",
-      startWin: "Windows açılışında başlat",
-      startWinSub: "Bilgisayar açıldığında otomatik başlar",
-      compressor: "Ses dengeleyici",
-      compressorSub: "Çok yüksek ve kısık şarkıları dengeler",
-      checkUpd: "Güncelleme Kontrol Et",
-      updChecking: "Kontrol ediliyor…",
-      updLatest: "Güncelsiniz ✓",
-      updErr: "Kontrol edilemedi",
-      proFeature: "PRO Özellik 🔒",
-      audioBtnTitle: "Ses Çıkış Cihazı",
-      audioPopTitle: "Ses Çıkışı",
-      closeLabel: "Kapat",
-      discordRpc: "Discord Rich Presence",
-      discordRpcSub: "Dinlediğin şarkıyı Discord profilinde göster",
-      friendsBtnTitle: "Arkadaşlar (Canlı Dinleme)",
-      frTitle: "Arkadaşlar",
-      frNickLabel: "Benzersiz Kullanıcı Adın (@nick)",
-      frNickSave: "Kaydet",
-      frAddLabel: "Arkadaş Ekle (@nick)",
-      frAddBtn: "İstek Gönder",
-      frShare: "Dinlediğimi arkadaşlarla paylaş",
-      frPending: "Bekleyen İstekler",
-      frList: "Şimdi Dinleyenler",
-      frAccept: "Kabul",
-      frDecline: "Red",
-      frSent: "Davet gönderildi",
-      frCancel: "İptal",
-      frRemove: "Arkadaşlıktan çıkar",
-      frRemoveSure: "Sil?",
-      frWaitingForYou: "bekleyen davet",
-      frNotifyRequest: "sana arkadaşlık isteği gönderdi",
-      frNotifyListen: "seni ortak dinlemeye davet ediyor",
-      frWaiting: "Onay bekleniyor…",
-      frNeedServer: "Bir @nick belirleyin. Pro lisansınıza bağlanır; format atsanız bile lisansı girince geri gelir.",
-      frNickTaken: "alınmış, başka bir nick deneyin.",
-      frAddFailed: "bulunamadı ya da zaten ekli.",
-      frPlayTrack: "Bu şarkıyı aç",
-      frNickRules: "3-24 karakter: a-z, 0-9 ve _ (Türkçe harf olmaz).",
-      frNickNoLicense: "Pro lisansı bu cihazda doğrulanamadı.",
-      frEmpty: "Henüz ekli arkadaş yok.",
-      frOffline: "Çevrimdışı",
-      frPaused: "Duraklatıldı",
-    },
-    en: {
-      gearTitle: "Wavella Settings (Ctrl + ,)",
-      settingsTitleSub: "Settings",
-      langLabel: "Language / Dil",
-      minTray: "Minimize to system tray",
-      minTraySub: "Minimizing sends the app to the notification area",
-      closeTray: "Keep playing in background on close",
-      closeTraySub: "Clicking X hides to tray instead of quitting",
-      notify: "Show 3s track-change notification",
-      notifySub: "Brief preview appears in the bottom-right corner",
-      eq: "Live equalizer",
-      eqSub: "Shown next to the track title in the player bar",
-      accentTitle: "Accent Theme",
-      accentWave: "Wave",
-      accentGreen: "Green",
-      accentOrange: "Orange",
-      hkTitle: "Global Hotkeys",
-      hkSub: "Click → Press Key → Save",
-      hkPlayPause: "Play / Pause",
-      hkNext: "Next Track",
-      hkPrev: "Previous Track",
-      hkMute: "Mute",
-      hkMini: "Toggle Mini-Player",
-      hkVolUp: "Volume Up",
-      hkVolDown: "Volume Down",
-      hkUnbound: "Unbound",
-      hkPressKey: "Press a key…",
-      hkSave: "Save Hotkeys",
-      hkReset: "Reset",
-      hkSaved: "Saved ✓ (Works in tray too)",
-      hkResetDone: "Reset to defaults ✓",
-      updateBadge: "Update available",
-      updateTitle: "Update Available",
-      updateConfirm: "A new version ({v}) is available. Are you sure you want to update now?",
-      updateYes: "Yes, Update",
-      updateCancel: "Cancel",
-      updateDownloading: "Downloading… The app will restart automatically.",
-      updateFailed: "The update could not be downloaded. Check your connection and try again.",
-      sleepTimer: "Sleep timer",
-      sleepTimerSub: "Pauses the music when time is up",
-      sleepOff: "Off",
-      sleepMin: "{n} minutes",
-      sleepEnd: "End of track",
-      sleepLeft: "Time left: {t}",
-      sleepEndActive: "Stops when this track ends",
-      hkNeedMod: "Combine it with Ctrl, Alt, Shift or Win",
-      ambient: "Dynamic album-art ambient color",
-      ambientSub: "Subtly tints background & mini-player to match artwork",
-      autoConfirm: "Auto-dismiss \"Still listening?\" prompt",
-      autoConfirmSub: "Prevents playback from pausing during long sessions",
-      startWin: "Start with Windows",
-      startWinSub: "Launch automatically on system sign-in",
-      compressor: "Audio compressor",
-      compressorSub: "Smooths out loud peaks and quiet tracks",
-      checkUpd: "Check for Updates",
-      updChecking: "Checking…",
-      updLatest: "Up to date ✓",
-      updErr: "Check failed",
-      proFeature: "PRO Feature 🔒",
-      audioBtnTitle: "Audio Output Device",
-      audioPopTitle: "Audio Output",
-      closeLabel: "Close",
-      discordRpc: "Discord Rich Presence",
-      discordRpcSub: "Show your current track on your Discord profile",
-      friendsBtnTitle: "Friends (Live Activity)",
-      frTitle: "Friends",
-      frNickLabel: "Your Unique Handle (@nick)",
-      frNickSave: "Save",
-      frAddLabel: "Add Friend (@nick)",
-      frAddBtn: "Send Request",
-      frShare: "Share what I'm listening to",
-      frPending: "Pending Requests",
-      frList: "Listening Now",
-      frAccept: "Accept",
-      frDecline: "Decline",
-      frSent: "Invite sent",
-      frCancel: "Cancel",
-      frRemove: "Remove friend",
-      frRemoveSure: "Remove?",
-      frWaitingForYou: "waiting for you",
-      frNotifyRequest: "sent you a friend request",
-      frNotifyListen: "invited you to listen together",
-      frWaiting: "Waiting for approval…",
-      frNeedServer: "Choose a @nick. It is linked to your Pro license and comes back when you enter the license on a new PC.",
-      frNickTaken: "is taken, please try another one.",
-      frAddFailed: "was not found or is already added.",
-      frPlayTrack: "Play this track",
-      frNickRules: "3-24 characters: a-z, 0-9 and _",
-      frNickNoLicense: "The Pro license could not be verified on this device.",
-      frEmpty: "No friends added yet.",
-      frOffline: "Offline",
-      frPaused: "Paused",
-    },
-  };
-
+  const i18n = () => window.__ytmI18n;
+  function normLang(lang) {
+    const mod = i18n();
+    return mod ? mod.normalize(lang) : "en";
+  }
+  function langDir(lang) {
+    const mod = i18n();
+    return mod ? mod.dir(lang) : "ltr";
+  }
   function getT(lang) {
-    return I18N[lang === "en" ? "en" : "tr"];
+    const mod = i18n();
+    const en = (mod && mod.strings && mod.strings.en) || {};
+    if (!mod || !mod.strings) return en;
+    const code = normLang(lang);
+    return code === "en" ? en : Object.assign({}, en, mod.strings[code]);
   }
 
   const defaultSettings = {
@@ -225,15 +49,16 @@
     supabase_url: "",
     supabase_anon_key: "",
     accent: "wave",
-    lang: "tr",
+    lang: "en",
     hotkeys: { ...defaultHotkeys },
   };
 
   function detectDefaultLang() {
     try {
       const fromWindows = "__DEFAULT_LANG__"; // filled in by the app
-      if (fromWindows === "tr" || fromWindows === "en") return fromWindows;
-      return String(navigator.language || "").toLowerCase().startsWith("tr") ? "tr" : "en";
+      const mod = i18n();
+      if (mod && mod.langs.some((l) => l.code === fromWindows)) return fromWindows;
+      return normLang(navigator.language);
     } catch (_) {
       return "en";
     }
@@ -247,6 +72,7 @@
         return {
           ...defaultSettings,
           ...parsed,
+          lang: parsed.lang ? normLang(parsed.lang) : detectDefaultLang(),
           hotkeys: { ...defaultHotkeys, ...(parsed.hotkeys || {}) },
         };
       }
@@ -274,21 +100,11 @@
   }
 
   function displayKeyCombo(combo, lang) {
-    if (!combo) return getT(lang).hkUnbound;
-    if (lang === "en") return combo;
-    const trMap = {
-      Space: "Boşluk",
-      Right: "Sağ Ok",
-      Left: "Sol Ok",
-      Up: "Yukarı Ok",
-      Down: "Aşağı Ok",
-      Delete: "Sil",
-      Backspace: "Geri Sil",
-      Enter: "Giriş",
-    };
+    const t = getT(lang);
+    if (!combo) return t.hkUnbound;
     return combo
       .split("+")
-      .map((part) => trMap[part] || part)
+      .map((part) => t["hkKey_" + part] || part)
       .join("+");
   }
 
@@ -341,7 +157,7 @@
             start_with_windows: Boolean(s.start_with_windows),
             discord_rpc: Boolean(s.discord_rpc),
             accent: s.accent || "wave",
-            lang: s.lang === "en" ? "en" : "tr",
+            lang: normLang(s.lang),
           })
         );
       }
@@ -414,7 +230,7 @@
     try {
       if (!document.body || document.getElementById("ytm-settings-overlay")) return;
 
-      const initialLang = loadSettings().lang || "tr";
+      const initialLang = loadSettings().lang || "en";
       const t0 = getT(initialLang);
 
       let btn = document.getElementById("ytm-settings-btn");
@@ -538,9 +354,10 @@
         }, 3500);
       };
 
-      const langTrBtn = el("button", { class: "ytm-accent-btn", "data-lang": "tr", text: "Türkçe" });
-      const langEnBtn = el("button", { class: "ytm-accent-btn", "data-lang": "en", text: "English" });
-      const langBtns = [langTrBtn, langEnBtn];
+      const langSelect = el("select", { class: "ytm-select", id: "ytm-opt-lang" });
+      for (const l of (i18n() ? i18n().langs : [{ code: "en", name: "English" }])) {
+        langSelect.appendChild(el("option", { value: l.code, text: l.name }));
+      }
 
       const accentWave = el("button", { class: "ytm-accent-btn", "data-accent": "wave", text: t0.accentWave });
       const accentGreen = el("button", { class: "ytm-accent-btn", "data-accent": "green", text: t0.accentGreen });
@@ -686,14 +503,16 @@
       const modalTitleBrand = el("span", { class: "ytm-title-brand", text: "Wavella" });
       const modalTitleAccent = el("span", { class: "ytm-title-bar" });
       const modalTitleSub = el("span", { class: "ytm-title-sub", text: t0.settingsTitleSub });
-      const langTitleNode = el("div", { style: "font-size: 13px; font-weight: 600;", text: t0.langLabel });
+      const langTitleNode = el("span", { text: t0.langLabel });
       const accentTitleNode = el("div", { style: "font-size: 13px; font-weight: 600;", text: t0.accentTitle });
 
+      const langRow = el("div", { class: "ytm-setting-row" }, [
+        el("div", { class: "ytm-setting-label" }, [langTitleNode]),
+        langSelect,
+      ]);
+
       const leftCol = el("div", { class: "ytm-col" }, [
-        el("div", { style: "padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.06);" }, [
-          langTitleNode,
-          el("div", { class: "ytm-accent-group" }, langBtns),
-        ]),
+        langRow,
         minTrayObj.row,
         closeTrayObj.row,
         notifyObj.row,
@@ -765,6 +584,14 @@
 
       const applyModalLanguage = (lang) => {
         const t = getT(lang);
+        const dir = langDir(lang);
+        modal.setAttribute("dir", dir);
+        const updModal = document.getElementById("ytm-update-modal");
+        if (updModal) updModal.setAttribute("dir", dir);
+        const fPanelEl = document.getElementById("ytm-friends-panel");
+        if (fPanelEl) fPanelEl.setAttribute("dir", dir);
+        const aPopEl = document.getElementById("ytm-audio-popover");
+        if (aPopEl) aPopEl.setAttribute("dir", dir);
         btn.title = t.gearTitle;
         btn.setAttribute("aria-label", t.gearTitle);
         closeBtn.title = t.closeLabel;
@@ -822,25 +649,25 @@
         compObj.input.checked = Boolean(s.audio_compressor);
         startWinObj.input.checked = Boolean(s.start_with_windows);
         discordObj.input.checked = Boolean(s.discord_rpc);
-        langBtns.forEach((b) =>
-          b.classList.toggle("active", b.getAttribute("data-lang") === (s.lang || "tr"))
-        );
+        langSelect.value = normLang(s.lang);
         accentBtns.forEach((b) =>
           b.classList.toggle("active", b.getAttribute("data-accent") === s.accent)
         );
         draftHotkeys = { ...s.hotkeys };
         recordingKey = null;
         hkDefs.forEach((d) => hkButtons[d.key].classList.remove("recording"));
-        applyModalLanguage(s.lang || "tr");
+        applyModalLanguage(normLang(s.lang));
       };
 
-      langBtns.forEach((b) => {
-        b.addEventListener("click", () => {
-          const cur = loadSettings();
-          cur.lang = b.getAttribute("data-lang") || "tr";
-          saveSettings(cur);
-          syncModalControls();
-        });
+      const selectLang = (lang) => {
+        const cur = loadSettings();
+        cur.lang = normLang(lang);
+        saveSettings(cur);
+        syncModalControls();
+      };
+
+      langSelect.addEventListener("change", () => {
+        selectLang(langSelect.value);
       });
 
       const commit = () => {
@@ -886,7 +713,14 @@
 
       btn.addEventListener("click", () => window.__ytmOpenSettings());
 
-      // In-app Update Badge (shown to the left of Settings gear when a newer release exists)
+      function insertBeforeIfNeeded(parent, node, ref) {
+        if (!parent || !node || !ref || ref.parentElement !== parent) return;
+        if (node.parentElement !== parent || node.nextElementSibling !== ref) {
+          parent.insertBefore(node, ref);
+        }
+      }
+
+      // In-app Update Badge (shown left of Friends, or Settings gear if absent)
       let pendingVersion = "";
       function ensureUpdateUI() {
         if (!pendingVersion) return;
@@ -911,17 +745,17 @@
           ubtn.textContent = t.updateBadge;
         }
         const nr = document.querySelector("ytmusic-nav-bar .right-content");
+        const fb = document.getElementById("ytm-friends-btn");
         const gb = document.getElementById("ytm-settings-btn");
-        if (nr && gb && gb.parentElement === nr && ubtn.parentElement !== nr) {
-          nr.insertBefore(ubtn, gb);
-        }
+        const ref = (fb && fb.parentElement === nr) ? fb : (gb && gb.parentElement === nr ? gb : null);
+        insertBeforeIfNeeded(nr, ubtn, ref);
 
         if (!document.getElementById("ytm-update-overlay")) {
           const yesBtn = el("button", { id: "ytm-upd-yes", class: "ytm-hk-save", text: t.updateYes });
           const cancelBtn = el("button", { id: "ytm-upd-cancel", class: "ytm-hk-reset", text: t.updateCancel });
           const msgEl = el("div", { class: "ytm-update-msg", text: t.updateConfirm.replace("{v}", pendingVersion) });
           const uOverlay = el("div", { id: "ytm-update-overlay" }, [
-            el("div", { id: "ytm-update-modal" }, [
+            el("div", { id: "ytm-update-modal", dir: langDir(loadSettings().lang) }, [
               el("div", { class: "ytm-modal-title", text: t.updateTitle }),
               msgEl,
               el("div", { class: "ytm-update-actions" }, [yesBtn, cancelBtn]),
@@ -1007,55 +841,32 @@
       }
 
       function proText(lang) {
-        return lang === "en"
-          ? {
-              free: "Free",
-              active: "PRO Active ✓",
-              freeNote: "Free: join a friend's Listen Together room with a code — no Pro, trial or account needed.",
-              desc: "One-time $2 — Unlocks Friends, Listen Together hosting, Bluetooth Battery & One-Click Auto-Update.",
-              trialBtn: "Try Pro free for 30 days",
-              trialNote: "The trial needs no card and no account, and it ends by itself.",
-              trialPill: (d) => "Trial: " + d + (d === 1 ? " day left" : " days left"),
-              trialOver: "Trial ended",
-              trialStarting: "Starting your trial…",
-              trialStarted: "Your 30-day Pro trial is on ✓",
-              trialEnded: "Your free trial has ended. A one-time license turns Pro back on and keeps your @nick and friends.",
-              trialUsed: "The free trial was already used on this PC.",
-              trialUnavailable: "The trial could not be started right now. Please try again later.",
-              activate: "Activate",
-              remove: "Remove",
-              errEmpty: "Please enter a license key.",
-              errNotFound: "Invalid license key.",
-              errRevoked: "This license key has been revoked.",
-              errMax: "This key is in use on another device. It can move to a new device once every 30 days.",
-              errNet: "Connection error. Please try again.",
-              ok: "Pro unlocked ✓",
-              buyBtn: "Get Pro License Key (Shopier) ↗",
-            }
-          : {
-              free: "Ücretsiz",
-              active: "PRO Aktif ✓",
-              freeNote: "Ücretsiz: arkadaşının Ortak Dinle odasına kodla katıl — Pro, deneme veya hesap gerekmez.",
-              desc: "Tek seferlik $2 — Arkadaşlar, Ortak Dinle oda kurma, Bluetooth Şarj ve Otomatik Güncellemeyi açar.",
-              trialBtn: "Pro'yu 30 gün ücretsiz dene",
-              trialNote: "Deneme için kart ve hesap gerekmez, süresi dolunca kendiliğinden biter.",
-              trialPill: (d) => "Deneme: " + d + " gün kaldı",
-              trialOver: "Deneme bitti",
-              trialStarting: "Denemeniz başlatılıyor…",
-              trialStarted: "30 günlük Pro denemeniz başladı ✓",
-              trialEnded: "Ücretsiz denemeniz bitti. Tek seferlik lisansla Pro geri açılır, @nick ve arkadaşlarınız korunur.",
-              trialUsed: "Ücretsiz deneme bu bilgisayarda daha önce kullanılmış.",
-              trialUnavailable: "Deneme şu an başlatılamadı. Lütfen daha sonra tekrar deneyin.",
-              activate: "Aktif Et",
-              remove: "Kaldır",
-              errEmpty: "Lütfen bir lisans anahtarı girin.",
-              errNotFound: "Geçersiz lisans anahtarı.",
-              errRevoked: "Bu lisans anahtarı iptal edilmiş.",
-              errMax: "Bu anahtar başka bir cihazda kullanılıyor. Yeni cihaza 30 günde bir taşınabilir.",
-              errNet: "Bağlantı hatası. Tekrar deneyin.",
-              ok: "Pro aktif edildi ✓",
-              buyBtn: "Pro Lisans Anahtarı Al (Shopier) ↗",
-            };
+        const t = getT(lang);
+        return {
+          free: t.proFree,
+          active: t.proActive,
+          freeNote: t.proFreeNote,
+          desc: t.proDesc,
+          trialBtn: t.proTrialBtn,
+          trialNote: t.proTrialNote,
+          trialPill: (d) => (d === 1 ? t.proTrialPillOne : t.proTrialPillMany).replace("{d}", d),
+          trialOver: t.proTrialOver,
+          trialStarting: t.proTrialStarting,
+          trialStarted: t.proTrialStarted,
+          trialEnded: t.proTrialEnded,
+          trialUsed: t.proTrialUsed,
+          trialUnavailable: t.proTrialUnavailable,
+          activate: t.proActivate,
+          remove: t.proRemove,
+          verifying: t.proVerifying,
+          errEmpty: t.proErrEmpty,
+          errNotFound: t.proErrNotFound,
+          errRevoked: t.proErrRevoked,
+          errMax: t.proErrMax,
+          errNet: t.proErrNet,
+          ok: t.proOk,
+          buyBtn: t.proBuyBtn,
+        };
       }
 
       function activateProKey(rawKey, msgEl) {
@@ -1068,7 +879,7 @@
         }
         if (activeProMsgEl) {
           activeProMsgEl.className = "ytm-pro-msg";
-          activeProMsgEl.textContent = loadSettings().lang === "en" ? "Verifying…" : "Doğrulanıyor…";
+          activeProMsgEl.textContent = pt.verifying;
         }
         if (window.ipc && window.ipc.postMessage) {
           window.ipc.postMessage(JSON.stringify({ type: "pro_activate", key }));
@@ -1151,7 +962,7 @@
         if (lang === shownLang) return;
         // Old messages would stay in the previous language
         shownLang = lang;
-        document.querySelectorAll(".ytm-pro-msg, #ytm-friends-panel .ytm-fr-status").forEach((n) => { n.textContent = ""; });
+        document.querySelectorAll(".ytm-pro-msg, .ytm-hk-saved, #ytm-friends-panel .ytm-fr-status").forEach((n) => { n.textContent = ""; });
       });
       proActBtn.addEventListener("click", () => activateProKey(proKeyInput.value, proMsg));
       proBuyBtn.addEventListener("click", openShopier);
@@ -1175,7 +986,7 @@
         ]);
         const nr = document.querySelector("ytmusic-nav-bar .right-content");
         const gb = document.getElementById("ytm-settings-btn");
-        if (nr && gb && gb.parentElement === nr) nr.insertBefore(fBtn, gb);
+        insertBeforeIfNeeded(nr, fBtn, gb);
 
         const fClose = el("button", {
           class: "ytm-modal-close",
@@ -1210,7 +1021,7 @@
           if (nick) {
             nickFormRow.style.display = "none";
             nickBadge.textContent = "";
-            nickBadge.appendChild(document.createTextNode("@" + nick));
+            nickBadge.appendChild(el("bdi", { dir: "ltr", text: "@" + nick }));
             const chk = el("span", {
               text: "✓",
               style: "background:var(--accent-grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;",
@@ -1225,7 +1036,7 @@
         renderNickLock(sInit.friend_nick || "");
 
         const frLockInput = el("input", { class: "ytm-input", placeholder: "YTW-XXXX-XXXX-XXXX" });
-        const frLockBtn = el("button", { class: "ytm-fr-btn", type: "button", text: "Aktif Et" });
+        const frLockBtn = el("button", { class: "ytm-fr-btn", type: "button", text: proText(sInit.lang).activate });
         const frLockBuyBtn = el("button", { class: "ytm-pro-buy-btn", type: "button", text: "" });
         const frLockTrialBtn = el("button", { class: "ytm-pro-trial-btn", type: "button", text: "" });
         const frLockFree = el("div", { class: "ytm-pro-free-note", text: "" });
@@ -1260,7 +1071,7 @@
           listEl,
         ]);
 
-        const fPanel = el("div", { id: "ytm-friends-panel" }, [
+        const fPanel = el("div", { id: "ytm-friends-panel", dir: langDir(sInit.lang) }, [
           el("div", { class: "ytm-fr-head" }, [fTitle, fClose]),
           frLockCard,
           frNickCard,
@@ -1906,9 +1717,7 @@
         window.__ytmRefreshFriendsBtn = () => {
           const nr2 = document.querySelector("ytmusic-nav-bar .right-content");
           const gb2 = document.getElementById("ytm-settings-btn");
-          if (nr2 && gb2 && gb2.parentElement === nr2 && fBtn.parentElement !== nr2) {
-            nr2.insertBefore(fBtn, gb2);
-          }
+          insertBeforeIfNeeded(nr2, fBtn, gb2);
         };
       }
 
@@ -1919,9 +1728,15 @@
           bDot,
           el("span", { id: "ytm-battery-pct", text: "" }),
         ]);
-        const nr = document.querySelector("ytmusic-nav-bar .right-content");
-        const fb = document.getElementById("ytm-friends-btn");
-        if (nr && fb && fb.parentElement === nr) nr.insertBefore(bPill, fb);
+        const placeBattery = () => {
+          const nr2 = document.querySelector("ytmusic-nav-bar .right-content");
+          const ub2 = document.getElementById("ytm-update-btn");
+          const fb2 = document.getElementById("ytm-friends-btn");
+          const ref = (ub2 && ub2.parentElement === nr2) ? ub2 : (fb2 && fb2.parentElement === nr2 ? fb2 : null);
+          insertBeforeIfNeeded(nr2, bPill, ref);
+        };
+        window.__ytmRefreshBatteryPill = placeBattery;
+        placeBattery();
 
         let lastBatTooltip = "";
         let lastBatLabel = "";
@@ -1936,11 +1751,7 @@
           const pctEl = bPill.querySelector("#ytm-battery-pct");
           if (pctEl) pctEl.textContent = lastBatLabel || (lastBatPct + "%");
           bPill.title = lastBatTooltip || (lastBatPct + "%");
-          const nr2 = document.querySelector("ytmusic-nav-bar .right-content");
-          const fb2 = document.getElementById("ytm-friends-btn");
-          if (nr2 && fb2 && fb2.parentElement === nr2 && bPill.parentElement !== nr2) {
-            nr2.insertBefore(bPill, fb2);
-          }
+          placeBattery();
         }
         window.__ytmSetBattery = (tooltip, label, pct) => {
           lastBatTooltip = tooltip || "";
@@ -1996,7 +1807,7 @@
           title: t0.audioBtnTitle,
           "aria-label": t0.audioBtnTitle,
         }, [icon]);
-        const pop = el("div", { id: "ytm-audio-popover" });
+        const pop = el("div", { id: "ytm-audio-popover", dir: langDir(initialLang) });
         const popHdr = el("div", { class: "ytm-audio-hdr", text: t0.audioPopTitle });
         const popList = el("div", { id: "ytm-audio-list" });
         pop.appendChild(popHdr);
@@ -2048,7 +1859,7 @@
         let popOpen = false;
 
         function getLangSafe() {
-          return loadSettings().lang === "en" ? "en" : "tr";
+          return normLang(loadSettings().lang);
         }
 
         function closeAudioPop() {
@@ -2434,8 +2245,9 @@
         gearBtn.classList.remove("ytm-floating-fallback");
         navRight.insertBefore(gearBtn, navRight.firstChild);
       }
-      if (window.__ytmRefreshUpdateUI) window.__ytmRefreshUpdateUI();
       if (window.__ytmRefreshFriendsBtn) window.__ytmRefreshFriendsBtn();
+      if (window.__ytmRefreshUpdateUI) window.__ytmRefreshUpdateUI();
+      if (window.__ytmRefreshBatteryPill) window.__ytmRefreshBatteryPill();
       if (window.__ytmRefreshAudioBtn) window.__ytmRefreshAudioBtn();
 
       const state = getMediaState();
@@ -2506,7 +2318,7 @@
   }
   window.__ytmPlayback = playback;
   window.__ytmMediaState = getMediaState;
-  window.__ytmLang = () => (loadSettings().lang === "en" ? "en" : "tr");
+  window.__ytmLang = () => normLang(loadSettings().lang);
 
   function adjustVolume(delta) {
     try {

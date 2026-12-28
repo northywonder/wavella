@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr" data-accent="wave">
+<html lang="en" data-accent="wave">
 <head>
   <meta charset="UTF-8" />
   <style>
@@ -42,7 +42,7 @@
       height: 100%;
       background: #0e0e13;
       color: #f4f4f6;
-      font-family: "Segoe UI Variable Text", "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+      font-family: "Segoe UI Variable Text", "Segoe UI", "Nirmala UI", "Yu Gothic UI", "Microsoft YaHei UI", "Inter", system-ui, -apple-system, sans-serif;
       font-weight: 400;
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
@@ -85,6 +85,11 @@
       flex: 1;
       min-width: 0;
       cursor: pointer;
+    }
+    .meta[dir="rtl"] .title,
+    .meta[dir="rtl"] .artist,
+    .meta[dir="rtl"] .now-label {
+      text-align: right;
     }
     .title {
       font-size: 14px;
@@ -344,16 +349,16 @@
 <body>
   <div class="card">
     <div class="top">
-      <div class="art-wrap" id="open-main" title="Pencereyi aç">
+      <div class="art-wrap" id="open-main" title="Open window">
         <img id="art" src="" alt="" />
       </div>
-      <div class="meta" id="open-main-meta" title="Pencereyi aç">
+      <div class="meta" id="open-main-meta" title="Open window">
         <div class="now-label">Şimdi Çalıyor</div>
         <div class="title" id="title"><span class="title-inner" id="title-inner">Wavella</span></div>
         <div class="artist" id="artist">Şarkı bekleniyor…</div>
         <div class="mini-bat" id="mini-bat"><span class="mini-bat-dot"></span><span id="mini-bat-pct"></span></div>
       </div>
-      <button class="close-btn" id="hide-btn" title="Gizle">
+      <button class="close-btn" id="hide-btn" title="Hide">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
           <path d="M18 6L6 18M6 6l12 12"/>
         </svg>
@@ -361,7 +366,7 @@
     </div>
 
     <div class="seek-area">
-      <div class="seek-track" id="seek-track" title="Konuma atlamak için tıklayın">
+      <div class="seek-track" id="seek-track" title="Click to seek">
         <div class="seek-fill" id="seek-fill"></div>
       </div>
       <div class="times">
@@ -371,12 +376,12 @@
     </div>
 
     <div class="controls">
-      <button class="ctrl-btn" id="prev-btn" title="Önceki">
+      <button class="ctrl-btn" id="prev-btn" title="Previous">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
           <path d="M6 5h2v14H6V5zm3.5 7l9.5 6V6l-9.5 6z"/>
         </svg>
       </button>
-      <button class="ctrl-btn play" id="play-btn" title="Oynat / Duraklat">
+      <button class="ctrl-btn play" id="play-btn" title="Play / Pause">
         <svg id="play-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
           <path d="M8 5v14l11-7z"/>
         </svg>
@@ -384,12 +389,12 @@
           <path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"/>
         </svg>
       </button>
-      <button class="ctrl-btn" id="next-btn" title="Sonraki">
+      <button class="ctrl-btn" id="next-btn" title="Next">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
           <path d="M16 5h2v14h-2V5zM5 18l9.5-6L5 6v12z"/>
         </svg>
       </button>
-      <button class="ctrl-btn like" id="like-btn" title="Beğen" aria-pressed="false">
+      <button class="ctrl-btn like" id="like-btn" title="Like" aria-pressed="false">
         <svg width="18" height="18" viewBox="0 0 24 24">
           <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
         </svg>
@@ -412,19 +417,6 @@
     }
 
     const I18N = {
-      tr: {
-        nowPlaying: "ŞİMDİ ÇALIYOR",
-        waiting: "Şarkı bekleniyor…",
-        ready: "Hazır",
-        openMain: "Pencereyi aç",
-        hide: "Gizle",
-        prev: "Önceki",
-        playPause: "Oynat / Duraklat",
-        next: "Sonraki",
-        like: "Beğen",
-        unlike: "Beğeniyi kaldır",
-        seek: "Konuma atlamak için tıklayın veya sürükleyin",
-      },
       en: {
         nowPlaying: "NOW PLAYING",
         waiting: "Waiting for track…",
@@ -438,23 +430,175 @@
         unlike: "Unlike",
         seek: "Click or drag to seek",
       },
+      tr: {
+        nowPlaying: "ŞİMDİ ÇALIYOR",
+        waiting: "Şarkı bekleniyor…",
+        ready: "Hazır",
+        openMain: "Pencereyi aç",
+        hide: "Gizle",
+        prev: "Önceki",
+        playPause: "Oynat / Duraklat",
+        next: "Sonraki",
+        like: "Beğen",
+        unlike: "Beğeniyi kaldır",
+        seek: "Konuma atlamak için tıklayın veya sürükleyin",
+      },
+      es: {
+        nowPlaying: "REPRODUCIENDO",
+        waiting: "Esperando pista…",
+        ready: "Listo",
+        openMain: "Abrir ventana",
+        hide: "Ocultar",
+        prev: "Anterior",
+        playPause: "Reproducir / Pausar",
+        next: "Siguiente",
+        like: "Me gusta",
+        unlike: "Quitar me gusta",
+        seek: "Haz clic o arrastra para buscar",
+      },
+      pt: {
+        nowPlaying: "TOCANDO AGORA",
+        waiting: "Aguardando faixa…",
+        ready: "Pronto",
+        openMain: "Abrir janela",
+        hide: "Ocultar",
+        prev: "Anterior",
+        playPause: "Reproduzir / Pausar",
+        next: "Próxima",
+        like: "Curtir",
+        unlike: "Descurtir",
+        seek: "Clique ou arraste para avançar",
+      },
+      fr: {
+        nowPlaying: "LECTURE EN COURS",
+        waiting: "En attente d'un titre…",
+        ready: "Prêt",
+        openMain: "Ouvrir la fenêtre",
+        hide: "Masquer",
+        prev: "Précédent",
+        playPause: "Lecture / Pause",
+        next: "Suivant",
+        like: "J'aime",
+        unlike: "Je n'aime plus",
+        seek: "Cliquez ou faites glisser pour avancer",
+      },
+      de: {
+        nowPlaying: "AKTUELLE WIEDERGABE",
+        waiting: "Warte auf Titel…",
+        ready: "Bereit",
+        openMain: "Fenster öffnen",
+        hide: "Ausblenden",
+        prev: "Zurück",
+        playPause: "Wiedergabe / Pause",
+        next: "Weiter",
+        like: "Gefällt mir",
+        unlike: "Gefällt mir entfernen",
+        seek: "Klicken oder ziehen zum Spulen",
+      },
+      ru: {
+        nowPlaying: "СЕЙЧАС ИГРАЕТ",
+        waiting: "Ожидание трека…",
+        ready: "Готово",
+        openMain: "Открыть окно",
+        hide: "Скрыть",
+        prev: "Назад",
+        playPause: "Воспроизвести / Пауза",
+        next: "Далее",
+        like: "Нравится",
+        unlike: "Убрать отметку",
+        seek: "Нажмите или перетащите для перемотки",
+      },
+      ar: {
+        nowPlaying: "قيد التشغيل الآن",
+        waiting: "بانتظار مقطع…",
+        ready: "جاهز",
+        openMain: "فتح النافذة",
+        hide: "إخفاء",
+        prev: "السابق",
+        playPause: "تشغيل / إيقاف مؤقت",
+        next: "التالي",
+        like: "إعجاب",
+        unlike: "إلغاء الإعجاب",
+        seek: "انقر أو اسحب للانتقال",
+      },
+      hi: {
+        nowPlaying: "अभी चल रहा है",
+        waiting: "ट्रैक की प्रतीक्षा…",
+        ready: "तैयार",
+        openMain: "विंडो खोलें",
+        hide: "छिपाएँ",
+        prev: "पिछला",
+        playPause: "चलाएँ / रोकें",
+        next: "अगला",
+        like: "पसंद करें",
+        unlike: "पसंद हटाएँ",
+        seek: "आगे-पीछे करने के लिए क्लिक या खींचें",
+      },
+      id: {
+        nowPlaying: "SEDANG DIPUTAR",
+        waiting: "Menunggu lagu…",
+        ready: "Siap",
+        openMain: "Buka jendela",
+        hide: "Sembunyikan",
+        prev: "Sebelumnya",
+        playPause: "Putar / Jeda",
+        next: "Berikutnya",
+        like: "Suka",
+        unlike: "Batal suka",
+        seek: "Klik atau seret untuk melompat",
+      },
+      ja: {
+        nowPlaying: "再生中",
+        waiting: "曲を待機中…",
+        ready: "準備完了",
+        openMain: "ウィンドウを開く",
+        hide: "非表示",
+        prev: "前へ",
+        playPause: "再生 / 一時停止",
+        next: "次へ",
+        like: "高評価",
+        unlike: "高評価を取り消す",
+        seek: "クリックまたはドラッグでシーク",
+      },
+      zh: {
+        nowPlaying: "正在播放",
+        waiting: "等待歌曲…",
+        ready: "就绪",
+        openMain: "打开窗口",
+        hide: "隐藏",
+        prev: "上一首",
+        playPause: "播放 / 暂停",
+        next: "下一首",
+        like: "喜欢",
+        unlike: "取消喜欢",
+        seek: "点击或拖动以跳转",
+      },
     };
-    let currentLang = "tr";
+    const IDLE_TEXTS = new Set(
+      Object.values(I18N).flatMap((d) => [d.waiting, d.ready])
+    );
+    function normalizeLang(lang) {
+      const base = String(lang || "").trim().toLowerCase().split(/[-_]/)[0];
+      return Object.prototype.hasOwnProperty.call(I18N, base) ? base : "en";
+    }
+    let currentLang = "en";
     let isLiked = false;
 
     function updateLikeBtn() {
       const btn = document.getElementById("like-btn");
       if (!btn) return;
-      const t = I18N[currentLang];
+      const t = I18N[currentLang] || I18N.en;
       btn.classList.toggle("liked", isLiked);
       btn.setAttribute("aria-pressed", isLiked ? "true" : "false");
       btn.title = isLiked ? t.unlike : t.like;
     }
 
     window.__setMiniLang = function (lang) {
-      currentLang = lang === "en" ? "en" : "tr";
+      currentLang = normalizeLang(lang);
       document.documentElement.setAttribute("lang", currentLang);
-      const t = I18N[currentLang];
+      const meta = document.getElementById("open-main-meta");
+      if (meta) meta.setAttribute("dir", currentLang === "ar" ? "rtl" : "ltr");
+      const t = I18N[currentLang] || I18N.en;
       const lbl = document.querySelector(".now-label");
       if (lbl) lbl.textContent = t.nowPlaying;
       document.getElementById("open-main").title = t.openMain;
@@ -466,7 +610,7 @@
       updateLikeBtn();
       document.getElementById("seek-track").title = t.seek;
       const artistEl = document.getElementById("artist");
-      if (artistEl && (artistEl.textContent === I18N.tr.waiting || artistEl.textContent === I18N.en.waiting || artistEl.textContent === I18N.tr.ready || artistEl.textContent === I18N.en.ready)) {
+      if (artistEl && IDLE_TEXTS.has(artistEl.textContent)) {
         artistEl.textContent = t.ready;
       }
     };

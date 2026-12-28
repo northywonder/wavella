@@ -16,8 +16,9 @@ use windows::{
         },
         UI::Shell::{
             FOLDERID_Desktop, FOLDERID_Programs, IShellLinkW, PropertiesSystem::IPropertyStore,
-            SHChangeNotify, SHGetKnownFolderPath, ShellLink, KNOWN_FOLDER_FLAG, SHCNE_UPDATEITEM,
-            SHCNF_PATHW,
+            SHChangeNotify, SHGetKnownFolderPath, ShellLink, KNOWN_FOLDER_FLAG,
+            SHCNE_ASSOCCHANGED, SHCNE_DELETE, SHCNE_RENAMEITEM, SHCNE_UPDATEDIR, SHCNE_UPDATEITEM,
+            SHCNF_FLUSHNOWAIT, SHCNF_IDLIST, SHCNF_PATHW,
         },
     },
 };
@@ -41,9 +42,27 @@ pub fn spawn_registration() {
             }
             // An update swaps the file in place; without this Explorer keeps the old icon
             refresh_icon(&exe);
+            if let Some(marker) = super::data_dir()
+                .parent()
+                .map(|p| p.join("icon_refresh_version.txt"))
+            {
+                if needs_icon_refresh(&marker, env!("CARGO_PKG_VERSION")) {
+                    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSHNOWAIT, None, None);
+                    if let Some(parent) = marker.parent() {
+                        let _ = std::fs::create_dir_all(parent);
+                    }
+                    let _ = std::fs::write(&marker, env!("CARGO_PKG_VERSION"));
+                }
+            }
         }
         CoUninitialize();
     });
+}
+
+fn needs_icon_refresh(marker: &Path, version: &str) -> bool {
+    std::fs::read_to_string(marker)
+        .map(|v| v.trim() != version)
+        .unwrap_or(true)
 }
 
 unsafe fn register_in_dir(dir: &Path, exe: &Path) -> Result<bool> {
@@ -81,9 +100,11 @@ unsafe fn migrate_legacy(old_lnk: &Path, new_lnk: &Path) {
         return;
     }
     if !new_lnk.exists() {
-        let _ = std::fs::rename(old_lnk, new_lnk);
-    } else {
-        let _ = std::fs::remove_file(old_lnk);
+        if std::fs::rename(old_lnk, new_lnk).is_ok() {
+            notify_rename(old_lnk, new_lnk);
+        }
+    } else if std::fs::remove_file(old_lnk).is_ok() {
+        notify_delete(old_lnk);
     }
 }
 
@@ -103,8 +124,32 @@ unsafe fn rename_desktop_link(dir: &Path, exe: &Path) {
         (Ok(a), Ok(b)) => a == b,
         _ => false,
     };
-    if target().map(same).unwrap_or(false) {
-        let _ = std::fs::rename(&old, &new);
+    if target().map(same).unwrap_or(false) && std::fs::rename(&old, &new).is_ok() {
+        notify_rename(&old, &new);
+    }
+}
+
+unsafe fn notify_rename(old: &Path, new: &Path) {
+    let old_w = HSTRING::from(old.as_os_str());
+    let new_w = HSTRING::from(new.as_os_str());
+    SHChangeNotify(
+        SHCNE_RENAMEITEM,
+        SHCNF_PATHW,
+        Some(old_w.as_ptr() as *const _),
+        Some(new_w.as_ptr() as *const _),
+    );
+    if let Some(dir) = new.parent().or_else(|| old.parent()) {
+        let dir_w = HSTRING::from(dir.as_os_str());
+        SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW, Some(dir_w.as_ptr() as *const _), None);
+    }
+}
+
+unsafe fn notify_delete(path: &Path) {
+    let path_w = HSTRING::from(path.as_os_str());
+    SHChangeNotify(SHCNE_DELETE, SHCNF_PATHW, Some(path_w.as_ptr() as *const _), None);
+    if let Some(dir) = path.parent() {
+        let dir_w = HSTRING::from(dir.as_os_str());
+        SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW, Some(dir_w.as_ptr() as *const _), None);
     }
 }
 
@@ -177,6 +222,21 @@ mod tests {
         let store: IPropertyStore = link.cast().unwrap();
         let id = store.GetValue(&PKEY_AppUserModel_ID).unwrap().to_string();
         (target_of(&link).unwrap(), id)
+    }
+
+    #[test]
+    fn icon_refresh_runs_once_per_version() {
+        let dir = std::env::temp_dir().join(format!("ytw-icon-ver-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let marker = dir.join("icon_refresh_version.txt");
+
+        assert!(needs_icon_refresh(&marker, "4.0.0"));
+        std::fs::write(&marker, "4.0.0").unwrap();
+        assert!(!needs_icon_refresh(&marker, "4.0.0"));
+        assert!(needs_icon_refresh(&marker, "4.0.1"));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

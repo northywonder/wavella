@@ -3,6 +3,7 @@
 #[cfg(windows)]
 mod discord;
 mod json;
+mod lang;
 
 use json::{extract_json_bool, extract_json_number, extract_json_string, json_escape_str};
 use std::path::PathBuf;
@@ -18,6 +19,7 @@ use wry::{MemoryUsageLevel, WebViewExtWindows};
 use wry::{WebContext, WebViewBuilder};
 
 const THEME_CSS: &str = include_str!("theme.css");
+const I18N_JS: &str = include_str!("i18n.js");
 const INIT_JS_TEMPLATE: &str = include_str!("init.js");
 const LISTEN_CSS: &str = include_str!("listen.css");
 const LISTEN_JS: &str = include_str!("listen.js");
@@ -61,28 +63,8 @@ struct AppSettings {
     lang: String,
 }
 
-fn is_windows_ui_turkish() -> bool {
-    #[cfg(windows)]
-    {
-        #[link(name = "kernel32")]
-        extern "system" {
-            fn GetUserDefaultUILanguage() -> u16;
-        }
-        const LANG_TURKISH: u16 = 0x1F;
-        (unsafe { GetUserDefaultUILanguage() } & 0x3FF) == LANG_TURKISH
-    }
-    #[cfg(not(windows))]
-    {
-        false
-    }
-}
-
 fn default_lang() -> &'static str {
-    if is_windows_ui_turkish() {
-        "tr"
-    } else {
-        "en"
-    }
+    lang::default_lang_code()
 }
 
 impl Default for AppSettings {
@@ -187,7 +169,9 @@ fn parse_ipc_message(body: &str) -> Option<UserEvent> {
             start_with_windows: extract_json_bool(body, "start_with_windows").unwrap_or(false),
             discord_rpc: extract_json_bool(body, "discord_rpc").unwrap_or(false),
             accent: extract_json_string(body, "accent").unwrap_or_else(|| "wave".to_string()),
-            lang: extract_json_string(body, "lang").unwrap_or_else(|| default_lang().to_string()),
+            lang: extract_json_string(body, "lang")
+                .map(|l| lang::normalize_code(&l).to_string())
+                .unwrap_or_else(|| default_lang().to_string()),
         })),
         "ambient" => {
             let color = extract_json_string(body, "color").unwrap_or_default();
@@ -254,7 +238,7 @@ fn build_init_script() -> String {
         .replace("__APP_VERSION__", env!("CARGO_PKG_VERSION"))
         .replace("__DEFAULT_LANG__", default_lang())
         .replace("__THEME_CSS__", &escaped_css);
-    format!("{}\n;{}\n;{}", init, LISTEN_JS, LISTEN_UI_JS)
+    format!("{}\n;{}\n;{}\n;{}", I18N_JS, init, LISTEN_JS, LISTEN_UI_JS)
 }
 
 fn url_host(url: &str) -> Option<String> {
@@ -2271,7 +2255,6 @@ mod win_integration {
     static SHOW_WINDOW_MSG: OnceLock<u32> = OnceLock::new();
     static LAST_PLACEMENT: Mutex<String> = Mutex::new(String::new());
     static MINIMIZE_TO_TRAY: AtomicBool = AtomicBool::new(true);
-    static LANG_IS_EN: AtomicBool = AtomicBool::new(false);
     /// Whether the last tray notification was about an invite (clicking it opens Friends)
     static BALLOON_IS_INVITE: AtomicBool = AtomicBool::new(false);
     const NIN_BALLOONUSERCLICK: u32 = 0x0405;
@@ -2506,7 +2489,7 @@ mod win_integration {
 
     pub fn update_settings_flags(s: &AppSettings) {
         MINIMIZE_TO_TRAY.store(s.minimize_to_tray, Ordering::Relaxed);
-        LANG_IS_EN.store(s.lang == "en", Ordering::Relaxed);
+        super::lang::Lang::set_current(super::lang::Lang::from_code(&s.lang));
     }
 
     pub fn show_and_focus(window: &Window) {
@@ -2691,21 +2674,8 @@ mod win_integration {
     pub fn show_webview2_error_and_exit() -> ! {
         use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDYES, MB_ICONERROR, MB_YESNO};
         let url = "https://developer.microsoft.com/microsoft-edge/webview2/";
-        let (title, body) = if super::is_windows_ui_turkish() {
-            (
-                "Wavella",
-                "Microsoft Edge WebView2 çalışma zamanı bulunamadı veya başlatılamadı.\n\n\
-                 İndirme sayfasını açmak ister misiniz?\n\
-                 https://developer.microsoft.com/microsoft-edge/webview2/",
-            )
-        } else {
-            (
-                "Wavella",
-                "Microsoft Edge WebView2 Runtime is missing or could not be started.\n\n\
-                 Would you like to open the download page?\n\
-                 https://developer.microsoft.com/microsoft-edge/webview2/",
-            )
-        };
+        let title = "Wavella";
+        let body = super::lang::Lang::default_lang().strings().webview2_missing;
         let res = unsafe {
             MessageBoxW(
                 HWND::default(),
@@ -2836,28 +2806,16 @@ mod win_integration {
                 for id in ALL_HOTKEYS {
                     let _ = UnregisterHotKey(self.hwnd, id);
                 }
-                let is_en = LANG_IS_EN.load(Ordering::Relaxed);
-                let entries = if is_en {
-                    [
-                        (HK_PLAY_PAUSE, "Play/Pause", cfg.play_pause.as_str()),
-                        (HK_NEXT, "Next", cfg.next.as_str()),
-                        (HK_PREV, "Previous", cfg.prev.as_str()),
-                        (HK_MUTE, "Mute", cfg.mute.as_str()),
-                        (HK_MINI, "Mini-Player", cfg.mini.as_str()),
-                        (HK_VOL_UP, "Volume Up", cfg.vol_up.as_str()),
-                        (HK_VOL_DOWN, "Volume Down", cfg.vol_down.as_str()),
-                    ]
-                } else {
-                    [
-                        (HK_PLAY_PAUSE, "Oynat/Duraklat", cfg.play_pause.as_str()),
-                        (HK_NEXT, "Sonraki", cfg.next.as_str()),
-                        (HK_PREV, "Önceki", cfg.prev.as_str()),
-                        (HK_MUTE, "Sessiz", cfg.mute.as_str()),
-                        (HK_MINI, "Mini Oynatıcı", cfg.mini.as_str()),
-                        (HK_VOL_UP, "Sesi Aç", cfg.vol_up.as_str()),
-                        (HK_VOL_DOWN, "Sesi Kıs", cfg.vol_down.as_str()),
-                    ]
-                };
+                let s = super::lang::Lang::current().strings();
+                let entries = [
+                    (HK_PLAY_PAUSE, s.hk_play_pause, cfg.play_pause.as_str()),
+                    (HK_NEXT, s.hk_next, cfg.next.as_str()),
+                    (HK_PREV, s.hk_prev, cfg.prev.as_str()),
+                    (HK_MUTE, s.hk_mute, cfg.mute.as_str()),
+                    (HK_MINI, s.hk_mini, cfg.mini.as_str()),
+                    (HK_VOL_UP, s.hk_vol_up, cfg.vol_up.as_str()),
+                    (HK_VOL_DOWN, s.hk_vol_down, cfg.vol_down.as_str()),
+                ];
                 for (id, label, combo) in entries {
                     if let Some((mods, vk)) = parse_hotkey_combo(combo) {
                         if RegisterHotKey(self.hwnd, id, mods, vk).is_err() {
@@ -2966,19 +2924,13 @@ mod win_integration {
                         ..Default::default()
                     },
                 ];
-                let is_en = LANG_IS_EN.load(Ordering::Relaxed);
-                set_tooltip(&mut buttons[0].szTip, if is_en { "Previous" } else { "Önceki" });
+                let s = super::lang::Lang::current().strings();
+                set_tooltip(&mut buttons[0].szTip, s.thumb_prev);
                 set_tooltip(
                     &mut buttons[1].szTip,
-                    if is_playing {
-                        if is_en { "Pause" } else { "Duraklat" }
-                    } else if is_en {
-                        "Play"
-                    } else {
-                        "Oynat"
-                    },
+                    if is_playing { s.thumb_pause } else { s.thumb_play },
                 );
-                set_tooltip(&mut buttons[2].szTip, if is_en { "Next" } else { "Sonraki" });
+                set_tooltip(&mut buttons[2].szTip, s.thumb_next);
 
                 unsafe {
                     if !self.thumb_added {
@@ -3118,12 +3070,7 @@ mod win_integration {
             }
             let _ = std::fs::write(&flag_path, b"1");
 
-            let is_en = LANG_IS_EN.load(Ordering::Relaxed);
-            let body = if is_en {
-                "Minimized to the system tray. Playback continues in the background — you can disable this in Settings."
-            } else {
-                "Uygulama sistem tepsisine küçültüldü. Arka planda çalmaya devam eder — bu ayarı Ayarlar'dan kapatabilirsiniz."
-            };
+            let body = super::lang::Lang::current().strings().tray_hint;
             self.balloon(body);
             BALLOON_IS_INVITE.store(false, Ordering::Relaxed);
         }
@@ -3215,25 +3162,15 @@ mod win_integration {
 
     unsafe fn show_tray_menu(hwnd: HWND) {
         let Ok(menu) = CreatePopupMenu() else { return };
-        if LANG_IS_EN.load(Ordering::Relaxed) {
-            let _ = AppendMenuW(menu, MF_STRING, CMD_SHOW, w!("Show / Open"));
-            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
-            let _ = AppendMenuW(menu, MF_STRING, CMD_PLAY_PAUSE, w!("Play / Pause"));
-            let _ = AppendMenuW(menu, MF_STRING, CMD_PREV, w!("Previous Track"));
-            let _ = AppendMenuW(menu, MF_STRING, CMD_NEXT, w!("Next Track"));
-            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
-            let _ = AppendMenuW(menu, MF_STRING, CMD_SETTINGS, w!("Settings"));
-            let _ = AppendMenuW(menu, MF_STRING, CMD_QUIT, w!("Quit"));
-        } else {
-            let _ = AppendMenuW(menu, MF_STRING, CMD_SHOW, w!("Göster / Aç"));
-            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
-            let _ = AppendMenuW(menu, MF_STRING, CMD_PLAY_PAUSE, w!("Oynat / Duraklat"));
-            let _ = AppendMenuW(menu, MF_STRING, CMD_PREV, w!("Önceki Şarkı"));
-            let _ = AppendMenuW(menu, MF_STRING, CMD_NEXT, w!("Sonraki Şarkı"));
-            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
-            let _ = AppendMenuW(menu, MF_STRING, CMD_SETTINGS, w!("Ayarlar"));
-            let _ = AppendMenuW(menu, MF_STRING, CMD_QUIT, w!("Çıkış"));
-        }
+        let s = super::lang::Lang::current().strings();
+        let _ = AppendMenuW(menu, MF_STRING, CMD_SHOW, &HSTRING::from(s.tray_show));
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
+        let _ = AppendMenuW(menu, MF_STRING, CMD_PLAY_PAUSE, &HSTRING::from(s.tray_play_pause));
+        let _ = AppendMenuW(menu, MF_STRING, CMD_PREV, &HSTRING::from(s.tray_prev));
+        let _ = AppendMenuW(menu, MF_STRING, CMD_NEXT, &HSTRING::from(s.tray_next));
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
+        let _ = AppendMenuW(menu, MF_STRING, CMD_SETTINGS, &HSTRING::from(s.tray_settings));
+        let _ = AppendMenuW(menu, MF_STRING, CMD_QUIT, &HSTRING::from(s.tray_quit));
 
         // Crisp, pixel-aligned native Win32 16x16 menu bitmaps
         let bmp_show = make_menu_bitmap(|x, y| {
@@ -3466,6 +3403,97 @@ mod tests {
             assert!(is_external_link(outside), "{outside}");
         }
         assert!(!is_external_link("file:///C:/Windows/System32/calc.exe"));
+    }
+
+    #[test]
+    fn settings_ipc_normalizes_lang_and_falls_back_to_en() {
+        for l in lang::ALL {
+            let body = format!(r#"{{"type":"settings","lang":"{}"}}"#, l.code());
+            let Some(UserEvent::SettingsUpdate(s)) = parse_ipc_message(&body) else {
+                panic!("failed to parse settings for {}", l.code());
+            };
+            assert_eq!(s.lang, l.code());
+        }
+        let Some(UserEvent::SettingsUpdate(s)) = parse_ipc_message(r#"{"type":"settings","lang":"xx"}"#) else {
+            panic!("failed to parse unknown lang");
+        };
+        assert_eq!(s.lang, "en");
+    }
+
+    #[test]
+    fn i18n_js_all_languages_share_keys_and_placeholders() {
+        use std::collections::{BTreeMap, BTreeSet};
+
+        fn extract_placeholders(s: &str) -> Vec<String> {
+            let mut out = Vec::new();
+            let mut rest = s;
+            while let Some(start) = rest.find('{') {
+                if let Some(end) = rest[start..].find('}') {
+                    out.push(rest[start..=start + end].to_string());
+                    rest = &rest[start + end + 1..];
+                } else {
+                    break;
+                }
+            }
+            out.sort();
+            out
+        }
+
+        let src = include_str!("i18n.js");
+        let start = src.find("const strings = {").expect("strings block missing") + "const strings = {".len();
+        let end = src[start..].find("\n  };").expect("strings end missing") + start;
+        let block = &src[start..end];
+
+        let mut langs_map: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+        let mut cur_lang: Option<String> = None;
+
+        for raw in block.lines() {
+            let line = raw.trim();
+            if line.is_empty() {
+                continue;
+            }
+            if let Some(code) = line.strip_suffix(": {") {
+                cur_lang = Some(code.trim().to_string());
+                langs_map.entry(cur_lang.clone().unwrap()).or_default();
+                continue;
+            }
+            if line == "}," || line == "}" {
+                cur_lang = None;
+                continue;
+            }
+            if let Some(ref lang_code) = cur_lang {
+                let Some((k, rest)) = line.split_once(':') else {
+                    panic!("unexpected line in {lang_code}: {line}");
+                };
+                let val_trimmed = rest.trim().strip_suffix(',').unwrap_or(rest.trim());
+                let wrapped = format!(r#"{{"v":{val_trimmed}}}"#);
+                let val = extract_json_string(&wrapped, "v")
+                    .unwrap_or_else(|| panic!("invalid string value for {lang_code}.{k}: {val_trimmed}"));
+                let prev = langs_map.get_mut(lang_code).unwrap().insert(k.trim().to_string(), val);
+                assert!(prev.is_none(), "duplicate key {lang_code}.{k}");
+            }
+        }
+
+        let expected_langs: BTreeSet<&str> = lang::ALL.iter().map(|l| l.code()).collect();
+        let actual_langs: BTreeSet<&str> = langs_map.keys().map(|k| k.as_str()).collect();
+        assert_eq!(actual_langs, expected_langs, "language set mismatch");
+
+        let en = langs_map.get("en").expect("en missing");
+        let en_keys: BTreeSet<&str> = en.keys().map(|k| k.as_str()).collect();
+        assert!(en_keys.len() > 100, "unexpectedly few keys: {}", en_keys.len());
+
+        for (code, map) in &langs_map {
+            let keys: BTreeSet<&str> = map.keys().map(|k| k.as_str()).collect();
+            assert_eq!(keys, en_keys, "key mismatch for language '{code}'");
+            for (k, v) in map {
+                assert!(!v.trim().is_empty(), "empty value for {code}.{k}");
+                assert_eq!(
+                    extract_placeholders(v),
+                    extract_placeholders(&en[k]),
+                    "placeholder mismatch for {code}.{k}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -4031,11 +4059,10 @@ fn main() -> wry::Result<()> {
                 {
                     let failed = win_int.apply_hotkeys(&cfg);
                     if !failed.is_empty() {
-                        let msg = if settings.lang == "en" {
-                            format!("Conflict (failed to register): {}", failed.join(", "))
-                        } else {
-                            format!("Çakışma (kayıt edilemedi): {}", failed.join(", "))
-                        };
+                        let msg = lang::Lang::from_code(&settings.lang)
+                            .strings()
+                            .hk_conflict
+                            .replace("{list}", &failed.join(", "));
                         let _ = webview.evaluate_script(&format!(
                             "window.__ytmHotkeyError && window.__ytmHotkeyError({});",
                             json_escape_str(&msg)

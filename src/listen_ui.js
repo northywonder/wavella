@@ -2,123 +2,6 @@
   if (window.top !== window || location.hostname !== "music.youtube.com" || window.__ytmListenUi) return;
   window.__ytmListenUi = true;
 
-  const I18N = {
-    tr: {
-      title: "Ortak Dinle",
-      liveBadge: "Canlı",
-      noneDesc: "Bir arkadaşını davet et; aynı şarkıyı aynı anda dinleyin.",
-      noFriends: "Henüz ekli arkadaş yok.",
-      invite: "Davet et",
-      inviteSection: "Arkadaşlarını davet et",
-      online: "Çevrimiçi",
-      offline: "Çevrimdışı",
-      hostLine: "Şarkıyı sen yönetiyorsun",
-      guestLine: "@{host} ile dinliyorsun",
-      members: "Katılımcılar",
-      otherMembers: "Diğer katılımcılar",
-      listening: "Dinliyor",
-      invited: "Davet edildi",
-      noMembers: "Henüz katılımcı yok.",
-      kick: "Kaldır",
-      end: "Bitir",
-      leave: "Ayrıl",
-      resume: "Devam et",
-      noTrack: "Şarkı bekleniyor…",
-      syncIdle: "Bağlanıyor…",
-      syncSynced: "Eşitlendi",
-      syncSyncing: "Eşitleniyor…",
-      syncAd: "Reklam bitince eşitlenecek",
-      syncPaused: "Sen duraklattın",
-      syncOffline: "Bağlantı yok",
-      syncUnavailable: "Bu şarkı sende açılamıyor",
-      toastMsg: "@{host} seni ortak dinlemeye davet ediyor",
-      join: "Katıl",
-      decline: "Reddet",
-      close: "Kapat",
-      evHostLeftNamed: "@{host} ile ortak dinleme sona erdi",
-      evHostLeft: "Ortak dinleme sona erdi",
-      evRemoved: "Odadan çıkarıldın",
-      getCode: "Oda kodu al",
-      copyInvite: "Daveti kopyala",
-      copied: "Kopyalandı ✓",
-      inviteCopyText: "Wavella'da benimle ortak dinle!\nOda kodu: {code}\nKatılmak için: Arkadaşlar paneli > Kodla katıl (Ücretsiz, Pro gerekmez)\nİndir: https://github.com/northywonder/wavella/releases/latest",
-      joinByCode: "Kodla katıl",
-      joinNamePlaceholder: "Adın",
-      joinCodePlaceholder: "Oda kodu (ör. ABCD23)",
-      joinFreeNote: "Ücretsiz, Pro gerekmez",
-      guestBadge: "Misafir",
-      err_not_friend: "Bu kullanıcı arkadaş listende değil.",
-      err_full: "Oda dolu.",
-      err_cooldown: "Biraz bekleyip tekrar dene.",
-      err_expired: "Davetin süresi dolmuş.",
-      err_not_found: "Oda kodu bulunamadı veya oda kapanmış.",
-      err_invalid_name: "Adın 1-24 karakter olmalı.",
-      err_in_room: "Önce mevcut odadan ayrıl.",
-      err_code_unavailable: "Oda kodu şu an oluşturulamadı.",
-      err_ended: "Oda sona erdi.",
-      err_net_error: "Bağlantı hatası. Tekrar dene.",
-      err_unauthorized: "Oturum doğrulanamadı.",
-      err_generic: "İşlem tamamlanamadı.",
-    },
-    en: {
-      title: "Listen Together",
-      liveBadge: "Live",
-      noneDesc: "Invite a friend to listen to the same track together.",
-      noFriends: "No friends added yet.",
-      invite: "Invite",
-      inviteSection: "Invite friends",
-      online: "Online",
-      offline: "Offline",
-      hostLine: "You're controlling playback",
-      guestLine: "Listening with @{host}",
-      members: "Members",
-      otherMembers: "Other members",
-      listening: "Listening",
-      invited: "Invited",
-      noMembers: "No members yet.",
-      kick: "Remove",
-      end: "End",
-      leave: "Leave",
-      resume: "Resume",
-      noTrack: "Waiting for track…",
-      syncIdle: "Connecting…",
-      syncSynced: "Synced",
-      syncSyncing: "Syncing…",
-      syncAd: "Will sync after the ad",
-      syncPaused: "You paused",
-      syncOffline: "Offline",
-      syncUnavailable: "This track can't be played here",
-      toastMsg: "@{host} invited you to listen together",
-      join: "Join",
-      decline: "Decline",
-      close: "Close",
-      evHostLeftNamed: "Your session with @{host} has ended",
-      evHostLeft: "The session has ended",
-      evRemoved: "You were removed from the room",
-      getCode: "Get room code",
-      copyInvite: "Copy invite",
-      copied: "Copied ✓",
-      inviteCopyText: "Listen together with me on Wavella!\nRoom code: {code}\nHow to join: Friends panel > Join with a code (Free, no Pro needed)\nDownload: https://github.com/northywonder/wavella/releases/latest",
-      joinByCode: "Join with a code",
-      joinNamePlaceholder: "Your name",
-      joinCodePlaceholder: "Room code (e.g. ABCD23)",
-      joinFreeNote: "Free, no Pro needed",
-      guestBadge: "Guest",
-      err_not_friend: "This user is not on your friends list.",
-      err_full: "The room is full.",
-      err_cooldown: "Please wait a moment and try again.",
-      err_expired: "This invite has expired.",
-      err_not_found: "Room code not found or room has ended.",
-      err_invalid_name: "Name must be 1-24 characters.",
-      err_in_room: "Leave your current room first.",
-      err_code_unavailable: "Could not create a room code right now.",
-      err_ended: "The room has ended.",
-      err_net_error: "Network error. Please try again.",
-      err_unauthorized: "Authorization failed.",
-      err_generic: "Action could not be completed.",
-    },
-  };
-
   let subscribed = false;
   let cardEl = null;
   let toastEl = null;
@@ -135,23 +18,22 @@
 
   function getLang() {
     try {
-      if (typeof window.__ytmLang === "function") {
-        return window.__ytmLang() === "en" ? "en" : "tr";
-      }
+      const mod = window.__ytmI18n;
+      const raw = typeof window.__ytmLang === "function" ? window.__ytmLang() : "en";
+      return mod ? mod.normalize(raw) : "en";
     } catch (_) {}
-    return "tr";
+    return "en";
+  }
+
+  function getDir(lang) {
+    const mod = window.__ytmI18n;
+    return mod ? mod.dir(lang) : "ltr";
   }
 
   function t(key, vars) {
-    const lang = getLang();
-    const dict = I18N[lang] || I18N.tr;
-    let str = dict[key] != null ? dict[key] : (I18N.tr[key] || key);
-    if (vars) {
-      for (const [k, v] of Object.entries(vars)) {
-        str = str.replace("{" + k + "}", String(v));
-      }
-    }
-    return str;
+    const mod = window.__ytmI18n;
+    if (mod) return mod.t(getLang(), "lt_" + key, vars);
+    return key;
   }
 
   function isSafeHttps(url) {
@@ -211,7 +93,8 @@
     if (!res || res.ok) return;
     const code = typeof res.error === "string" ? res.error : "generic";
     const key = "err_" + code;
-    showNotice("error", I18N.tr[key] ? key : "err_generic");
+    const en = window.__ytmI18n && window.__ytmI18n.strings && window.__ytmI18n.strings.en;
+    showNotice("error", en && en["lt_" + key] ? key : "err_generic");
   }
 
   function callApi(method, args) {
@@ -534,6 +417,7 @@
     }
 
     card.hidden = false;
+    card.setAttribute("dir", getDir(lang));
     clearChildren(card);
 
     const pending = Boolean(state && state.pending);
@@ -719,6 +603,7 @@
     }
 
     toast.hidden = false;
+    toast.setAttribute("dir", getDir(lang));
     clearChildren(toast);
 
     const roomId = first.room;
