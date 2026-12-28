@@ -19,6 +19,9 @@ use wry::{WebContext, WebViewBuilder};
 
 const THEME_CSS: &str = include_str!("theme.css");
 const INIT_JS_TEMPLATE: &str = include_str!("init.js");
+const LISTEN_CSS: &str = include_str!("listen.css");
+const LISTEN_JS: &str = include_str!("listen.js");
+const LISTEN_UI_JS: &str = include_str!("listen_ui.js");
 const MINI_PLAYER_HTML: &str = include_str!("miniplayer.html");
 const WINDOW_ICON_RGBA: &[u8] = include_bytes!("../assets/icon_64.rgba");
 
@@ -33,6 +36,7 @@ struct MediaMessage {
     current_time: u64,
     duration: u64,
     window_title: String,
+    is_ad: bool,
 }
 
 /// Ads must play as YouTube intends, so seeking is ignored while one is showing.
@@ -112,7 +116,7 @@ enum UserEvent {
     ReRegisterShell,
     UpdateAvailable { version: String, url: String, sha256: String },
     CheckUpdateNow,
-    UpdateCheckResult { status: &'static str, version: String },
+    UpdateCheckResult { status: &'static str },
     AmbientColor(String),
     BatteryUpdate(Option<(String, String, i32)>),
     AudioDevices(Vec<(String, String, bool)>),
@@ -124,6 +128,9 @@ enum UserEvent {
     NickSession { nick: String, secret: String, share: bool },
     NickSessionResult(String),
     OpenBuyUrl,
+    /// Something is waiting for the user while the window is in the background
+    Notify(String),
+    OpenFriends,
     ProVerified { active: bool, key: String, status: &'static str },
     TrimTray,
     UiReady,
@@ -145,6 +152,7 @@ fn parse_ipc_message(body: &str) -> Option<UserEvent> {
             current_time: extract_json_number(body, "current_time").unwrap_or(0.0) as u64,
             duration: extract_json_number(body, "duration").unwrap_or(0.0) as u64,
             window_title: extract_json_string(body, "window_title").unwrap_or_default(),
+            is_ad: extract_json_bool(body, "ad").unwrap_or(false),
         }))
     } else if body.contains("\"type\":\"settings\"") {
         Some(UserEvent::SettingsUpdate(AppSettings {
@@ -190,6 +198,8 @@ fn parse_ipc_message(body: &str) -> Option<UserEvent> {
         })
     } else if body.contains("\"type\":\"open_buy_url\"") {
         Some(UserEvent::OpenBuyUrl)
+    } else if body.contains("\"type\":\"notify\"") {
+        Some(UserEvent::Notify(extract_json_string(body, "body")?))
     } else if body.contains("\"type\":\"audio_set\"") {
         let id = extract_json_string(body, "id")?;
         Some(UserEvent::SetAudioDevice(id))
@@ -224,10 +234,11 @@ fn data_dir() -> PathBuf {
 }
 
 fn build_init_script() -> String {
-    let escaped_css = json_escape_str(THEME_CSS);
-    INIT_JS_TEMPLATE
+    let escaped_css = json_escape_str(&format!("{}\n{}", THEME_CSS, LISTEN_CSS));
+    let init = INIT_JS_TEMPLATE
         .replace("__APP_VERSION__", env!("CARGO_PKG_VERSION"))
-        .replace("__THEME_CSS__", &escaped_css)
+        .replace("__THEME_CSS__", &escaped_css);
+    format!("{}\n;{}\n;{}", init, LISTEN_JS, LISTEN_UI_JS)
 }
 
 fn url_host(url: &str) -> Option<String> {
@@ -396,20 +407,24 @@ mod pro_license {
             });
         }
         std::thread::spawn(move || loop {
-            if let Some(key) = saved_key() {
-                verify(&proxy, key);
-            }
-            std::thread::sleep(std::time::Duration::from_secs(24 * 60 * 60));
+            let answered = saved_key().map_or(true, |key| verify(&proxy, key));
+            // Started with Windows, the app is often faster than the network: try again soon
+            let wait = if answered { 24 * 60 * 60 } else { 5 * 60 };
+            std::thread::sleep(std::time::Duration::from_secs(wait));
         });
     }
 
-    fn verify(proxy: &EventLoopProxy<UserEvent>, key: String) {
+    /// Returns false when the server could not be asked.
+    fn verify(proxy: &EventLoopProxy<UserEvent>, key: String) -> bool {
         let Some(body) = post_rpc("verify_pro_license", &key, &device_id()) else {
-            return;
+            return false;
         };
+        if !extract_json_bool(&body, "ok").unwrap_or(false) {
+            return false;
+        }
         // The user may have removed or replaced the key while the request was running
-        if !extract_json_bool(&body, "ok").unwrap_or(false) || saved_key().as_ref() != Some(&key) {
-            return;
+        if saved_key().as_ref() != Some(&key) {
+            return true;
         }
         if extract_json_bool(&body, "valid").unwrap_or(false) {
             save_key(&key);
@@ -426,6 +441,7 @@ mod pro_license {
                 status: "revoked",
             });
         }
+        true
     }
 
     /// Signs the Friends nick of the saved license in on this PC. The page never
@@ -645,7 +661,6 @@ mod audio_devices {
                 || n.contains("bluetooth")
                 || n.contains("hands-free")
                 || n.contains("buds")
-                || n.contains("headset")
             {
                 return true;
             }
@@ -719,8 +734,6 @@ mod audio_devices {
 #[cfg(windows)]
 mod bt_battery {
     use super::UserEvent;
-    use std::os::windows::process::CommandExt;
-    use std::process::Command;
     use std::sync::{Arc, Mutex};
     use tao::event_loop::EventLoopProxy;
     use windows::{
@@ -732,7 +745,6 @@ mod bt_battery {
         Storage::Streams::DataReader,
     };
 
-    const CREATE_NO_WINDOW: u32 = 0x08000000;
     const BLE_STALE_MS: u64 = 60_000;
     const BLE_POD_TTL_MS: u64 = 60_000;
 
@@ -775,9 +787,270 @@ mod bt_battery {
             })
     }
 
+    /// Reads device properties straight from Windows (the same data as Get-PnpDevice, which
+    /// needs many seconds for it).
+    mod devices {
+        use windows::core::GUID;
+
+        #[repr(C)]
+        struct Key {
+            fmtid: GUID,
+            pid: u32,
+        }
+        const NAME: Key = Key { fmtid: GUID::from_u128(0xa45c254e_df1c_4efd_8020_67d146a850e0), pid: 14 };
+        const BATTERY: Key = Key { fmtid: GUID::from_u128(0x104ea319_6ee2_4701_bd47_8ddbf425bbe5), pid: 2 };
+        const CONNECTED: Key = Key { fmtid: GUID::from_u128(0x83da6326_97a6_4088_9453_a1923f573b29), pid: 15 };
+        const TYPE_BYTE: u32 = 0x03;
+        const TYPE_BOOLEAN: u32 = 0x11;
+        const TYPE_STRING: u32 = 0x12;
+        const FILTER_PRESENT: u32 = 0x100;
+
+        #[link(name = "cfgmgr32")]
+        extern "system" {
+            fn CM_Get_Device_ID_List_SizeW(len: *mut u32, filter: *const u16, flags: u32) -> u32;
+            fn CM_Get_Device_ID_ListW(filter: *const u16, buf: *mut u16, len: u32, flags: u32) -> u32;
+            fn CM_Locate_DevNodeW(node: *mut u32, id: *const u16, flags: u32) -> u32;
+            fn CM_Get_DevNode_PropertyW(
+                node: u32,
+                key: *const Key,
+                kind: *mut u32,
+                buf: *mut u8,
+                size: *mut u32,
+                flags: u32,
+            ) -> u32;
+        }
+
+        fn property(node: u32, key: &Key, want: u32) -> Option<Vec<u8>> {
+            let mut buf = [0u8; 1024];
+            let mut size = buf.len() as u32;
+            let mut kind = 0u32;
+            let rc = unsafe {
+                CM_Get_DevNode_PropertyW(node, key, &mut kind, buf.as_mut_ptr(), &mut size, 0)
+            };
+            (rc == 0 && kind == want && size > 0 && size as usize <= buf.len()).then(|| buf[..size as usize].to_vec())
+        }
+
+        fn name(node: u32) -> Option<String> {
+            let raw = property(node, &NAME, TYPE_STRING)?;
+            let wide: Vec<u16> = raw
+                .chunks_exact(2)
+                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .take_while(|c| *c != 0)
+                .collect();
+            Some(String::from_utf16_lossy(&wide))
+        }
+
+        /// (instance id, node) of every present device
+        fn present() -> Vec<(String, u32)> {
+            let mut out = Vec::new();
+            unsafe {
+                let mut len = 0u32;
+                if CM_Get_Device_ID_List_SizeW(&mut len, std::ptr::null(), FILTER_PRESENT) != 0 {
+                    return out;
+                }
+                // Room for devices that appear between the two calls
+                let mut buf = vec![0u16; len as usize + 4096];
+                if CM_Get_Device_ID_ListW(std::ptr::null(), buf.as_mut_ptr(), buf.len() as u32, FILTER_PRESENT) != 0 {
+                    return out;
+                }
+                for id in buf.split(|c| *c == 0).take_while(|id| !id.is_empty()) {
+                    let id_z: Vec<u16> = id.iter().copied().chain(std::iter::once(0)).collect();
+                    let mut node = 0u32;
+                    if CM_Locate_DevNodeW(&mut node, id_z.as_ptr(), 0) == 0 {
+                        out.push((String::from_utf16_lossy(id), node));
+                    }
+                }
+            }
+            out
+        }
+
+        /// Bluetooth address in "BTHENUM\DEV_6479244C4E1B\..." (the headset itself)
+        fn device_address(id: &str) -> Option<String> {
+            let id = id.to_uppercase();
+            let rest = id.strip_prefix("BTH")?.split_once("\\DEV_")?.1;
+            rest.get(..12).map(str::to_string)
+        }
+
+        /// (address, connected) of every paired Bluetooth device
+        fn links(all: &[(String, u32)]) -> Vec<(String, bool)> {
+            all.iter()
+                .filter_map(|(id, node)| {
+                    let state = property(*node, &CONNECTED, TYPE_BOOLEAN)?;
+                    Some((device_address(id)?, state[0] != 0))
+                })
+                .collect()
+        }
+
+        /// Whether the Bluetooth device behind this entry is switched off or out of reach.
+        /// The services of a headset (battery, audio) always say "not connected" themselves;
+        /// only the entry of the device tells, and it is found by the address in the id.
+        pub(super) fn is_offline(id: &str, links: &[(String, bool)]) -> bool {
+            let id = id.to_uppercase();
+            let mut mine = links.iter().filter(|(addr, _)| id.contains(addr.as_str())).peekable();
+            mine.peek().is_some() && !mine.any(|(_, connected)| *connected)
+        }
+
+        /// "name|percent" lines of the devices that are connected right now
+        pub fn battery_lines() -> String {
+            let mut lines = String::new();
+            let all = present();
+            let links = links(&all);
+            for (id, node) in all {
+                let Some(level) = property(node, &BATTERY, TYPE_BYTE) else { continue };
+                // A paired device that is switched off keeps its last level
+                if is_offline(&id, &links) {
+                    continue;
+                }
+                if let Some(name) = name(node) {
+                    lines.push_str(&format!("{}|{}\n", name, level[0]));
+                }
+            }
+            lines
+        }
+
+        /// Whether a Bluetooth audio service comes from Apple/Beats (company 004C); None for
+        /// anything else. Ids look like "BTHENUM\{0000110B-...}_VID&0001004C_PID&2014\..." or
+        /// "BTHENUM\{0000110B-...}_LOCALMFG&005D\...".
+        pub(super) fn apple_audio(id: &str) -> Option<bool> {
+            let id = id.to_uppercase();
+            let rest = id.strip_prefix("BTHENUM\\{0000110B-")?;
+            let maker = rest.split('\\').next()?.split_once('}')?.1;
+            let code = maker
+                .strip_prefix("_LOCALMFG&")
+                .or_else(|| maker.strip_prefix("_VID&").and_then(|v| v.get(4..)))?;
+            Some(code.get(..4)? == "004C")
+        }
+
+        /// True when Bluetooth headphones are connected and none of them is made by Apple, so
+        /// an AirPods signal in the air belongs to somebody else
+        pub fn only_other_headphones() -> bool {
+            let mut other = false;
+            let all = present();
+            let links = links(&all);
+            for (id, _) in all {
+                let Some(apple) = apple_audio(&id) else { continue };
+                if is_offline(&id, &links) {
+                    continue;
+                }
+                if apple {
+                    return false;
+                }
+                other = true;
+            }
+            other
+        }
+
+        /// Names of the paired Bluetooth devices, one per line
+        pub fn bluetooth_names() -> String {
+            present()
+                .into_iter()
+                .filter(|(id, _)| id.to_uppercase().starts_with("BTHENUM\\DEV_"))
+                .filter_map(|(_, node)| name(node))
+                .collect::<Vec<_>>()
+                .join("\n")
+        }
+
+        #[cfg(test)]
+        mod tests {
+            // Prints what this PC reports: cargo test device_query -- --ignored --nocapture
+            #[test]
+            #[ignore]
+            fn device_query() {
+                let t = std::time::Instant::now();
+                let bat = super::battery_lines();
+                println!("battery {:?} in {:?}", bat, t.elapsed());
+                println!("names {:?}, present {}", super::bluetooth_names(), super::present().len());
+                println!("only other headphones: {}", super::only_other_headphones());
+                for (id, node) in super::present() {
+                    if let Some(l) = super::property(node, &super::BATTERY, super::TYPE_BYTE) {
+                        println!("{} level {} connected {:?}", &id[..12.min(id.len())], l[0], super::property(node, &super::CONNECTED, super::TYPE_BOOLEAN));
+                    }
+                }
+            }
+        }
+    }
+
+    /// Finds the first "name|percent" line whose device is an active audio output right now.
+    /// Windows keeps the last battery level of a paired headset after it disconnects, so
+    /// the level alone does not mean that the headset is in use.
+    fn pick_connected_battery(lines: &str, outputs: &[(String, String, bool)]) -> Option<(String, u8)> {
+        lines.lines().find_map(|line| {
+            let (name, pct) = line.trim().rsplit_once('|')?;
+            let pct = pct.trim().parse::<u8>().ok()?.min(100);
+            let name = name.replace(" - Find My", "").trim().to_string();
+            if name.is_empty() {
+                return None;
+            }
+            let lower = name.to_lowercase();
+            outputs.iter().find_map(|(_, output, _)| {
+                // "Headphones (2- Device name)" -> "Device name"
+                let output = output.replace(" - Find My", "");
+                let inner = output
+                    .split_once('(')
+                    .and_then(|(_, rest)| rest.rsplit_once(')'))
+                    .map_or(output.as_str(), |(inner, _)| inner);
+                let inner = match inner.split_once("- ") {
+                    Some((n, rest)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => rest,
+                    _ => inner,
+                }
+                .trim();
+                let inner_lower = inner.to_lowercase();
+                if inner_lower.contains(&lower) {
+                    Some((name.clone(), pct))
+                } else if !inner.is_empty() && lower.starts_with(&inner_lower) {
+                    // The level sits on a service of the headset, e.g. "Device name Hands-Free AG"
+                    Some((inner.to_string(), pct))
+                } else {
+                    None
+                }
+            })
+        })
+    }
+
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        fn outputs(names: &[&str]) -> Vec<(String, String, bool)> {
+            names.iter().map(|n| (n.to_string(), n.to_string(), false)).collect()
+        }
+
+        #[test]
+        fn battery_is_shown_only_for_a_connected_headset() {
+            let lines = "MX Master 3|80\r\nHUAWEI FreeBuds SE 3 Hands-Free AG|100\r\n";
+            let on = outputs(&["Speakers (High Definition Audio Device)", "Headphones (2- HUAWEI FreeBuds SE 3)"]);
+            assert_eq!(pick_connected_battery(lines, &on), Some(("HUAWEI FreeBuds SE 3".to_string(), 100)));
+            // Back in its case: still paired and still reporting 100, but no longer an output
+            let off = outputs(&["Speakers (High Definition Audio Device)", "Headset (EarPods)"]);
+            assert_eq!(pick_connected_battery(lines, &off), None);
+            assert_eq!(pick_connected_battery("", &on), None);
+        }
+
+        #[test]
+        fn connection_is_read_from_the_device_not_its_service() {
+            use super::devices::is_offline;
+            let service = "BTHENUM\\{0000111E-0000-1000-8000-00805F9B34FB}_LOCALMFG&005D\\8&39E6A983&0&6479244C4E1B_C00000000";
+            let link = |on| vec![("AABBCCDDEEFF".to_string(), true), ("6479244C4E1B".to_string(), on)];
+            assert!(!is_offline(service, &link(true)));
+            assert!(is_offline(service, &link(false)));
+            assert!(!is_offline("USB\\VID_1038&PID_12AD\\5&1", &link(false)));
+        }
+
+        #[test]
+        fn airpods_are_told_apart_by_maker() {
+            use super::devices::apple_audio;
+            let id = |maker: &str| format!("BTHENUM\\{{0000110b-0000-1000-8000-00805f9b34fb}}_{}\\7&1&0&AA_C0", maker);
+            assert_eq!(apple_audio(&id("VID&0001004c_PID&2014")), Some(true));
+            assert_eq!(apple_audio(&id("LOCALMFG&005d")), Some(false));
+            assert_eq!(apple_audio("BTHENUM\\DEV_AABBCCDDEEFF\\8&1"), None);
+        }
+
+        #[test]
+        fn wired_headset_is_not_bluetooth() {
+            use super::super::audio_devices::has_bt_output_in_list;
+            assert!(!has_bt_output_in_list(&outputs(&["Headset (EarPods)"]), "AirPods"));
+            assert!(has_bt_output_in_list(&outputs(&["Headphones (Mert's AirPods Pro)"]), "AirPods"));
+        }
 
         #[test]
         fn headset_name_skips_other_bluetooth_devices() {
@@ -815,29 +1088,14 @@ mod bt_battery {
             loop {
             std::thread::sleep(std::time::Duration::from_secs(2));
             wait_for_pro(&pro_flag_name);
-            let devices = audio_cache_name.lock().map(|l| l.clone()).unwrap_or_default();
-            if devices == last_devices {
+            let current = audio_cache_name.lock().map(|l| l.clone()).unwrap_or_default();
+            if current == last_devices {
                 continue;
             }
-            last_devices = devices;
-            let output = Command::new("powershell.exe")
-                .args([
-                    "-NoProfile",
-                    "-WindowStyle",
-                    "Hidden",
-                    "-Command",
-                    "try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}; Get-PnpDevice -Status OK -Class Bluetooth -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'BTHENUM\\DEV_*' } | Select-Object -ExpandProperty FriendlyName",
-                ])
-                .creation_flags(CREATE_NO_WINDOW)
-                .output();
-            if let Ok(out) = output {
-                if out.status.success() {
-                    let names = String::from_utf8_lossy(&out.stdout);
-                    if let Some(name) = pick_headset_name(&names, &last_devices) {
-                        if let Ok(mut guard) = bt_name_init.lock() {
-                            *guard = name;
-                        }
-                    }
+            last_devices = current;
+            if let Some(name) = pick_headset_name(&devices::bluetooth_names(), &last_devices) {
+                if let Ok(mut guard) = bt_name_init.lock() {
+                    *guard = name;
                 }
             }
             }
@@ -853,6 +1111,9 @@ mod bt_battery {
         let audio_cache_cb = audio_cache.clone();
         let audio_cache_wd = audio_cache.clone();
         let audio_cache_pnp = audio_cache.clone();
+        // Set while an AirPods signal cannot be from the headphones in use
+        let foreign = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let foreign_cb = foreign.clone();
         let pro_flag_pnp = pro_flag.clone();
         std::thread::spawn(move || {
             // Active BLE scanning costs radio time and power: only do it when it is used
@@ -889,6 +1150,20 @@ mod bt_battery {
                     }
                     // Proximity Pairing message: type 0x07
                     if bytes[0] != 0x07 || bytes[1] < 0x12 {
+                        continue;
+                    }
+
+                    // Ignore stray BLE packets if no matching Bluetooth audio output is connected
+                    let dev_name = ble_name
+                        .lock()
+                        .map(|g| g.clone())
+                        .unwrap_or_else(|_| "AirPods".to_string());
+                    let bt_connected = !foreign_cb.load(std::sync::atomic::Ordering::Relaxed)
+                        && audio_cache_cb
+                            .lock()
+                            .map(|list| super::audio_devices::has_bt_output_in_list(&list, &dev_name))
+                            .unwrap_or(false);
+                    if !bt_connected {
                         continue;
                     }
 
@@ -939,20 +1214,6 @@ mod bt_battery {
 
                     st.last_seen_ms = now_ms;
 
-                    let dev_name = ble_name
-                        .lock()
-                        .map(|g| g.clone())
-                        .unwrap_or_else(|_| "AirPods".to_string());
-
-                    // Ignore stray BLE packets if no Bluetooth audio output device is connected
-                    let bt_connected = audio_cache_cb
-                        .lock()
-                        .map(|list| super::audio_devices::has_bt_output_in_list(&list, &dev_name))
-                        .unwrap_or(false);
-                    if !bt_connected {
-                        continue;
-                    }
-
                     let label = match (left, right, case_bat) {
                         (Some(l), Some(r), Some(c)) => {
                             format!("{}  ·  L: {}%  R: {}%  ·  Case: {}%", dev_name, l, r, c)
@@ -995,6 +1256,9 @@ mod bt_battery {
             if watcher.Received(&handler).is_ok() {
                 let _ = watcher.Start();
                 let mut scanning = true;
+                let mut other = false;
+                let mut checked_outputs = Vec::new();
+                let mut checks = 0u32;
                 loop {
                     std::thread::sleep(std::time::Duration::from_secs(1));
                     let pro = pro_flag.load(std::sync::atomic::Ordering::Relaxed);
@@ -1007,10 +1271,19 @@ mod bt_battery {
                         .lock()
                         .map(|g| g.clone())
                         .unwrap_or_default();
-                    let bt_ep_present = audio_cache_wd
-                        .lock()
-                        .map(|list| super::audio_devices::has_bt_output_in_list(&list, &dev_hint))
-                        .unwrap_or(false);
+                    let outputs = audio_cache_wd.lock().map(|l| l.clone()).unwrap_or_default();
+                    checks += 1;
+                    if outputs != checked_outputs || checks >= 10 {
+                        other = pro && devices::only_other_headphones();
+                        checked_outputs = outputs;
+                        checks = 0;
+                    }
+                    foreign.store(other, std::sync::atomic::Ordering::Relaxed);
+                    let bt_ep_present = !other
+                        && audio_cache_wd
+                            .lock()
+                            .map(|list| super::audio_devices::has_bt_output_in_list(&list, &dev_hint))
+                            .unwrap_or(false);
                     let became_stale = if let Ok(mut st) = ble_state_wd.lock() {
                         let timed_out = st.active && now_ms.saturating_sub(st.last_seen_ms) > BLE_STALE_MS;
                         let ep_lost = st.active && !(bt_ep_present && pro);
@@ -1041,81 +1314,49 @@ mod bt_battery {
 
         // 2. Standard Windows PnP Battery fallback (Sony, JBL, Bose, Sennheiser, Anker, Galaxy Buds, SteelSeries, etc.)
         std::thread::spawn(move || {
-            let ps_script = r#"
-try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
-$found = $null
-Get-PnpDevice -Status OK -Class Bluetooth,System,MEDIA -ErrorAction SilentlyContinue | ForEach-Object {
-    if ($null -eq $found) {
-        $prop = Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName '{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2' -ErrorAction SilentlyContinue
-        if ($prop -and $null -ne $prop.Data) {
-            $found = "$($_.FriendlyName)|$($prop.Data)"
-        }
-    }
-}
-if ($found) { Write-Output $found }
-"#;
-            let mut last_pnp_active = false;
+            const RECHECK_TICKS: u32 = 5; // an unchanged set of outputs is looked at every 10 s
+            let mut shown: Option<(String, u8)> = None;
+            let mut last_outputs = Vec::new();
+            let mut ticks = RECHECK_TICKS;
             loop {
-                // Skip PowerShell PnP polling entirely while Free OR while active BLE battery is streaming
-                if !pro_flag_pnp.load(std::sync::atomic::Ordering::Relaxed) {
-                    if last_pnp_active {
-                        last_pnp_active = false;
-                        if proxy.send_event(UserEvent::BatteryUpdate(None)).is_err() {
-                            break;
-                        }
-                    }
-                    std::thread::sleep(std::time::Duration::from_secs(5));
-                    continue;
-                }
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                // Nothing to do while Free, or while the AirPods path above owns the display
+                let pro = pro_flag_pnp.load(std::sync::atomic::Ordering::Relaxed);
                 if ble_state.lock().map(|s| s.active).unwrap_or(false) {
-                    std::thread::sleep(std::time::Duration::from_secs(15));
+                    shown = None;
+                    ticks = RECHECK_TICKS;
                     continue;
                 }
-                let output = Command::new("powershell.exe")
-                    .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", ps_script])
-                    .creation_flags(CREATE_NO_WINDOW)
-                    .output();
-
-                let mut update: Option<(String, String, i32)> = None;
-                if let Ok(out) = output {
-                    if out.status.success() {
-                        let line = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                        if let Some((name, pct_str)) = line.rsplit_once('|') {
-                            if let Ok(pct) = pct_str.trim().parse::<u8>() {
-                                let clamped = pct.min(100);
-                                let clean_name = name.trim().replace(" - Find My", "").trim().to_string();
-                                if !clean_name.is_empty() {
-                                    if let Ok(mut g) = bt_name.lock() {
-                                        *g = clean_name.clone();
-                                    }
-                                }
-                                update = Some((
-                                    format!("{} — {}%", clean_name, clamped),
-                                    format!("{}  ·  {}%", clean_name, clamped),
-                                    clamped as i32,
-                                ));
-                            }
-                        }
+                let outputs = audio_cache_pnp.lock().map(|l| l.clone()).unwrap_or_default();
+                ticks += 1;
+                if pro && outputs == last_outputs && ticks < RECHECK_TICKS {
+                    continue;
+                }
+                ticks = 0;
+                let current = if pro {
+                    pick_connected_battery(&devices::battery_lines(), &outputs)
+                } else {
+                    None
+                };
+                last_outputs = outputs;
+                if current == shown {
+                    continue;
+                }
+                if let Some((name, _)) = &current {
+                    if let Ok(mut g) = bt_name.lock() {
+                        *g = name.clone();
                     }
                 }
-                let ble_active = ble_state.lock().map(|s| s.active).unwrap_or(false);
-                if update.is_some() {
-                    last_pnp_active = true;
-                    if proxy.send_event(UserEvent::BatteryUpdate(update)).is_err() {
-                        break;
-                    }
-                } else if !ble_active && last_pnp_active {
-                    last_pnp_active = false;
-                    if proxy.send_event(UserEvent::BatteryUpdate(None)).is_err() {
-                        break;
-                    }
-                }
-                let snapshot = audio_cache_pnp.lock().map(|l| l.clone()).unwrap_or_default();
-                for _ in 0..45 {
-                    std::thread::sleep(std::time::Duration::from_secs(1));
-                    if audio_cache_pnp.lock().map(|l| *l != snapshot).unwrap_or(false) {
-                        break;
-                    }
+                let update = current.as_ref().map(|(name, pct)| {
+                    (
+                        format!("{} — {}%", name, pct),
+                        format!("{}  ·  {}%", name, pct),
+                        *pct as i32,
+                    )
+                });
+                shown = current;
+                if proxy.send_event(UserEvent::BatteryUpdate(update)).is_err() {
+                    break;
                 }
             }
         });
@@ -1144,84 +1385,56 @@ mod updater {
         )
     }
 
-    pub fn spawn_update_check(proxy: EventLoopProxy<UserEvent>, manual: bool) {
-        std::thread::spawn(move || {
-            let output = Command::new("curl.exe")
-                .args([
-                    "-sL",
-                    "-m",
-                    "10",
-                    "-H",
-                    "User-Agent: YT-Wave-Music-Updater",
-                    "-H",
-                    "Accept: application/vnd.github+json",
-                    GITHUB_API_LATEST,
-                ])
-                .creation_flags(CREATE_NO_WINDOW)
-                .output();
-
-            let Ok(out) = output else {
-                if manual {
-                    let _ = proxy.send_event(UserEvent::UpdateCheckResult {
-                        status: "error",
-                        version: String::new(),
-                    });
-                }
-                return;
-            };
-            if !out.status.success() {
-                if manual {
-                    let _ = proxy.send_event(UserEvent::UpdateCheckResult {
-                        status: "error",
-                        version: String::new(),
-                    });
-                }
-                return;
-            }
-            let body = String::from_utf8_lossy(&out.stdout);
-            let Some(tag) = extract_json_string(&body, "tag_name") else {
-                if manual {
-                    let _ = proxy.send_event(UserEvent::UpdateCheckResult {
-                        status: "error",
-                        version: String::new(),
-                    });
-                }
-                return;
-            };
-            let current = parse_semver(env!("CARGO_PKG_VERSION"));
-            let remote = parse_semver(&tag);
-            if remote <= current {
-                if manual {
-                    let _ = proxy.send_event(UserEvent::UpdateCheckResult {
-                        status: "latest",
-                        version: tag,
-                    });
-                }
-                return;
-            }
-
-            if let Some((url, sha256)) = find_release_exe(&body) {
-                let _ = proxy.send_event(UserEvent::UpdateAvailable {
-                    version: tag.clone(),
-                    url,
-                    sha256,
-                });
-                if manual {
-                    let _ = proxy.send_event(UserEvent::UpdateCheckResult {
-                        status: "available",
-                        version: tag,
-                    });
-                }
-            } else if manual {
-                // Tagged, but the executable has not been uploaded yet
-                let _ = proxy.send_event(UserEvent::UpdateCheckResult {
-                    status: "error",
-                    version: String::new(),
-                });
-            }
+    /// Looks for a new version at startup and then once a day, because the app often
+    /// stays open in the tray for weeks.
+    pub fn spawn_update_watcher(proxy: EventLoopProxy<UserEvent>) {
+        std::thread::spawn(move || loop {
+            let answered = check(&proxy) != "error";
+            let wait = if answered { 24 * 60 * 60 } else { 15 * 60 };
+            std::thread::sleep(std::time::Duration::from_secs(wait));
         });
     }
 
+    /// The "check for updates" button: the result is always reported back.
+    pub fn spawn_update_check(proxy: EventLoopProxy<UserEvent>) {
+        std::thread::spawn(move || {
+            let status = check(&proxy);
+            let _ = proxy.send_event(UserEvent::UpdateCheckResult { status });
+        });
+    }
+
+    /// Announces a newer version; returns "available", "latest" or "error".
+    fn check(proxy: &EventLoopProxy<UserEvent>) -> &'static str {
+        let output = Command::new("curl.exe")
+            .args([
+                "-sL",
+                "-m",
+                "10",
+                "-H",
+                "User-Agent: YT-Wave-Music-Updater",
+                "-H",
+                "Accept: application/vnd.github+json",
+                GITHUB_API_LATEST,
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+        let Some(out) = output.ok().filter(|o| o.status.success()) else {
+            return "error";
+        };
+        let body = String::from_utf8_lossy(&out.stdout);
+        let Some(tag) = extract_json_string(&body, "tag_name") else {
+            return "error";
+        };
+        if parse_semver(&tag) <= parse_semver(env!("CARGO_PKG_VERSION")) {
+            return "latest";
+        }
+        // Tagged, but the executable may not have been uploaded yet
+        let Some((url, sha256)) = find_release_exe(&body) else {
+            return "error";
+        };
+        let _ = proxy.send_event(UserEvent::UpdateAvailable { version: tag, url, sha256 });
+        "available"
+    }
     /// Finds the download URL of YT-Wave-Music.exe (fallback: ytm-desktop.exe)
     /// and the SHA-256 digest GitHub publishes for that same asset.
     fn find_release_exe(body: &str) -> Option<(String, String)> {
@@ -1632,6 +1845,9 @@ mod win_integration {
     static LAST_PLACEMENT: Mutex<String> = Mutex::new(String::new());
     static MINIMIZE_TO_TRAY: AtomicBool = AtomicBool::new(true);
     static LANG_IS_EN: AtomicBool = AtomicBool::new(false);
+    /// Whether the last tray notification was about an invite (clicking it opens Friends)
+    static BALLOON_IS_INVITE: AtomicBool = AtomicBool::new(false);
+    const NIN_BALLOONUSERCLICK: u32 = 0x0405;
 
     struct Glyphs {
         prev: HICON,
@@ -1983,11 +2199,16 @@ mod win_integration {
         }
     }
 
-    pub fn hide_to_tray(window: &Window) {
+    /// Hides a window shown with `show_no_activate` too, which tao does not know about.
+    pub fn hide_window(window: &Window) {
         unsafe {
             let hwnd = HWND(window.hwnd() as _);
             let _ = ShowWindow(hwnd, SW_HIDE);
         }
+    }
+
+    pub fn hide_to_tray(window: &Window) {
+        hide_window(window);
         trim_working_set();
     }
 
@@ -2384,12 +2605,22 @@ mod win_integration {
             let _ = std::fs::write(&flag_path, b"1");
 
             let is_en = LANG_IS_EN.load(Ordering::Relaxed);
-            let title = "YT Wave Music";
             let body = if is_en {
                 "Minimized to the system tray. Playback continues in the background — you can disable this in Settings."
             } else {
                 "Uygulama sistem tepsisine küçültüldü. Arka planda çalmaya devam eder — bu ayarı Ayarlar'dan kapatabilirsiniz."
             };
+            self.balloon(body);
+            BALLOON_IS_INVITE.store(false, Ordering::Relaxed);
+        }
+
+        pub fn notify_invite(&self, body: &str) {
+            self.balloon(body);
+            BALLOON_IS_INVITE.store(true, Ordering::Relaxed);
+        }
+
+        fn balloon(&self, body: &str) {
+            let title = "YT Wave Music";
             unsafe {
                 let mut nid = NOTIFYICONDATAW {
                     cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
@@ -2608,6 +2839,12 @@ mod win_integration {
             } else if ev == WM_LBUTTONDBLCLK {
                 // Handled by the clean 3-state toggle on WM_LBUTTONUP to avoid
                 // double-click immediately hiding the restored window.
+            } else if ev == NIN_BALLOONUSERCLICK {
+                send_event(if BALLOON_IS_INVITE.load(Ordering::Relaxed) {
+                    UserEvent::OpenFriends
+                } else {
+                    UserEvent::ShowWindow
+                });
             } else if ev == WM_RBUTTONUP {
                 show_tray_menu(hwnd);
             }
@@ -2733,11 +2970,11 @@ fn main() -> wry::Result<()> {
                 "--disable-translate ",
                 "--disable-breakpad ",
                 "--no-default-browser-check ",
-                "--disable-gpu ",
-                "--disable-software-rasterizer ",
+                // Drawing on the CPU made scrolling stutter on large screens
+                "--force-gpu-mem-available-mb=96 ",
                 "--enable-low-end-device-mode ",
                 "--disk-cache-size=33554432 ",
-                "--js-flags=--max-old-space-size=160 ",
+                "--js-flags=--max-old-space-size=256 ",
                 "--renderer-process-limit=1"
             ),
         );
@@ -2835,6 +3072,7 @@ fn main() -> wry::Result<()> {
     let mut auto_hide_at: Option<std::time::Instant> = None;
     let mut notify_gen: u64 = 0;
     let mut pending_update: Option<(String, String, String)> = None;
+    let mut updating = false;
     let mut last_battery_info: Option<(String, String, i32)> = None;
     let mut last_audio_devices: Vec<(String, String, bool)> = Vec::new();
     let mut pro_active = false;
@@ -2846,7 +3084,7 @@ fn main() -> wry::Result<()> {
         std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
 
     #[cfg(windows)]
-    updater::spawn_update_check(main_proxy_for_timer.clone(), false);
+    updater::spawn_update_watcher(main_proxy_for_timer.clone());
 
     #[cfg(windows)]
     audio_devices::spawn_audio_device_watcher(main_proxy_for_timer.clone(), audio_cache.clone());
@@ -2905,7 +3143,10 @@ fn main() -> wry::Result<()> {
                 #[cfg(windows)]
                 {
                     win_int.update_media(&msg);
-                    rpc.update(&msg);
+                    // Discord keeps the last track instead of showing the ad
+                    if !msg.is_ad {
+                        rpc.update(&msg);
+                    }
                 }
 
                 let mini_json = format!(
@@ -2962,7 +3203,7 @@ fn main() -> wry::Result<()> {
                     if let Some(deadline) = auto_hide_at {
                         if std::time::Instant::now() >= deadline && !mini_visible {
                             #[cfg(windows)]
-                            win_integration::hide_to_tray(&mini_window);
+                            win_integration::hide_window(&mini_window);
                             mini_window.set_visible(false);
                             auto_hide_at = None;
                         }
@@ -2985,18 +3226,20 @@ fn main() -> wry::Result<()> {
             Event::UserEvent(UserEvent::CheckUpdateNow) => {
                 if pro_active {
                     #[cfg(windows)]
-                    updater::spawn_update_check(main_proxy_for_timer.clone(), true);
+                    updater::spawn_update_check(main_proxy_for_timer.clone());
                 } else {
                     let _ = webview.evaluate_script(
                         "window.__ytmUpdateCheckStatus && window.__ytmUpdateCheckStatus('pro_required', '');",
                     );
                 }
             }
-            Event::UserEvent(UserEvent::UpdateCheckResult { status, version }) => {
+            Event::UserEvent(UserEvent::UpdateCheckResult { status }) => {
+                // UpdateAvailable, if any, was handled just before this event
+                let version = pending_update.as_ref().map(|(v, _, _)| v.as_str()).unwrap_or("");
                 let _ = webview.evaluate_script(&format!(
                     "window.__ytmUpdateCheckStatus && window.__ytmUpdateCheckStatus({}, {});",
                     json_escape_str(status),
-                    json_escape_str(&version)
+                    json_escape_str(version)
                 ));
             }
             Event::UserEvent(UserEvent::AmbientColor(color)) => {
@@ -3077,6 +3320,13 @@ fn main() -> wry::Result<()> {
                     if pro_active { "true" } else { "false" },
                     json_escape_str(&pro_key_cached)
                 ));
+                // Found before the page was ready, or the page was reloaded since
+                if let Some((ref ver, _, _)) = pending_update.as_ref().filter(|_| pro_active) {
+                    let _ = webview.evaluate_script(&format!(
+                        "window.__ytmShowUpdate && window.__ytmShowUpdate({});",
+                        json_escape_str(ver)
+                    ));
+                }
             }
             Event::UserEvent(UserEvent::ProActivate(key)) => {
                 #[cfg(windows)]
@@ -3167,14 +3417,16 @@ fn main() -> wry::Result<()> {
                 }
             }
             Event::UserEvent(UserEvent::DoUpdate) => {
-                if pro_active {
+                if pro_active && !updating {
                     if let Some((_ver, url, sha256)) = pending_update.clone() {
+                        updating = true;
                         #[cfg(windows)]
                         updater::spawn_install(main_proxy_for_timer.clone(), url, sha256);
                     }
                 }
             }
             Event::UserEvent(UserEvent::UpdateInstalled(ok)) => {
+                updating = false;
                 if ok {
                     #[cfg(windows)]
                     {
@@ -3245,14 +3497,14 @@ fn main() -> wry::Result<()> {
                 ..
             } if window_id == main_id && mini_visible => {
                 #[cfg(windows)]
-                win_integration::hide_to_tray(&mini_window);
+                win_integration::hide_window(&mini_window);
                 mini_window.set_visible(false);
                 mini_visible = false;
             }
             Event::UserEvent(UserEvent::ToggleMiniPlayer) => {
                 if mini_visible {
                     #[cfg(windows)]
-                    win_integration::hide_to_tray(&mini_window);
+                    win_integration::hide_window(&mini_window);
                     mini_window.set_visible(false);
                     mini_visible = false;
                     #[cfg(windows)]
@@ -3275,18 +3527,26 @@ fn main() -> wry::Result<()> {
             }
             Event::UserEvent(UserEvent::HideMiniPlayer) => {
                 #[cfg(windows)]
-                win_integration::hide_to_tray(&mini_window);
+                win_integration::hide_window(&mini_window);
                 mini_window.set_visible(false);
                 mini_visible = false;
                 auto_hide_at = None;
             }
             Event::UserEvent(UserEvent::ShowWindow) => {
                 #[cfg(windows)]
-                win_integration::hide_to_tray(&mini_window);
+                win_integration::hide_window(&mini_window);
                 mini_window.set_visible(false);
                 mini_visible = false;
                 #[cfg(windows)]
                 win_integration::show_and_focus(&window);
+            }
+            Event::UserEvent(UserEvent::Notify(body)) => {
+                #[cfg(windows)]
+                win_int.notify_invite(&body);
+            }
+            Event::UserEvent(UserEvent::OpenFriends) => {
+                let _ = main_proxy_for_timer.send_event(UserEvent::ShowWindow);
+                let _ = webview.evaluate_script("window.__ytmOpenFriends && window.__ytmOpenFriends();");
             }
             Event::UserEvent(UserEvent::HideToTray) => {
                 #[cfg(windows)]

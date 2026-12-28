@@ -96,9 +96,9 @@
     }
     .title-inner {
       display: inline-block;
-      will-change: transform;
     }
     .title.scrolling .title-inner {
+      will-change: transform;
       animation: ytmMarquee var(--marquee-dur, 10s) linear infinite;
     }
     .title.scrolling:hover .title-inner {
@@ -543,6 +543,7 @@
         art.src = data.thumbnail;
         art.style.opacity = "1";
       } else {
+        art.removeAttribute("src");
         art.style.opacity = "0";
       }
       document.getElementById("play-icon").style.display = data.is_playing ? "none" : "block";

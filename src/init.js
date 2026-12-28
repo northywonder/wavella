@@ -19,7 +19,6 @@
   const I18N = {
     tr: {
       gearTitle: "YT Wave Music Ayarları (Ctrl + ,)",
-      settingsTitle: "YT Wave Music Ayarları",
       settingsTitleSub: "Ayarlar",
       langLabel: "Dil / Language",
       minTray: "Küçültünce sistem tepsisine gizle",
@@ -76,9 +75,12 @@
       updChecking: "Kontrol ediliyor…",
       updLatest: "Güncelsiniz ✓",
       updErr: "Kontrol edilemedi",
+      proFeature: "PRO Özellik 🔒",
+      audioBtnTitle: "Ses Çıkış Cihazı",
+      audioPopTitle: "Ses Çıkışı",
+      closeLabel: "Kapat",
       discordRpc: "Discord Rich Presence",
       discordRpcSub: "Dinlediğin şarkıyı Discord profilinde göster",
-      discordAppIdPh: "Discord Application ID (opsiyonel)",
       friendsBtnTitle: "Arkadaşlar (Canlı Dinleme)",
       frTitle: "Arkadaşlar",
       frNickLabel: "Benzersiz Kullanıcı Adın (@nick)",
@@ -88,14 +90,20 @@
       frShare: "Dinlediğimi arkadaşlarla paylaş",
       frPending: "Bekleyen İstekler",
       frList: "Şimdi Dinleyenler",
-      frServer: "Sunucu Ayarı (Supabase)",
       frAccept: "Kabul",
       frDecline: "Red",
       frSent: "Davet gönderildi",
       frCancel: "İptal",
+      frRemove: "Arkadaşlıktan çıkar",
+      frRemoveSure: "Sil?",
+      frWaitingForYou: "bekleyen davet",
+      frNotifyRequest: "sana arkadaşlık isteği gönderdi",
+      frNotifyListen: "seni ortak dinlemeye davet ediyor",
       frWaiting: "Onay bekleniyor…",
       frNeedServer: "Bir @nick belirleyin. Pro lisansınıza bağlanır; format atsanız bile lisansı girince geri gelir.",
       frNickTaken: "alınmış, başka bir nick deneyin.",
+      frAddFailed: "bulunamadı ya da zaten ekli.",
+      frPlayTrack: "Bu şarkıyı aç",
       frNickRules: "3-24 karakter: a-z, 0-9 ve _ (Türkçe harf olmaz).",
       frNickNoLicense: "Pro lisansı bu cihazda doğrulanamadı.",
       frEmpty: "Henüz ekli arkadaş yok.",
@@ -104,7 +112,6 @@
     },
     en: {
       gearTitle: "YT Wave Music Settings (Ctrl + ,)",
-      settingsTitle: "YT Wave Music Settings",
       settingsTitleSub: "Settings",
       langLabel: "Language / Dil",
       minTray: "Minimize to system tray",
@@ -161,9 +168,12 @@
       updChecking: "Checking…",
       updLatest: "Up to date ✓",
       updErr: "Check failed",
+      proFeature: "PRO Feature 🔒",
+      audioBtnTitle: "Audio Output Device",
+      audioPopTitle: "Audio Output",
+      closeLabel: "Close",
       discordRpc: "Discord Rich Presence",
       discordRpcSub: "Show your current track on your Discord profile",
-      discordAppIdPh: "Discord Application ID",
       friendsBtnTitle: "Friends (Live Activity)",
       frTitle: "Friends",
       frNickLabel: "Your Unique Handle (@nick)",
@@ -173,14 +183,20 @@
       frShare: "Share what I'm listening to",
       frPending: "Pending Requests",
       frList: "Listening Now",
-      frServer: "Server Config (Supabase)",
       frAccept: "Accept",
       frDecline: "Decline",
       frSent: "Invite sent",
       frCancel: "Cancel",
+      frRemove: "Remove friend",
+      frRemoveSure: "Remove?",
+      frWaitingForYou: "waiting for you",
+      frNotifyRequest: "sent you a friend request",
+      frNotifyListen: "invited you to listen together",
       frWaiting: "Waiting for approval…",
       frNeedServer: "Choose a @nick. It is linked to your Pro license and comes back when you enter the license on a new PC.",
       frNickTaken: "is taken, please try another one.",
+      frAddFailed: "was not found or is already added.",
+      frPlayTrack: "Play this track",
       frNickRules: "3-24 characters: a-z, 0-9 and _",
       frNickNoLicense: "The Pro license could not be verified on this device.",
       frEmpty: "No friends added yet.",
@@ -388,12 +404,16 @@
     try {
       if (!document.body || document.getElementById("ytm-settings-overlay")) return;
 
+      const initialLang = loadSettings().lang || "tr";
+      const t0 = getT(initialLang);
+
       let btn = document.getElementById("ytm-settings-btn");
       const navRight = document.querySelector("ytmusic-nav-bar .right-content");
       if (!btn) {
         btn = el("button", {
           id: "ytm-settings-btn",
-          title: "YT Music Ayarları (Ctrl + ,)",
+          title: t0.gearTitle,
+          "aria-label": t0.gearTitle,
         }, [
           svgIcon(18, "0 0 24 24", [
             {
@@ -425,6 +445,8 @@
       const closeBtn = el("button", {
         class: "ytm-modal-close",
         id: "ytm-modal-close",
+        title: t0.closeLabel,
+        "aria-label": t0.closeLabel,
       }, [
         svgIcon(13, "0 0 24 24", [
           {
@@ -435,9 +457,6 @@
           },
         ]),
       ]);
-
-      const initialLang = loadSettings().lang || "tr";
-      const t0 = getT(initialLang);
 
       const minTrayObj = makeToggleRow("ytm-opt-min-tray", t0.minTray, t0.minTraySub);
       const closeTrayObj = makeToggleRow("ytm-opt-close-tray", t0.closeTray, t0.closeTraySub);
@@ -494,14 +513,17 @@
           window.ipc.postMessage(JSON.stringify({ type: "check_update" }));
         }
       });
+      let checkUpdTimer = null;
       window.__ytmUpdateCheckStatus = (status, ver) => {
         const s = loadSettings();
         const t = getT(s.lang);
         if (status === "latest") checkUpdBtn.textContent = t.updLatest;
         else if (status === "available") checkUpdBtn.textContent = t.updateBadge + (ver ? " (" + ver + ")" : "");
-        else if (status === "pro_required") checkUpdBtn.textContent = s.lang === "en" ? "PRO Feature 🔒" : "PRO Özellik 🔒";
+        else if (status === "pro_required") checkUpdBtn.textContent = t.proFeature;
         else checkUpdBtn.textContent = t.updErr;
-        setTimeout(() => {
+        if (checkUpdTimer) clearTimeout(checkUpdTimer);
+        checkUpdTimer = setTimeout(() => {
+          checkUpdTimer = null;
           checkUpdBtn.textContent = getT(loadSettings().lang).checkUpd;
         }, 3500);
       };
@@ -552,7 +574,19 @@
       });
 
       const savedMsg = el("div", { class: "ytm-hk-saved" });
+      let hkMsgTimer = null;
+      const clearHkMsgLater = (ms) => {
+        if (hkMsgTimer) clearTimeout(hkMsgTimer);
+        hkMsgTimer = setTimeout(() => {
+          hkMsgTimer = null;
+          savedMsg.textContent = "";
+        }, ms);
+      };
       window.__ytmHotkeyError = (msg) => {
+        if (hkMsgTimer) {
+          clearTimeout(hkMsgTimer);
+          hkMsgTimer = null;
+        }
         savedMsg.style.color = "#ff6b6b";
         savedMsg.textContent = msg;
       };
@@ -567,9 +601,7 @@
         savedMsg.style.color = "";
         const t = getT(cur.lang);
         savedMsg.textContent = t.hkSaved;
-        setTimeout(() => {
-          if (savedMsg.textContent === t.hkSaved) savedMsg.textContent = "";
-        }, 2500);
+        clearHkMsgLater(2500);
       });
 
       resetHkBtn.addEventListener("click", () => {
@@ -586,9 +618,7 @@
         sendHotkeys(cur.hotkeys);
         savedMsg.style.color = "";
         savedMsg.textContent = t.hkResetDone;
-        setTimeout(() => {
-          savedMsg.textContent = "";
-        }, 2000);
+        clearHkMsgLater(2000);
       });
 
       const hkTitleNode = el("div", { class: "ytm-hk-title", text: t0.hkTitle });
@@ -602,8 +632,23 @@
 
       window.addEventListener("keydown", (e) => {
         if (!recordingKey) {
-          if (e.key === "Escape" && overlay.classList.contains("open")) {
-            closeModal();
+          if (e.key === "Escape") {
+            const tag = (e.target && e.target.tagName) || "";
+            const isTyping =
+              tag === "INPUT" ||
+              tag === "TEXTAREA" ||
+              (e.target && e.target.isContentEditable);
+            if (overlay.classList.contains("open")) {
+              closeModal();
+            } else if (!isTyping) {
+              const ap = document.getElementById("ytm-audio-popover");
+              const fp = document.getElementById("ytm-friends-panel");
+              if (ap && ap.classList.contains("open") && window.__ytmCloseAudioPop) {
+                window.__ytmCloseAudioPop();
+              } else if (fp && fp.classList.contains("open")) {
+                fp.classList.remove("open");
+              }
+            }
           }
           return;
         }
@@ -709,6 +754,9 @@
       const applyModalLanguage = (lang) => {
         const t = getT(lang);
         btn.title = t.gearTitle;
+        btn.setAttribute("aria-label", t.gearTitle);
+        closeBtn.title = t.closeLabel;
+        closeBtn.setAttribute("aria-label", t.closeLabel);
         modalTitleSub.textContent = t.settingsTitleSub;
         langTitleNode.textContent = t.langLabel;
         accentTitleNode.textContent = t.accentTitle;
@@ -734,6 +782,8 @@
         discordObj.row.querySelector(".ytm-setting-label span:first-child").textContent = t.discordRpc;
         discordObj.row.querySelector(".ytm-setting-sub").textContent = t.discordRpcSub;
         checkUpdBtn.textContent = t.checkUpd;
+        // The Pro card and the Friends panel are built further down and hook in here
+        for (const fn of langListeners) fn();
         renderSleep(true);
         hkTitleNode.textContent = t.hkTitle;
         hkSubNode.textContent = t.hkSub;
@@ -747,6 +797,8 @@
         });
       };
 
+      const langListeners = [];
+      let shownLang = loadSettings().lang;
       const syncModalControls = () => {
         const s = loadSettings();
         minTrayObj.input.checked = Boolean(s.minimize_to_tray);
@@ -939,7 +991,6 @@
               errNet: "Connection error. Please try again.",
               ok: "Pro unlocked ✓",
               buyBtn: "Get Pro License Key (Shopier) ↗",
-              buyNote: "One-time license key (optional independent features).",
             }
           : {
               free: "Ücretsiz",
@@ -954,7 +1005,6 @@
               errNet: "Bağlantı hatası. Tekrar deneyin.",
               ok: "Pro aktif edildi ✓",
               buyBtn: "Pro Lisans Anahtarı Al (Shopier) ↗",
-              buyNote: "Tek seferlik lisans anahtarı (bağımsız ek özellikler).",
             };
       }
 
@@ -1029,6 +1079,14 @@
         if (active) proMasked.textContent = maskProKey(getProKey());
       }
       proListeners.push(renderProSettingsCard);
+      langListeners.push(() => {
+        renderProSettingsCard();
+        const lang = loadSettings().lang;
+        if (lang === shownLang) return;
+        // Old messages would stay in the previous language
+        shownLang = lang;
+        document.querySelectorAll(".ytm-pro-msg, #ytm-friends-panel .ytm-fr-status").forEach((n) => { n.textContent = ""; });
+      });
       proActBtn.addEventListener("click", () => activateProKey(proKeyInput.value, proMsg));
       proBuyBtn.addEventListener("click", openShopier);
       proRmBtn.addEventListener("click", removeProKey);
@@ -1036,7 +1094,11 @@
 
       // Friends / Live Activity Panel (Pro Feature — Unlocked via License Key)
       if (!document.getElementById("ytm-friends-panel")) {
-        const fBtn = el("button", { id: "ytm-friends-btn", title: t0.friendsBtnTitle }, [
+        const fBtn = el("button", {
+          id: "ytm-friends-btn",
+          title: t0.friendsBtnTitle,
+          "aria-label": t0.friendsBtnTitle,
+        }, [
           svgIcon(18, "0 0 24 24", [
             { tag: "path", d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", stroke: "currentColor", "stroke-width": "1.9", "stroke-linecap": "round" },
             { tag: "circle", cx: "9", cy: "7", r: "4", stroke: "currentColor", "stroke-width": "1.9" },
@@ -1048,7 +1110,11 @@
         const gb = document.getElementById("ytm-settings-btn");
         if (nr && gb && gb.parentElement === nr) nr.insertBefore(fBtn, gb);
 
-        const fClose = el("button", { class: "ytm-modal-close" }, [
+        const fClose = el("button", {
+          class: "ytm-modal-close",
+          title: t0.closeLabel,
+          "aria-label": t0.closeLabel,
+        }, [
           svgIcon(12, "0 0 24 24", [
             { d: "M18 6L6 18M6 6l12 12", stroke: "currentColor", "stroke-width": "2.4", "stroke-linecap": "round" },
           ]),
@@ -1123,20 +1189,9 @@
           listEl,
         ]);
 
-        const syncBannerText = el("span", { class: "ytm-fr-sync-text", text: "" });
-        const syncLeaveBtn = el("button", { class: "ytm-fr-sync-leave", type: "button", text: "Ayrıl" });
-        const syncBanner = el("div", { class: "ytm-fr-sync-banner" }, [
-          el("div", { class: "ytm-fr-sync-info" }, [
-            el("span", { class: "ytm-fr-sync-dot" }),
-            syncBannerText,
-          ]),
-          syncLeaveBtn,
-        ]);
-
         const fPanel = el("div", { id: "ytm-friends-panel" }, [
           el("div", { class: "ytm-fr-head" }, [fTitle, fClose]),
           frLockCard,
-          syncBanner,
           frNickCard,
           frAddCard,
           shareObj.row,
@@ -1144,26 +1199,13 @@
         ]);
         document.body.appendChild(fPanel);
 
-        const LISTEN_ALONG_KEY = "ytm_wave_listen_along_nick";
         let liveFriendNodes = [];
-        let lastSyncNavMs = 0;
 
         function fmtSec(sec) {
           const s = Math.max(0, Math.floor(sec || 0));
           const m = Math.floor(s / 60);
           const r = s % 60;
           return m + ":" + (r < 10 ? "0" : "") + r;
-        }
-        function getListenAlongNick() {
-          try { return (localStorage.getItem(LISTEN_ALONG_KEY) || "").trim(); } catch (_) { return ""; }
-        }
-        function setListenAlongNick(nick) {
-          try {
-            if (nick) localStorage.setItem(LISTEN_ALONG_KEY, nick);
-            else localStorage.removeItem(LISTEN_ALONG_KEY);
-          } catch (_) {}
-          fBtn.classList.toggle("co-listening", !!nick);
-          updateSyncBannerUI(null);
         }
         function computeLivePos(p) {
           const dur = Math.max(0, Number(p.duration_sec) || 0);
@@ -1174,31 +1216,6 @@
           const pos = base + elapsed;
           return dur > 0 ? Math.min(pos, dur) : pos;
         }
-        function updateSyncBannerUI(profile) {
-          const nick = getListenAlongNick();
-          const lang = loadSettings().lang;
-          syncLeaveBtn.textContent = lang === "en" ? "Leave" : "Ayrıl";
-          if (!nick || !isProActive()) {
-            syncBanner.classList.remove("active");
-            fBtn.classList.remove("co-listening");
-            return;
-          }
-          fBtn.classList.add("co-listening");
-          syncBanner.classList.add("active");
-          const prefix = lang === "en" ? "Listening with " : "Eş dinleniyor: ";
-          if (profile && profile.duration_sec > 0) {
-            const pos = computeLivePos(profile);
-            syncBannerText.textContent = `${prefix}${nick} · ${fmtSec(pos)} / ${fmtSec(profile.duration_sec)}`;
-          } else {
-            syncBannerText.textContent = `${prefix}${nick}`;
-          }
-        }
-        syncLeaveBtn.addEventListener("click", () => {
-          setListenAlongNick("");
-          refreshFriends();
-        });
-        fBtn.classList.toggle("co-listening", !!getListenAlongNick());
-
         function renderFriendsProGate() {
           const active = isProActive();
           const pt = proText(loadSettings().lang);
@@ -1212,6 +1229,11 @@
           frListCard.style.display = active ? "block" : "none";
         }
         proListeners.push(renderFriendsProGate);
+        langListeners.push(() => {
+          renderFriendsProGate();
+          refreshFriends();
+          if (window.__ytmListen) window.__ytmListen.refresh();
+        });
         frLockBtn.addEventListener("click", () => activateProKey(frLockInput.value, frLockMsg));
         frLockBuyBtn.addEventListener("click", openShopier);
         renderFriendsProGate();
@@ -1222,13 +1244,94 @@
           "Content-Type": "application/json",
         });
 
+        // Used by listen.js
+        window.__ytmFriendsReady = () => {
+          const s = loadSettings();
+          return isProActive() && Boolean(s.friend_nick && s.device_secret);
+        };
+        window.__ytmMyNick = () => loadSettings().friend_nick || "";
+        window.__ytmFriendRpc = async (fn, args) => {
+          const s = loadSettings();
+          const res = await fetch(`${BUILTIN_SB_URL}/rest/v1/rpc/${fn}`, {
+            method: "POST",
+            headers: sbHeaders(),
+            signal: AbortSignal.timeout(8000),
+            body: JSON.stringify({ p_nick: s.friend_nick, p_secret: s.device_secret, ...args }),
+          });
+          const data = res.ok ? await res.json() : null;
+          retryNickSession(data);
+          return data;
+        };
+
+        // Counter on the Friends button: friend requests plus Listen Together invites.
+        // While the window is in the background, a new one also shows a Windows notification.
+        const waiting = { friend: [], listen: [] };
+        const announced = new Set();
+        function renderWaiting() {
+          const t = getT(loadSettings().lang);
+          const n = waiting.friend.length + waiting.listen.length;
+          fBtn.classList.toggle("has-invite", n > 0);
+          fBtn.dataset.count = n > 9 ? "9+" : String(n);
+          const label = n > 0 ? `${t.friendsBtnTitle} (${n} ${t.frWaitingForYou})` : t.friendsBtnTitle;
+          fBtn.title = label;
+          fBtn.setAttribute("aria-label", label);
+        }
+        window.__ytmSetWaiting = (kind, items) => {
+          const old = waiting[kind].map((i) => i.id).join();
+          if (old === items.map((i) => i.id).join()) return;
+          waiting[kind] = items;
+          const t = getT(loadSettings().lang);
+          const away = document.hidden || !document.hasFocus();
+          for (const i of items) {
+            if (announced.has(i.id)) continue;
+            announced.add(i.id);
+            if (away && window.ipc && window.ipc.postMessage) {
+              window.ipc.postMessage(JSON.stringify({
+                type: "notify",
+                body: `@${i.nick} ${kind === "listen" ? t.frNotifyListen : t.frNotifyRequest}`,
+              }));
+            }
+          }
+          // Somebody who takes an invite back and sends it again is announced again
+          const open = new Set([...waiting.friend, ...waiting.listen].map((i) => i.id));
+          for (const id of [...announced]) if (!open.has(id)) announced.delete(id);
+          renderWaiting();
+        };
+        const setFriendRequests = (rels, me) => window.__ytmSetWaiting("friend", rels
+          .filter((r) => r.status === "pending" && r.addressee_nick === me)
+          .map((r) => ({ id: r.id, nick: r.requester_nick })));
+        window.__ytmOpenFriends = () => {
+          if (!fPanel.classList.contains("open")) fBtn.click();
+        };
+
+        async function runFriendRowAction(row, rpcName, body) {
+          const btns = row.querySelectorAll("button");
+          btns.forEach((b) => { b.disabled = true; });
+          try {
+            const res = await fetch(`${BUILTIN_SB_URL}/rest/v1/rpc/${rpcName}`, {
+              method: "POST",
+              headers: sbHeaders(),
+              signal: AbortSignal.timeout(8000),
+              body: JSON.stringify(body),
+            });
+            const data = res.ok ? await res.json() : null;
+            if (!data || !data.ok) throw new Error("rejected");
+            refreshFriends();
+          } catch (_) {
+            showNetError();
+            btns.forEach((b) => { b.disabled = false; });
+          }
+        }
+
         let friendsRefreshSeq = 0;
         async function refreshFriends() {
           const seq = ++friendsRefreshSeq;
           const s = loadSettings();
           const t = getT(s.lang);
           fTitle.textContent = t.frTitle;
-          fBtn.title = t.friendsBtnTitle;
+          renderWaiting();
+          fClose.title = t.closeLabel;
+          fClose.setAttribute("aria-label", t.closeLabel);
           nickLblNode.textContent = t.frNickLabel;
           nickSave.textContent = t.frNickSave;
           addLblNode.textContent = t.frAddLabel;
@@ -1245,6 +1348,7 @@
             const frRes = await fetch(`${BUILTIN_SB_URL}/rest/v1/rpc/get_my_friends`, {
               method: "POST",
               headers: sbHeaders(),
+              signal: AbortSignal.timeout(8000),
               body: JSON.stringify({ p_nick: s.friend_nick, p_secret: s.device_secret || "" }),
             });
             const frData = frRes.ok ? await frRes.json().catch(() => null) : null;
@@ -1256,20 +1360,27 @@
               listEl.appendChild(el("div", { class: "ytm-fr-status", text: "…" }));
               return;
             }
+            if (!frData) throw new Error("no answer"); // not the same as having no friends
             const rels = frData && frData.ok && Array.isArray(frData.friendships) ? frData.friendships : [];
             const profsAll = frData && frData.ok && Array.isArray(frData.profiles) ? frData.profiles : [];
+            setFriendRequests(rels, s.friend_nick);
             if (rels.length === 0) {
-              fBtn.classList.remove("has-invite");
+              window.__ytmFriendList = [];
+              if (window.__ytmListen) window.__ytmListen.refresh();
               listEl.appendChild(el("div", { class: "ytm-fr-status", text: t.frEmpty }));
               return;
             }
+            const freshNow = Date.now();
+            window.__ytmFriendList = profsAll.map((p) => ({
+              nick: p.nick,
+              online: Boolean(p.updated_at) && freshNow - Date.parse(p.updated_at) < 90000,
+            }));
+            if (window.__ytmListen) window.__ytmListen.refresh();
             const accepted = [];
-            let incomingCount = 0;
             for (const r of rels) {
               if (r.status === "accepted") {
                 accepted.push(r.requester_nick === s.friend_nick ? r.addressee_nick : r.requester_nick);
               } else if (r.status === "pending" && r.addressee_nick === s.friend_nick) {
-                incomingCount++;
                 const acceptBtn = el("button", { class: "ytm-fr-btn", text: t.frAccept });
                 const declineBtn = el("button", { class: "ytm-fr-btn ghost", text: t.frDecline });
                 const row = el("div", { class: "ytm-fr-item" }, [
@@ -1280,23 +1391,23 @@
                   acceptBtn,
                   declineBtn,
                 ]);
-                acceptBtn.addEventListener("click", async (e) => {
+                acceptBtn.addEventListener("click", (e) => {
                   e.stopPropagation();
-                  await fetch(`${BUILTIN_SB_URL}/rest/v1/rpc/respond_friend_request`, {
-                    method: "POST",
-                    headers: sbHeaders(),
-                    body: JSON.stringify({ p_nick: s.friend_nick, p_secret: s.device_secret || "", p_id: r.id, p_accept: true }),
+                  runFriendRowAction(row, "respond_friend_request", {
+                    p_nick: s.friend_nick,
+                    p_secret: s.device_secret || "",
+                    p_id: r.id,
+                    p_accept: true,
                   });
-                  refreshFriends();
                 });
-                declineBtn.addEventListener("click", async (e) => {
+                declineBtn.addEventListener("click", (e) => {
                   e.stopPropagation();
-                  await fetch(`${BUILTIN_SB_URL}/rest/v1/rpc/respond_friend_request`, {
-                    method: "POST",
-                    headers: sbHeaders(),
-                    body: JSON.stringify({ p_nick: s.friend_nick, p_secret: s.device_secret || "", p_id: r.id, p_accept: false }),
+                  runFriendRowAction(row, "respond_friend_request", {
+                    p_nick: s.friend_nick,
+                    p_secret: s.device_secret || "",
+                    p_id: r.id,
+                    p_accept: false,
                   });
-                  refreshFriends();
                 });
                 listEl.appendChild(row);
               } else if (r.status === "pending" && r.requester_nick === s.friend_nick) {
@@ -1308,38 +1419,39 @@
                   ]),
                   cancelBtn,
                 ]);
-                cancelBtn.addEventListener("click", async (e) => {
+                cancelBtn.addEventListener("click", (e) => {
                   e.stopPropagation();
-                  await fetch(`${BUILTIN_SB_URL}/rest/v1/rpc/delete_friendship`, {
-                    method: "POST",
-                    headers: sbHeaders(),
-                    body: JSON.stringify({ p_nick: s.friend_nick, p_secret: s.device_secret || "", p_id: r.id }),
+                  runFriendRowAction(row, "delete_friendship", {
+                    p_nick: s.friend_nick,
+                    p_secret: s.device_secret || "",
+                    p_id: r.id,
                   });
-                  refreshFriends();
                 });
                 listEl.appendChild(row);
               }
             }
-            fBtn.classList.toggle("has-invite", incomingCount > 0);
             if (accepted.length > 0) {
               liveFriendNodes = [];
-              const activeSyncNick = getListenAlongNick();
               const profs = profsAll;
               if (Array.isArray(profs)) {
                 const nowMs = Date.now();
-                const isEn = loadSettings().lang === "en";
                 for (const p of profs) {
                   const lastMs = p.updated_at ? Date.parse(p.updated_at) : 0;
                   const isStale = !lastMs || (nowMs - lastMs) > 90000;
                   const isOnline = !isStale && p.share_activity;
-                  const isSyncing = activeSyncNick && activeSyncNick === p.nick;
                   const trackText = !isOnline
                     ? t.frOffline
                     : p.current_title
                       ? `${p.current_title}${p.current_artist ? " - " + p.current_artist : ""}${p.is_playing ? "" : " (" + t.frPaused + ")"}`
                       : t.frPaused;
-                  const artNode = (isOnline && p.current_art)
-                    ? el("img", { class: "ytm-fr-art", src: p.current_art })
+                  const safeArt = typeof p.current_art === "string" && /^https:\/\//i.test(p.current_art.trim());
+                  const artNode = (isOnline && safeArt)
+                    ? el("img", {
+                        class: "ytm-fr-art",
+                        src: p.current_art.trim(),
+                        alt: "",
+                        referrerpolicy: "no-referrer",
+                      })
                     : el("div", { class: "ytm-fr-avatar", text: (p.nick || "?")[0].toUpperCase() });
 
                   const metaChildren = [
@@ -1348,9 +1460,7 @@
                       isOnline && p.current_title
                         ? el("span", {
                             class: "ytm-fr-sync-tag",
-                            text: isSyncing
-                              ? (isEn ? "Syncing" : "Eş Dinleniyor")
-                              : (isEn ? "Listen Along" : "Eş Dinle"),
+                            text: t.frPlayTrack,
                           })
                         : null,
                     ].filter(Boolean)),
@@ -1374,36 +1484,43 @@
                     liveFriendNodes.push({ p, fillEl, timeEl });
                   }
 
+                  const rel = rels.find((r) => r.status === "accepted" &&
+                    (r.requester_nick === p.nick || r.addressee_nick === p.nick));
+                  const removeBtn = el("button", {
+                    type: "button",
+                    class: "ytm-fr-btn ghost ytm-fr-remove",
+                    text: "×",
+                    title: t.frRemove,
+                    "aria-label": `${t.frRemove}: ${p.nick}`,
+                  });
+                  removeBtn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    if (!rel) return;
+                    if (removeBtn.textContent === "×") {
+                      // The second click confirms
+                      removeBtn.textContent = t.frRemoveSure;
+                      setTimeout(() => { removeBtn.textContent = "×"; }, 4000);
+                      return;
+                    }
+                    runFriendRowAction(item, "delete_friendship", {
+                      p_nick: s.friend_nick,
+                      p_secret: s.device_secret || "",
+                      p_id: rel.id,
+                    });
+                  });
+
                   const item = el("div", {
-                    class: "ytm-fr-item" + (isSyncing ? " syncing" : ""),
+                    class: "ytm-fr-item",
                     style: isOnline ? "" : "opacity: 0.62;",
                   }, [
                     artNode,
                     el("div", { class: "ytm-fr-meta" }, metaChildren),
+                    removeBtn,
                   ]);
                   if (isOnline && p.current_title) {
                     item.addEventListener("click", () => {
-                      if (isSyncing) {
-                        setListenAlongNick("");
-                        refreshFriends();
-                        return;
-                      }
                       if (p.video_id) {
-                        setListenAlongNick(p.nick);
-                        const myState = getMediaState();
-                        const targetPos = Math.floor(computeLivePos(p));
-                        if (myState.videoId !== p.video_id) {
-                          lastSyncNavMs = Date.now();
-                          window.location.href = `https://music.youtube.com/watch?v=${encodeURIComponent(p.video_id)}&t=${targetPos}s`;
-                        } else {
-                          const v = document.querySelector("video");
-                          if (v) {
-                            if (Math.abs(v.currentTime - targetPos) > 2.5) v.currentTime = targetPos;
-                            if (p.is_playing) v.play().catch(() => {});
-                            else v.pause();
-                          }
-                        }
-                        refreshFriends();
+                        window.__ytmOpenTrack(p.video_id, computeLivePos(p));
                       } else {
                         const q = encodeURIComponent(`${p.current_title} ${p.current_artist || ""}`);
                         window.location.href = `https://music.youtube.com/search?q=${q}`;
@@ -1426,40 +1543,47 @@
           if (fPanel.classList.contains("open") && isProActive() && !document.hidden) refreshFriends();
         }, 15000);
 
-        // Background poll for incoming friend invites when the panel is closed (Pro only)
+        // Background poll for incoming friend requests, also while the app is in the tray (Pro only)
         async function pollIncomingInvites() {
-          if (!isProActive() || fPanel.classList.contains("open") || document.hidden) return;
+          const panelInUse = () => fPanel.classList.contains("open") && !document.hidden;
+          if (!isProActive() || panelInUse()) return;
           const s = loadSettings();
           if (!s.friend_nick || !s.device_secret) return;
           try {
             const frRes = await fetch(`${BUILTIN_SB_URL}/rest/v1/rpc/get_my_friends`, {
               method: "POST",
               headers: sbHeaders(),
+              signal: AbortSignal.timeout(8000),
               body: JSON.stringify({ p_nick: s.friend_nick, p_secret: s.device_secret }),
             });
             if (!frRes.ok) return;
             const frData = await frRes.json().catch(() => null);
             retryNickSession(frData);
             if (!frData || !frData.ok || !Array.isArray(frData.friendships)) return;
-            if (fPanel.classList.contains("open")) return;
-            const hasInvite = frData.friendships.some(
-              (r) => r.status === "pending" && r.addressee_nick === s.friend_nick
-            );
-            fBtn.classList.toggle("has-invite", hasInvite);
+            if (panelInUse() || !isProActive()) return;
+            setFriendRequests(frData.friendships, s.friend_nick);
           } catch (_) {}
         }
-        setInterval(pollIncomingInvites, 120000);
+        setInterval(pollIncomingInvites, 60000);
 
         let wasProForInvitePoll = isProActive();
         proListeners.push(() => {
           const nowPro = isProActive();
           if (nowPro && !wasProForInvitePoll) pollIncomingInvites();
+          if (!nowPro) window.__ytmSetWaiting("friend", []);
           wasProForInvitePoll = nowPro;
         });
 
         let lastPresenceSend = 0;
         let presenceTimer = null;
+        // During an ad friends keep seeing the last track, paused, instead of the ad
+        let lastShared = null;
         async function publishMyPresence(state, force) {
+          if (document.querySelector("#movie_player.ad-showing")) {
+            state = { ...(lastShared || { title: "", artist: "", thumbnail: "" }), isPlaying: false };
+          } else {
+            lastShared = state;
+          }
           // Never share listening activity while the Friends feature is off
           if (!isProActive()) return;
           const s = loadSettings();
@@ -1512,57 +1636,6 @@
             node.timeEl.textContent = `${fmtSec(pos)} / ${fmtSec(node.p.duration_sec)}`;
           }
         }, 1000);
-
-        // Real-time Listen Along (Eş Dinleme) sync loop (every 4s while active)
-        setInterval(async () => {
-          const targetNick = getListenAlongNick();
-          if (!targetNick || !isProActive()) {
-            updateSyncBannerUI(null);
-            return;
-          }
-          if (Date.now() - lastSyncNavMs < 5000) return;
-          try {
-            const s = loadSettings();
-            if (!s.friend_nick || !s.device_secret) return;
-            const resp = await fetch(`${BUILTIN_SB_URL}/rest/v1/rpc/get_friend_sync`, {
-              method: "POST",
-              headers: sbHeaders(),
-              body: JSON.stringify({ p_nick: s.friend_nick, p_secret: s.device_secret, p_target: targetNick }),
-            });
-            const data = resp.ok ? await resp.json().catch(() => null) : null;
-            if (retryNickSession(data)) return;
-            const p = data && data.ok ? data.profile : null;
-            if (!p || !p.share_activity) {
-              setListenAlongNick("");
-              return;
-            }
-            const lastMs = p.updated_at ? Date.parse(p.updated_at) : 0;
-            if (!lastMs || (Date.now() - lastMs) > 90000) {
-              setListenAlongNick("");
-              return;
-            }
-            updateSyncBannerUI(p);
-            if (!p.video_id) return;
-            const myState = getMediaState();
-            const targetPos = computeLivePos(p);
-            if (myState.videoId !== p.video_id) {
-              lastSyncNavMs = Date.now();
-              window.location.href = `https://music.youtube.com/watch?v=${encodeURIComponent(p.video_id)}&t=${Math.floor(targetPos)}s`;
-              return;
-            }
-            const v = document.querySelector("video");
-            if (v) {
-              if (Math.abs(v.currentTime - targetPos) > 3.5) {
-                v.currentTime = targetPos;
-              }
-              if (p.is_playing && v.paused) {
-                v.play().catch(() => {});
-              } else if (!p.is_playing && !v.paused) {
-                v.pause();
-              }
-            }
-          } catch (_) {}
-        }, 4000);
 
         // Mark offline immediately if page unloads / app exits
         window.__ytmMarkOffline = () => {
@@ -1623,6 +1696,7 @@
           }
           nickInput.value = nick;
           renderNickLock(nick);
+          if (window.__ytmListen) window.__ytmListen.refresh(true);
         }
 
         // `asked` is the nick the request was for, empty for the automatic sign-in
@@ -1664,7 +1738,6 @@
             claimedNick = false;
             endClaim();
             try { sessionStorage.removeItem(NICK_SYNC_KEY); } catch (_) {}
-            setListenAlongNick("");
             setLocalNick("");
           }
           wasProForNick = nowPro;
@@ -1674,7 +1747,7 @@
 
         let lastNickRetry = 0;
         function retryNickSession(data) {
-          if (!data || data.ok || data.error !== "unauthorized" || Date.now() - lastNickRetry < 60000) return false;
+          if (!isProActive() || !data || data.ok || data.error !== "unauthorized" || Date.now() - lastNickRetry < 60000) return false;
           lastNickRetry = Date.now();
           claimedNick = false;
           requestNickSession("");
@@ -1707,7 +1780,7 @@
           if (!res) { showNetError(); return; }
           const data = res.ok ? await res.json().catch(() => null) : null;
           if (!data || !data.ok) {
-            statusEl.textContent = "@" + target + " (not found / already added)";
+            statusEl.textContent = "@" + target + " " + getT(cur.lang).frAddFailed;
             return;
           }
           const t = getT(cur.lang);
@@ -1814,9 +1887,14 @@
         icon.appendChild(w1);
         icon.appendChild(w2);
 
-        const aBtn = el("button", { id: "ytm-audio-btn", type: "button", title: "Ses Çıkışı / Audio Output" }, [icon]);
+        const aBtn = el("button", {
+          id: "ytm-audio-btn",
+          type: "button",
+          title: t0.audioBtnTitle,
+          "aria-label": t0.audioBtnTitle,
+        }, [icon]);
         const pop = el("div", { id: "ytm-audio-popover" });
-        const popHdr = el("div", { class: "ytm-audio-hdr" });
+        const popHdr = el("div", { class: "ytm-audio-hdr", text: t0.audioPopTitle });
         const popList = el("div", { id: "ytm-audio-list" });
         pop.appendChild(popHdr);
         pop.appendChild(popList);
@@ -1875,6 +1953,7 @@
           pop.classList.remove("open");
           aBtn.classList.remove("open");
         }
+        window.__ytmCloseAudioPop = closeAudioPop;
 
         function positionAudioPop() {
           const rect = aBtn.getBoundingClientRect();
@@ -1887,10 +1966,12 @@
 
         function renderAudioDevices() {
           mountAudioBtn();
-          const lang = getLangSafe();
+          const t = getT(getLangSafe());
           const hasMulti = audioDevices.length >= 2;
           aBtn.classList.toggle("visible", hasMulti);
-          aBtn.title = lang === "en" ? "Audio Output Device" : "Ses Çıkış Cihazı";
+          aBtn.title = t.audioBtnTitle;
+          aBtn.setAttribute("aria-label", t.audioBtnTitle);
+          popHdr.textContent = t.audioPopTitle;
 
           const bPillEl = document.getElementById("ytm-battery-pill");
           if (bPillEl) bPillEl.classList.toggle("clickable", hasMulti);
@@ -1900,7 +1981,6 @@
             return;
           }
 
-          popHdr.textContent = lang === "en" ? "Audio Output" : "Ses Çıkışı";
           while (popList.firstChild) popList.removeChild(popList.firstChild);
 
           for (const dev of audioDevices) {
@@ -1953,6 +2033,7 @@
           audioDevices = Array.isArray(list) ? list : [];
           renderAudioDevices();
         };
+        langListeners.push(renderAudioDevices);
 
         // Notify Rust host that navbar & player bar callbacks are mounted so initial BT/audio state is replayed
         if (!window.__ytmUiReadySent) {
@@ -2063,13 +2144,12 @@
     const duration = video && isFinite(video.duration) && video.duration > 0 ? Math.floor(video.duration) : 0;
     let videoId = "";
     try {
-      videoId = new URLSearchParams(window.location.search).get("v") || "";
-      if (!videoId) {
-        const mp = document.querySelector("#movie_player");
-        if (mp && typeof mp.getVideoData === "function") {
-          videoId = (mp.getVideoData() && mp.getVideoData().video_id) || "";
-        }
+      // The player knows the current track; the address can still show the previous one
+      const mp = document.querySelector("#movie_player");
+      if (mp && typeof mp.getVideoData === "function") {
+        videoId = (mp.getVideoData() && mp.getVideoData().video_id) || "";
       }
+      if (!videoId) videoId = new URLSearchParams(window.location.search).get("v") || "";
     } catch (_) {}
     const liked = isTrackLiked();
     return { title, artist, album, thumbnail, isPlaying, currentTime, duration, videoId, liked };
@@ -2109,6 +2189,7 @@
       : Date.now() >= st.at;
     if (due) {
       setSleep("off");
+      if (window.__ytmListen) window.__ytmListen.sleepPause();
       playback("pause");
     }
     if (onSleepChange) onSleepChange();
@@ -2289,6 +2370,7 @@
         current_time: state.currentTime,
         duration: state.duration,
         liked: Boolean(state.liked),
+        ad: Boolean(document.querySelector("#movie_player.ad-showing")),
         window_title: windowTitle,
       });
 
@@ -2320,6 +2402,8 @@
     else clickButton("#play-pause-button");
   }
   window.__ytmPlayback = playback;
+  window.__ytmMediaState = getMediaState;
+  window.__ytmLang = () => (loadSettings().lang === "en" ? "en" : "tr");
 
   function adjustVolume(delta) {
     try {

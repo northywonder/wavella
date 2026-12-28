@@ -11,7 +11,7 @@
 
   <p>
     <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?style=flat-square" alt="Platform" />
-    <img src="https://img.shields.io/badge/portable-~800%20KB_.exe-1DB954?style=flat-square" alt="Portable" />
+    <img src="https://img.shields.io/badge/portable-~1.2%20MB_.exe-1DB954?style=flat-square" alt="Portable" />
     <img src="https://img.shields.io/badge/language-Rust-DEA584?style=flat-square" alt="Rust" />
     <img src="https://img.shields.io/badge/license-MIT-FF5500?style=flat-square" alt="License" />
   </p>
@@ -63,7 +63,7 @@
 No Rust, no Visual Studio, and no installer needed!
 
 1. Go to the **[Latest Release](https://github.com/northywonder/yt-wave-music/releases/latest)** page.
-2. Download **`YT-Wave-Music.exe`** (`~1 MB`).
+2. Download **`YT-Wave-Music.exe`** (`~1.2 MB`).
 3. Double-click **`YT-Wave-Music.exe`** and start listening immediately.
 
 > **Note**: Windows 10/11 already includes WebView2 Runtime out of the box. If Windows SmartScreen displays a warning (because the executable is open-source and unsigned), click **More info → Run anyway**.
@@ -72,7 +72,7 @@ No Rust, no Visual Studio, and no installer needed!
 
 ## Features
 
-- **Ultra-Lightweight Portable App**: Single `~840 KB` executable with low RAM and CPU usage.
+- **Ultra-Lightweight Portable App**: Single `~1.2 MB` executable with low RAM and CPU usage.
 - **Full Turkish & English Language Support (`TR` / `EN`)**: Switch live in **Settings** without restarting — updates Settings, Mini-Player, 3s Toast Popup, System Tray menu, Taskbar tooltips, and hotkey conflict messages instantly.
 - **One-Click Automatic Updates (GitHub Releases)**: Checks GitHub Releases in the background on startup; when a newer version is published, an **`Update available`** badge appears right next to the Settings icon. Click it, confirm, and the app automatically downloads, replaces itself, and restarts. Also includes a manual **Check for Updates** button in Settings.
 - **Live Bluetooth Headset Battery Indicator**: Automatically detects connected Bluetooth headphones/earbuds and displays the device name and battery percentage (with a color-coded status dot: green `>35%`, amber `16–35%`, red `≤15%`) in the **main top bar**, **Mini-Player**, and **System Tray tooltip**.
@@ -80,7 +80,7 @@ No Rust, no Visual Studio, and no installer needed!
   - Supports standard **Bluetooth headsets** (Sony, JBL, Samsung, Bose, etc.) via Windows PnP battery reporting.
   - **Dynamic Instant Disconnect & Startup Sync**: Uses native Windows `IMMDeviceEnumerator` audio endpoint monitoring to detect disconnects in ~1 second (zero flicker while connected) and immediately syncs when launching with headphones already connected.
 - **Spotify-Style Audio Output Device Switcher**: When **2 or more** audio output devices are connected (wired/wireless headphones, speakers, monitors, etc.), a clean **Connect to a device** icon automatically appears between the **Volume** and **Repeat** buttons in the player bar (also accessible by clicking the Bluetooth battery pill). Click to switch the active Windows default audio output device instantly via native Win32 COM (`IMMDeviceEnumerator` + `IPolicyConfig`).
-- **Friends Activity (Plug & Play — Zero User Setup)**: Create a unique **`@nick`** linked to your Pro license (enter your license after a reinstall or on a new PC and your nick and friends come right back), send friend invites (Accept / Decline / Cancel with notification dot), toggle privacy (*"Share what I'm listening to"*), view each friend's **live playback timestamp & mini progress bar**, and click any friend to **Listen Along** in real time (syncs track, seek position, and play/pause automatically) — powered by built-in Supabase cloud with Row Level Security (RLS).
+- **Friends Activity (Plug & Play — Zero User Setup)**: Create a unique **`@nick`** linked to your Pro license (enter your license after a reinstall or on a new PC and your nick and friends come right back), send friend invites (Accept / Decline / Cancel with notification dot), toggle privacy (*"Share what I'm listening to"*), view each friend's **live playback timestamp & mini progress bar**, and use invite-based **Listen Together** (the host controls playback; track, position, and play/pause stay synced for up to 5 invitees) — powered by built-in Supabase cloud with Row Level Security (RLS).
 - **Sleep Timer**: Pause automatically after 15–120 minutes or at the end of the current track (**Settings → Sleep timer**).
 - **Remembers Your Window**: Size, position and maximized state are restored on the next launch.
 - **Native Discord Rich Presence (ON/OFF)**: Shows the track with album artwork and a progress bar. Pure Rust Windows named-pipe (`\\.\pipe\discord-ipc-0`) client with zero extra dependencies — built-in Discord integration, just toggle on/off anytime in Settings.
@@ -134,12 +134,16 @@ No Rust, no Visual Studio, and no installer needed!
 
 ## Performance & RAM Usage
 
-Measured live on Windows 11 during playback (`~1.1 MB` single `.exe` on disk). Working Set reflects OS-paged memory (including after trim), while **Private Bytes** reflects real committed RAM used by WebView2:
+Measured live on Windows 11 during playback (`~1.2 MB` single `.exe` on disk, `target/release/ytm-desktop.exe`). Working Set reflects OS-paged memory (including after trim), while **Private Bytes** reflects real committed RAM used by WebView2.
 
-| Metric | Before Optimization (Baseline) | After Optimization (`v1.3.0`) | Notes |
+> **v1.7.0+ GPU mode**: Hardware-accelerated rendering is enabled (capped with `--force-gpu-mem-available-mb=96`). Total private memory during active music playback is approximately **590 MB** (measured on this PC).
+
+The table below reflects measurements from **v1.6 and earlier** (when GPU rendering was disabled):
+
+| Metric | Before Optimization (Baseline) | After Optimization (`v1.3.0`–`v1.6`) | Notes |
 | :--- | :---: | :---: | :--- |
 | **Rust host (`YT-Wave-Music.exe`)** | `71.7 MB` WS / `8.1 MB` Private | **`3.7 MB` WS** *(tray)* / **`7.6–8.2 MB` Private** | Single-instance guard, SMTC, Tray, Taskbar, Audio Switcher & Hotkeys |
-| **WebView2 `gpu-process` (Private)** | `578.8 MB` | **`23.2 MB`** | `--disable-gpu --disable-software-rasterizer` |
+| **WebView2 `gpu-process` (Private)** | `578.8 MB` | **`23.2 MB`** | `--disable-gpu --disable-software-rasterizer` *(v1.6 and earlier)* |
 | **WebView2 total (8 processes, Private)** | `936.2 MB` | **`~326–349 MB`** | `--enable-low-end-device-mode`, V8 `160 MB` cap, `wry::MemoryUsageLevel::Low` on hide |
 | **WebView2 total (Working Set, trimmed)** | `1206.8 MB` | **`~73.9 MB`** *(tray trim)* / **`~710–730 MB`** *(active)* | OS Working Set drops on tray trim; pages may fault back in during active playback |
 

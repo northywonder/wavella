@@ -1,0 +1,671 @@
+(function () {
+  if (window.top !== window || location.hostname !== "music.youtube.com" || window.__ytmListenUi) return;
+  window.__ytmListenUi = true;
+
+  const I18N = {
+    tr: {
+      title: "Ortak Dinle",
+      liveBadge: "Canlı",
+      noneDesc: "Bir arkadaşını davet et; aynı şarkıyı aynı anda dinleyin.",
+      noFriends: "Henüz ekli arkadaş yok.",
+      invite: "Davet et",
+      inviteSection: "Arkadaşlarını davet et",
+      online: "Çevrimiçi",
+      offline: "Çevrimdışı",
+      hostLine: "Şarkıyı sen yönetiyorsun",
+      guestLine: "@{host} ile dinliyorsun",
+      members: "Katılımcılar",
+      otherMembers: "Diğer katılımcılar",
+      listening: "Dinliyor",
+      invited: "Davet edildi",
+      noMembers: "Henüz katılımcı yok.",
+      kick: "Kaldır",
+      end: "Bitir",
+      leave: "Ayrıl",
+      resume: "Devam et",
+      noTrack: "Şarkı bekleniyor…",
+      syncIdle: "Bağlanıyor…",
+      syncSynced: "Eşitlendi",
+      syncSyncing: "Eşitleniyor…",
+      syncAd: "Reklam bitince eşitlenecek",
+      syncPaused: "Sen duraklattın",
+      syncOffline: "Bağlantı yok",
+      syncUnavailable: "Bu şarkı sende açılamıyor",
+      toastMsg: "@{host} seni ortak dinlemeye davet ediyor",
+      join: "Katıl",
+      decline: "Reddet",
+      close: "Kapat",
+      evHostLeftNamed: "@{host} ile ortak dinleme sona erdi",
+      evHostLeft: "Ortak dinleme sona erdi",
+      evRemoved: "Odadan çıkarıldın",
+      err_not_friend: "Bu kullanıcı arkadaş listende değil.",
+      err_full: "Oda dolu.",
+      err_cooldown: "Biraz bekleyip tekrar dene.",
+      err_expired: "Davetin süresi dolmuş.",
+      err_net_error: "Bağlantı hatası. Tekrar dene.",
+      err_unauthorized: "Oturum doğrulanamadı.",
+      err_generic: "İşlem tamamlanamadı.",
+    },
+    en: {
+      title: "Listen Together",
+      liveBadge: "Live",
+      noneDesc: "Invite a friend to listen to the same track together.",
+      noFriends: "No friends added yet.",
+      invite: "Invite",
+      inviteSection: "Invite friends",
+      online: "Online",
+      offline: "Offline",
+      hostLine: "You're controlling playback",
+      guestLine: "Listening with @{host}",
+      members: "Members",
+      otherMembers: "Other members",
+      listening: "Listening",
+      invited: "Invited",
+      noMembers: "No members yet.",
+      kick: "Remove",
+      end: "End",
+      leave: "Leave",
+      resume: "Resume",
+      noTrack: "Waiting for track…",
+      syncIdle: "Connecting…",
+      syncSynced: "Synced",
+      syncSyncing: "Syncing…",
+      syncAd: "Will sync after the ad",
+      syncPaused: "You paused",
+      syncOffline: "Offline",
+      syncUnavailable: "This track can't be played here",
+      toastMsg: "@{host} invited you to listen together",
+      join: "Join",
+      decline: "Decline",
+      close: "Close",
+      evHostLeftNamed: "Your session with @{host} has ended",
+      evHostLeft: "The session has ended",
+      evRemoved: "You were removed from the room",
+      err_not_friend: "This user is not on your friends list.",
+      err_full: "The room is full.",
+      err_cooldown: "Please wait a moment and try again.",
+      err_expired: "This invite has expired.",
+      err_net_error: "Network error. Please try again.",
+      err_unauthorized: "Authorization failed.",
+      err_generic: "Action could not be completed.",
+    },
+  };
+
+  let subscribed = false;
+  let cardEl = null;
+  let toastEl = null;
+  let lastCardKey = "";
+  let lastToastKey = "";
+  let lastShownEventId = null;
+  let lastRoomHost = "";
+  let notice = null; // { kind: "info"|"error", key: string, host?: string }
+  let noticeTimer = null;
+
+  function getLang() {
+    try {
+      if (typeof window.__ytmLang === "function") {
+        return window.__ytmLang() === "en" ? "en" : "tr";
+      }
+    } catch (_) {}
+    return "tr";
+  }
+
+  function t(key, vars) {
+    const lang = getLang();
+    const dict = I18N[lang] || I18N.tr;
+    let str = dict[key] != null ? dict[key] : (I18N.tr[key] || key);
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) {
+        str = str.replace("{" + k + "}", String(v));
+      }
+    }
+    return str;
+  }
+
+  function isSafeHttps(url) {
+    return typeof url === "string" && /^https:\/\//i.test(url.trim());
+  }
+
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v == null || v === false) continue;
+        if (k === "class") node.className = v;
+        else if (k === "text") node.textContent = v;
+        else if (k === "disabled") node.disabled = Boolean(v);
+        else if (k === "hidden") node.hidden = Boolean(v);
+        else node.setAttribute(k, v === true ? "" : String(v));
+      }
+    }
+    if (children) {
+      for (const c of children) {
+        if (typeof c === "string") node.appendChild(document.createTextNode(c));
+        else if (c) node.appendChild(c);
+      }
+    }
+    return node;
+  }
+
+  function clearChildren(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function getState() {
+    try {
+      if (window.__ytmListen && typeof window.__ytmListen.getState === "function") {
+        const s = window.__ytmListen.getState();
+        if (s && typeof s === "object") return s;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function showNotice(kind, key, host) {
+    notice = { kind, key, host: host || "" };
+    if (noticeTimer) {
+      clearTimeout(noticeTimer);
+      noticeTimer = null;
+    }
+    noticeTimer = setTimeout(() => {
+      noticeTimer = null;
+      notice = null;
+      renderAll();
+    }, 6000);
+    renderAll();
+  }
+
+  function handleActionResult(res) {
+    if (!res || res.ok) return;
+    const code = typeof res.error === "string" ? res.error : "generic";
+    const key = "err_" + code;
+    showNotice("error", I18N.tr[key] ? key : "err_generic");
+  }
+
+  function callApi(method, args) {
+    const api = window.__ytmListen;
+    if (!api || typeof api[method] !== "function") return;
+    try {
+      const p = api[method].apply(api, args || []);
+      if (p && typeof p.then === "function") {
+        p.then(handleActionResult, () => showNotice("error", "err_net_error"));
+      }
+    } catch (_) {
+      showNotice("error", "err_generic");
+    }
+  }
+
+  function sortFriends(list) {
+    return list.slice().sort((a, b) => {
+      const ao = a && a.online ? 1 : 0;
+      const bo = b && b.online ? 1 : 0;
+      if (ao !== bo) return bo - ao;
+      return String((a && a.nick) || "").localeCompare(String((b && b.nick) || ""));
+    });
+  }
+
+  function buildAvatar(nick, extraClass) {
+    const letter = (nick && String(nick).trim().charAt(0).toUpperCase()) || "?";
+    return el("div", {
+      class: "ytm-fr-avatar" + (extraClass ? " " + extraClass : ""),
+      text: letter,
+      "aria-hidden": "true",
+    });
+  }
+
+  function buildCover(art, fallbackLabel) {
+    if (isSafeHttps(art)) {
+      return el("img", {
+        class: "ytm-fr-art",
+        src: art.trim(),
+        alt: "",
+        decoding: "async",
+        loading: "lazy",
+        referrerpolicy: "no-referrer",
+      });
+    }
+    return buildAvatar(fallbackLabel || "♪");
+  }
+
+  function buildTrackRow(room) {
+    const title = (room && room.title) || t("noTrack");
+    const artist = (room && room.artist) || "";
+    const meta = el("div", { class: "ytm-lt-now-meta" }, [
+      el("div", { class: "ytm-lt-track", text: title, title: title }),
+      artist ? el("div", { class: "ytm-lt-artist", text: artist, title: artist }) : null,
+    ]);
+    return el("div", { class: "ytm-lt-now" }, [
+      buildCover(room && room.art, title),
+      meta,
+    ]);
+  }
+
+  function buildFriendInviteRow(friend, pending) {
+    const nick = String((friend && friend.nick) || "");
+    const online = Boolean(friend && friend.online);
+    const btn = el("button", {
+      type: "button",
+      class: "ytm-fr-btn ytm-lt-btn-sm",
+      text: t("invite"),
+      disabled: pending,
+    });
+    btn.addEventListener("click", () => callApi("invite", [nick]));
+
+    return el("div", { class: "ytm-fr-item" + (online ? "" : " offline") }, [
+      buildAvatar(nick, "ytm-lt-avatar"),
+      el("div", { class: "ytm-lt-meta" }, [
+        el("div", { class: "ytm-lt-nick", text: "@" + nick, title: "@" + nick }),
+        el("div", { class: "ytm-lt-sub" + (online ? " live" : ""), text: online ? t("online") : t("offline") }),
+      ]),
+      btn,
+    ]);
+  }
+
+  function buildMemberRow(member, canKick, pending) {
+    const nick = String((member && member.nick) || "");
+    const joined = member && member.status === "joined";
+    const statusText = joined ? t("listening") : t("invited");
+
+    let kickBtn = null;
+    if (canKick) {
+      kickBtn = el("button", {
+        type: "button",
+        class: "ytm-fr-btn ghost ytm-lt-btn-sm",
+        text: t("kick"),
+        disabled: pending,
+      });
+      kickBtn.addEventListener("click", () => callApi("kick", [nick]));
+    }
+
+    return el("div", { class: "ytm-fr-item" + (member && member.online === false ? " offline" : "") }, [
+      buildAvatar(nick, "ytm-lt-avatar"),
+      el("div", { class: "ytm-lt-meta" }, [
+        el("div", { class: "ytm-lt-nick", text: "@" + nick, title: "@" + nick }),
+        el("div", { class: "ytm-lt-sub" + (joined ? " live" : ""), text: statusText }),
+      ]),
+      kickBtn,
+    ]);
+  }
+
+  function getSyncStatusInfo(syncStatus) {
+    switch (syncStatus) {
+      case "synced":
+        return { text: t("syncSynced"), cls: "synced" };
+      case "syncing":
+        return { text: t("syncSyncing"), cls: "" };
+      case "ad":
+        return { text: t("syncAd"), cls: "warn" };
+      case "paused":
+        return { text: t("syncPaused"), cls: "warn" };
+      case "offline":
+        return { text: t("syncOffline"), cls: "warn" };
+      case "unavailable":
+        return { text: t("syncUnavailable"), cls: "warn" };
+      default:
+        return { text: t("syncIdle"), cls: "" };
+    }
+  }
+
+  function ensureCard() {
+    const panel = document.getElementById("ytm-friends-panel");
+    if (!panel) return null;
+    const head = panel.querySelector(".ytm-fr-head");
+    if (!head) return null;
+
+    if (!cardEl) {
+      cardEl = el("div", {
+        id: "ytm-listen-card",
+        class: "ytm-fr-card",
+        hidden: true,
+      });
+    }
+
+    if (cardEl.parentElement !== panel || head.nextSibling !== cardEl) {
+      panel.insertBefore(cardEl, head.nextSibling);
+    }
+    return cardEl;
+  }
+
+  function ensureToast() {
+    if (!document.body) return null;
+    if (!toastEl) {
+      toastEl = el("div", {
+        id: "ytm-listen-toast",
+        role: "status",
+        "aria-live": "polite",
+        hidden: true,
+      });
+    }
+    if (toastEl.parentElement !== document.body) {
+      document.body.appendChild(toastEl);
+    }
+    return toastEl;
+  }
+
+  function updateFriendsButton(state) {
+    const btn = document.getElementById("ytm-friends-btn");
+    if (!btn) return;
+    const inRoom = Boolean(state && state.enabled && (state.role === "host" || state.role === "guest"));
+    if (btn.classList.contains("co-listening") !== inRoom) {
+      btn.classList.toggle("co-listening", inRoom);
+    }
+    if (window.__ytmSetWaiting) {
+      const all = state && state.enabled && Array.isArray(state.allInvites) ? state.allInvites : [];
+      window.__ytmSetWaiting("listen", all.map((i) => ({ id: i.room, nick: String(i.host || "") })));
+    }
+  }
+
+  function renderCard(state, lang) {
+    const card = ensureCard();
+    if (!card) return;
+
+    const enabled = Boolean(state && state.enabled);
+    const snapshot = JSON.stringify({
+      lang,
+      enabled,
+      role: (state && state.role) || "none",
+      myNick: (state && state.myNick) || "",
+      room: (state && state.room) || null,
+      members: (state && state.members) || [],
+      friends: (state && state.friends) || [],
+      invites: (state && state.allInvites) || [],
+      syncStatus: (state && state.syncStatus) || "idle",
+      pending: Boolean(state && state.pending),
+      notice,
+    });
+
+    if (snapshot === lastCardKey) return;
+    lastCardKey = snapshot;
+
+    if (!enabled) {
+      card.hidden = true;
+      clearChildren(card);
+      return;
+    }
+
+    card.hidden = false;
+    clearChildren(card);
+
+    const role = state.role || "none";
+    const pending = Boolean(state.pending);
+    const friends = Array.isArray(state.friends) ? state.friends : [];
+    const members = Array.isArray(state.members) ? state.members : [];
+    const myNick = String(state.myNick || "").toLowerCase();
+
+    const header = el("div", { class: "ytm-lt-head" }, [
+      el("span", { class: "ytm-fr-label ytm-lt-title", text: t("title") }),
+      role === "host" || role === "guest"
+        ? el("span", { class: "ytm-lt-pill", text: t("liveBadge") })
+        : null,
+    ]);
+    card.appendChild(header);
+
+    if (notice) {
+      const msg = t(notice.key, notice.host ? { host: notice.host } : undefined);
+      card.appendChild(
+        el("div", {
+          class: "ytm-lt-notice" + (notice.kind === "info" ? " info" : ""),
+          text: msg,
+          title: msg,
+        })
+      );
+    }
+
+    for (const inv of Array.isArray(state.allInvites) ? state.allInvites : []) {
+      const host = String(inv.host || "");
+      const no = el("button", {
+        type: "button", class: "ytm-fr-btn ghost ytm-lt-btn-sm", text: t("decline"), disabled: pending,
+      });
+      no.addEventListener("click", () => callApi("respond", [inv.room, false]));
+      const yes = el("button", {
+        type: "button", class: "ytm-fr-btn ytm-lt-btn-sm", text: t("join"), disabled: pending,
+      });
+      yes.addEventListener("click", () => callApi("respond", [inv.room, true]));
+      card.appendChild(
+        el("div", { class: "ytm-lt-invite" }, [
+          el("div", { class: "ytm-lt-desc", text: t("toastMsg", { host }) }),
+          el("div", { class: "ytm-lt-actions" }, [no, yes]),
+        ])
+      );
+    }
+
+    if (role === "host") {
+      card.appendChild(el("div", { class: "ytm-lt-desc", text: t("hostLine") }));
+      if (state.room) card.appendChild(buildTrackRow(state.room));
+
+      card.appendChild(el("div", { class: "ytm-fr-label ytm-lt-section-label", text: t("members") }));
+      const memberList = el("div", { class: "ytm-lt-list" });
+      if (members.length === 0) {
+        memberList.appendChild(el("div", { class: "ytm-lt-empty", text: t("noMembers") }));
+      } else {
+        for (const m of members) {
+          memberList.appendChild(buildMemberRow(m, true, pending));
+        }
+      }
+      card.appendChild(memberList);
+
+      const memberSet = new Set(members.map((m) => String((m && m.nick) || "").toLowerCase()));
+      const invitable = sortFriends(
+        friends.filter((f) => {
+          const n = String((f && f.nick) || "").toLowerCase();
+          return n && n !== myNick && !memberSet.has(n);
+        })
+      );
+      if (invitable.length > 0) {
+        card.appendChild(el("div", { class: "ytm-fr-label ytm-lt-section-label", text: t("inviteSection") }));
+        const invList = el("div", { class: "ytm-lt-list" });
+        for (const f of invitable) {
+          invList.appendChild(buildFriendInviteRow(f, pending));
+        }
+        card.appendChild(invList);
+      }
+
+      const endBtn = el("button", {
+        type: "button",
+        class: "ytm-fr-btn ytm-lt-btn-sm ytm-lt-btn-danger",
+        text: t("end"),
+        disabled: pending,
+      });
+      endBtn.addEventListener("click", () => callApi("leave"));
+      card.appendChild(el("div", { class: "ytm-lt-actions" }, [endBtn]));
+    } else if (role === "guest") {
+      const hostNick = (state.room && state.room.host) || "";
+      card.appendChild(
+        el("div", { class: "ytm-lt-desc", text: hostNick ? t("guestLine", { host: hostNick }) : t("title") })
+      );
+      if (state.room) card.appendChild(buildTrackRow(state.room));
+
+      const syncInfo = getSyncStatusInfo(state.syncStatus);
+      const statusRow = el("div", { class: "ytm-lt-status-row" }, [
+        el("span", { class: "ytm-fr-status" + (syncInfo.cls ? " " + syncInfo.cls : ""), text: syncInfo.text }),
+      ]);
+      if (state.syncStatus === "paused") {
+        const resumeBtn = el("button", {
+          type: "button",
+          class: "ytm-fr-btn ytm-lt-btn-sm",
+          text: t("resume"),
+          disabled: pending,
+        });
+        resumeBtn.addEventListener("click", () => callApi("resumeSync"));
+        statusRow.appendChild(resumeBtn);
+      }
+      card.appendChild(statusRow);
+
+      const others = members.filter((m) => String((m && m.nick) || "").toLowerCase() !== myNick);
+      if (others.length > 0) {
+        card.appendChild(el("div", { class: "ytm-fr-label ytm-lt-section-label", text: t("otherMembers") }));
+        const otherList = el("div", { class: "ytm-lt-list" });
+        for (const m of others) {
+          otherList.appendChild(buildMemberRow(m, false, pending));
+        }
+        card.appendChild(otherList);
+      }
+
+      const leaveBtn = el("button", {
+        type: "button",
+        class: "ytm-fr-btn ghost ytm-lt-btn-sm",
+        text: t("leave"),
+        disabled: pending,
+      });
+      leaveBtn.addEventListener("click", () => callApi("leave"));
+      card.appendChild(el("div", { class: "ytm-lt-actions" }, [leaveBtn]));
+    } else {
+      card.appendChild(el("div", { class: "ytm-lt-desc", text: t("noneDesc") }));
+      const list = sortFriends(
+        friends.filter((f) => {
+          const n = String((f && f.nick) || "").toLowerCase();
+          return n && n !== myNick;
+        })
+      );
+      const friendList = el("div", { class: "ytm-lt-list" });
+      if (list.length === 0) {
+        friendList.appendChild(el("div", { class: "ytm-lt-empty", text: t("noFriends") }));
+      } else {
+        for (const f of list) {
+          friendList.appendChild(buildFriendInviteRow(f, pending));
+        }
+      }
+      card.appendChild(friendList);
+    }
+  }
+
+  function renderToast(state, lang) {
+    const toast = ensureToast();
+    if (!toast) return;
+
+    const enabled = Boolean(state && state.enabled);
+    const invites = enabled && state && Array.isArray(state.invites) ? state.invites : [];
+    const first = invites.length > 0 ? invites[0] : null;
+    const pending = Boolean(state && state.pending);
+
+    const snapshot = JSON.stringify({
+      lang,
+      pending,
+      invite: first || null,
+    });
+
+    if (snapshot === lastToastKey) return;
+    lastToastKey = snapshot;
+
+    if (!first) {
+      toast.hidden = true;
+      clearChildren(toast);
+      return;
+    }
+
+    toast.hidden = false;
+    clearChildren(toast);
+
+    const roomId = first.room;
+    const host = String(first.host || "");
+
+    const closeBtn = el("button", {
+      type: "button",
+      class: "ytm-lt-toast-close",
+      "aria-label": t("close"),
+      title: t("close"),
+      text: "×",
+    });
+    closeBtn.addEventListener("click", () => callApi("dismissInvite", [roomId]));
+
+    toast.appendChild(
+      el("div", { class: "ytm-lt-toast-head" }, [
+        el("div", { class: "ytm-lt-toast-msg", text: t("toastMsg", { host }) }),
+        closeBtn,
+      ])
+    );
+
+    if (first.title) {
+      const meta = el("div", { class: "ytm-lt-now-meta" }, [
+        el("div", { class: "ytm-lt-track", text: first.title, title: first.title }),
+        first.artist ? el("div", { class: "ytm-lt-artist", text: first.artist, title: first.artist }) : null,
+      ]);
+      toast.appendChild(
+        el("div", { class: "ytm-lt-toast-track" }, [
+          buildCover(first.art, first.title),
+          meta,
+        ])
+      );
+    }
+
+    const declineBtn = el("button", {
+      type: "button",
+      class: "ytm-fr-btn ghost ytm-lt-btn-sm",
+      text: t("decline"),
+      disabled: pending,
+    });
+    declineBtn.addEventListener("click", () => callApi("respond", [roomId, false]));
+
+    const joinBtn = el("button", {
+      type: "button",
+      class: "ytm-fr-btn ytm-lt-btn-sm",
+      text: t("join"),
+      disabled: pending,
+    });
+    joinBtn.addEventListener("click", () => callApi("respond", [roomId, true]));
+
+    toast.appendChild(el("div", { class: "ytm-lt-toast-actions" }, [declineBtn, joinBtn]));
+  }
+
+  function processEvent(state) {
+    if (!state) return;
+    if (state.room && state.room.host) {
+      lastRoomHost = String(state.room.host);
+    }
+    const ev = state.lastEvent;
+    if (!ev || typeof ev.id !== "number") return;
+    if (ev.id === lastShownEventId) return;
+    lastShownEventId = ev.id;
+
+    if (ev.type === "host_left") {
+      if (lastRoomHost) {
+        showNotice("info", "evHostLeftNamed", lastRoomHost);
+      } else {
+        showNotice("info", "evHostLeft");
+      }
+      lastRoomHost = "";
+    } else if (ev.type === "removed") {
+      lastRoomHost = "";
+      showNotice("info", "evRemoved");
+    }
+  }
+
+  function renderAll(incomingState) {
+    const state = incomingState || getState();
+    const lang = getLang();
+    processEvent(state);
+    updateFriendsButton(state);
+    renderCard(state, lang);
+    renderToast(state, lang);
+  }
+
+  function trySubscribe() {
+    if (subscribed) return;
+    if (window.__ytmListen && typeof window.__ytmListen.subscribe === "function") {
+      subscribed = true;
+      window.__ytmListen.subscribe((st) => renderAll(st));
+    }
+  }
+
+  function tick() {
+    trySubscribe();
+    // Re-attach if SPA rebuilt panel/body, and update button class if recreated
+    const panel = document.getElementById("ytm-friends-panel");
+    const head = panel ? panel.querySelector(".ytm-fr-head") : null;
+    if (panel && head && (!cardEl || cardEl.parentElement !== panel || head.nextSibling !== cardEl)) {
+      lastCardKey = "";
+    }
+    if (document.body && toastEl && toastEl.parentElement !== document.body) {
+      lastToastKey = "";
+    }
+    renderAll();
+  }
+
+  tick();
+  setInterval(() => {
+    if (!document.hidden) tick();
+  }, 1000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) tick();
+  });
+})();
