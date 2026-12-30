@@ -1,9 +1,7 @@
 <div align="center">
   <img src="assets/icon.svg" alt="Wavella logo" width="128" />
   <h1>Wavella</h1>
-  <p><em>Formerly YT Wave Music.</em></p>
   <p>An unofficial YouTube Music app for Windows: listen to the same song with friends (guests join free with a code) and see your AirPods or headset battery.</p>
-  <p><sub>Existing YT Wave Music installs update themselves automatically and keep your settings, license, and friends.</sub></p>
 
   <p>
     <a href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe">
@@ -129,7 +127,7 @@ No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 us
 
 > **Windows SmartScreen note**: Because the executable is open-source and unsigned, Windows may show a SmartScreen warning on first launch. Click **More info → Run anyway**.
 
-> **Updating from v1.3.0 or earlier**: Please download **`Wavella.exe`** from the latest release and replace your old file manually once. The built-in updater in v1.3.0 and earlier restores the old version instead of installing the new one.
+> **Updating from v2.0.0 or earlier**: Please download **`Wavella.exe`** from the latest release and replace your old file manually once.
 
 ---
 
@@ -305,7 +303,7 @@ This project is an independent, unofficial open-source project and is **not** af
 
 ## Türkçe
 
-**Wavella** (eski adıyla YT Wave Music), Windows 10/11 için resmi olmayan bir YouTube Music uygulamasıdır: arkadaşlarınızla aynı şarkıyı dinleyin (misafirler kodla ücretsiz katılır) ve AirPods veya kulaklık pilinizi görün. Mevcut kurulumlar kendini otomatik günceller; ayarlar, lisans ve arkadaşlar korunur.
+**Wavella**, Windows 10/11 için resmi olmayan bir YouTube Music uygulamasıdır: arkadaşlarınızla aynı şarkıyı dinleyin (misafirler kodla ücretsiz katılır) ve AirPods veya kulaklık pilinizi görün.
 
 ### Öne çıkan özellikler
 
@@ -326,7 +324,7 @@ This project is an independent, unofficial open-source project and is **not** af
 
 > **SmartScreen uyarısı**: Uygulama açık kaynaklı ve imzasız olduğu için Windows SmartScreen uyarı gösterebilir. **Daha fazla bilgi → Yine de çalıştır** seçeneğini kullanın.
 
-> **v1.3.0 veya daha eski sürümden güncelleme**: Eski sürümlerdeki güncelleyici yeni sürüm yerine eski dosyayı geri yüklediği için **`Wavella.exe`** dosyasını bir kez elle indirip eskisinin yerine koyun.
+> **v2.0.0 veya daha eski sürümden güncelleme**: **`Wavella.exe`** dosyasını bir kez elle indirip eskisinin yerine koyun.
 
 ### Wavella Pro
 
