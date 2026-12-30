@@ -1,10 +1,10 @@
 # Privacy Policy / Gizlilik ve Kişisel Verilerin Korunması Politikası
 
-*Last updated / Son güncelleme: 2026-12-28 (v4.0.0)*
+*Last updated / Son güncelleme: 2026-12-30 (v4.3.0)*
 
 ## English
 
-This Privacy Policy explains how **Wavella** (formerly YT Wave Music, developed by **NorthyWonder**) handles data.
+This Privacy Policy explains how **Wavella** (developed by **NorthyWonder**) handles data.
 
 1. **Google / YouTube Music Session (Local Only)**:
    - When you sign in to `https://music.youtube.com`, your session cookies and browser storage remain on your own computer inside `%LOCALAPPDATA%\ytm-desktop\webview`.
@@ -30,6 +30,7 @@ This Privacy Policy explains how **Wavella** (formerly YT Wave Music, developed 
    - While you host a room, the current song's title, artist, artwork URL, YouTube video ID, position, and play/pause state are stored in Supabase and shared with the people in the room, **even if activity sharing is turned off**.
    - The room stores its 6-character room code (valid only while the room is active), as well as the `@nick` and status of each invited friend.
    - **Guests joining with a room code (v3.0.0+)**: When a guest chooses **Join with a code** (*Kodla katıl*), Supabase stores the entered display name, a hashed random secret, and the guest's last-seen time while in the room. This data is deleted when the room ends or shortly after leaving.
+   - **Invite reward (v4.3.0+)**: When a new guest explicitly clicks **Claim +7 days Pro**, the app sends a SHA-256 hash of the Windows machine ID (never sent silently, and the raw ID never leaves your PC). This hash is stored in Supabase to grant the +7-day reward once per PC and enforce the host limit (up to 3 friends per license). No host `@nick` is stored in the reward record.
    - Room data is deleted when the room ends. Abandoned rooms expire after about 90 seconds and are removed at the next automatic clean-up.
 7. **Database Backups**:
    - The Supabase database has daily backups kept for up to **14 days**. Because of this, deleted data can remain in backups for up to 14 days before it is overwritten or purged.
@@ -76,6 +77,7 @@ Bu metin, **NorthyWonder** tarafından geliştirilen **Wavella** masaüstü uygu
    - Bir odayı yönettiğiniz sürece çalan şarkının adı, sanatçısı, kapak bağlantısı, YouTube video kimliği, konumu ve oynat/duraklat durumu Supabase'de tutulur ve odadaki kişilerle paylaşılır. Bu, **dinlediğini paylaşma seçeneği kapalı olsa bile** geçerlidir.
    - Odada, yalnızca oda aktifken geçerli olan 6 karakterli oda kodu ile davet edilen arkadaşların `@nick` bilgisi ve durumu tutulur.
    - **Oda koduyla katılan misafirler (v3.0.0+)**: Bir misafir **Kodla katıl** seçeneğini kullandığında, Supabase'de girilen ad, özetlenmiş (hash) rastgele bir gizli anahtar ve misafirin son görülme zamanı oda süresince saklanır. Bu veriler oda bitince veya ayrıldıktan kısa süre sonra silinir.
+   - **Davet ödülü (v4.3.0+)**: Yeni bir misafir **+7 gün Pro'yu al** düğmesine açıkça tıkladığında, uygulama Windows makine kimliğinin SHA-256 özetini gönderir (sessizce gönderilmez ve ham kimlik bilgisayardan çıkmaz). Bu özet, bilgisayar başına tek kez +7 gün ödülü vermek ve oda sahibi sınırını (lisans başına en çok 3 arkadaş) uygulamak için Supabase'de saklanır. Ödül kaydında oda sahibinin `@nick` bilgisi tutulmaz.
    - Oda verileri oda bitince silinir. Terk edilen odalar yaklaşık 90 saniye sonra geçersiz olur ve bir sonraki otomatik temizlikte silinir.
 7. **Veritabanı Yedekleri**:
    - Supabase veritabanının günlük yedekleri en fazla **14 gün** saklanır. Bu nedenle silinen veriler yedeklerde bu süre boyunca kalabilir.

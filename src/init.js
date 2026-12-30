@@ -903,7 +903,7 @@
         return !isProActive() && (!proTrialEnds || proTrialEnds * 1000 > Date.now());
       }
       function trialDaysLeft() {
-        return Math.min(30, Math.max(1, Math.ceil((proTrialEnds * 1000 - Date.now()) / 86400000)));
+        return Math.max(1, Math.ceil((proTrialEnds * 1000 - Date.now()) / 86400000));
       }
       function startProTrial(msgEl) {
         activeProMsgEl = msgEl;
@@ -1222,6 +1222,11 @@
           return isProActive() && Boolean(s.friend_nick && s.device_secret);
         };
         window.__ytmMyNick = () => loadSettings().friend_nick || "";
+        window.__ytmRefreshPro = () => {
+          if (window.ipc && window.ipc.postMessage) {
+            window.ipc.postMessage(JSON.stringify({ type: "pro_refresh" }));
+          }
+        };
         window.__ytmPublicRpc = async (fn, args) => {
           const res = await fetch(`${BUILTIN_SB_URL}/rest/v1/rpc/${fn}`, {
             method: "POST",

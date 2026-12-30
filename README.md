@@ -2,6 +2,7 @@
   <img src="assets/icon.svg" alt="Wavella logo" width="128" />
   <h1>Wavella</h1>
   <p>An unofficial YouTube Music app for Windows: listen to the same song with friends (guests join free with a code) and see your AirPods or headset battery.</p>
+  <p><sub>v2.0.0 or older: download Wavella.exe manually once.</sub></p>
 
   <p>
     <a href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe">
@@ -127,7 +128,7 @@ No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 us
 
 > **Windows SmartScreen note**: Because the executable is open-source and unsigned, Windows may show a SmartScreen warning on first launch. Click **More info → Run anyway**.
 
-> **Updating from v2.0.0 or earlier**: Please download **`Wavella.exe`** from the latest release and replace your old file manually once.
+> **v2.0.0 or older**: Download **`Wavella.exe`** manually once from the latest release.
 
 ---
 
@@ -238,7 +239,7 @@ You can move a paid Pro license to a new PC once every **30 days** (a free trial
 - **Pro license verification (Supabase)**: Activating or verifying a **Wavella Pro** key sends your license key and a local device ID to **Supabase** solely to verify the license and enforce device limits. In v3.0.0+, license data is no longer visible to other programs on the PC while it is being checked.
 - **Optional 30-day free trial (Supabase)**: This information is sent only when you start a trial. Starting a trial sends the local device ID and a SHA-256 hash made from Windows' machine ID with an app-specific prefix (the raw machine ID never leaves your PC), used only to allow one trial per PC. It is stored in Supabase with the trial's start and end dates, and the hash is kept after the trial so it cannot be started again. A trial's `@nick`, profile, and friends list are deleted some time after 90 days past the trial end if no license was bought.
 - **Optional Friends & Listen Together (Supabase)**: Only when you are a Pro or trial user and create a `@nick`, your `@nick`, online status, and - if sharing is turned on - your currently playing track (title, artist, public artwork URL, play/pause state) are sent to **Supabase** (`eu-central-1`). You can turn off *"Share what I'm listening to"* anytime in the Friends panel. While you are in a **Listen Together** room, its current track, playback position, and member list are also stored there so everyone stays in sync, even if activity sharing is off.
-- **Joining Listen Together by code (Supabase)**: When a guest joins with a room code, Supabase stores the entered display name, a hashed random secret, and the guest's last-seen time while in the room. This data is deleted when the room ends or shortly after leaving.
+- **Joining Listen Together by code (Supabase)**: When a guest joins with a room code, Supabase stores the entered display name, a hashed random secret, and the guest's last-seen time while in the room. This data is deleted when the room ends or shortly after leaving. When a guest explicitly clicks to claim the **+7 days Pro invite reward (v4.3.0+)**, a SHA-256 hash of the Windows machine ID is stored to enforce one reward per PC (never sent silently; the raw ID never leaves your PC).
 - **Database backups**: The database has daily backups kept for up to **14 days**, so deleted data can remain in them for that long.
 - **Purchases (Shopier)**: Payments are handled by Shopier. The order number, buyer name, and email may be stored in Supabase to deliver your license key.
 - **Update checks (GitHub)**: The app checks GitHub Releases (`api.github.com`) for new versions.
@@ -307,7 +308,7 @@ This project is an independent, unofficial open-source project and is **not** af
 
 ### Öne çıkan özellikler
 
-- **Ortak Dinle (misafirler için ücretsiz)**: Oda sahibi **Wavella Pro** (ücretli veya 30 günlük ücretsiz deneme) ile 6 karakterli bir oda kodu alır. **v3.0.0 veya sonraki** sürümdeki bir misafir, **Arkadaşlar** panelinden **Kodla katıl** seçeneğine girip bir ad ve kod yazar - veya **v4.1.0+** ile davet bağlantısını (`https://northywonder.github.io/wavella/join.html#KOD` / `wavella://join/KOD`) açıp onaylar; Pro, deneme, `@nick` veya arkadaşlık isteği gerekmez. Kodla en fazla **5 misafir**, ek olarak önceki gibi en fazla **5 davetli arkadaş** katılabilir. Pro sahibi arkadaşlar listeden davet edilmeye devam edilebilir. Odadaki herkes şarkı değiştirebilir, duraklatıp devam ettirebilir ve sarabilir; oda bitince kod geçersiz olur.
+- **Ortak Dinle (misafirler için ücretsiz)**: Oda sahibi **Wavella Pro** (ücretli veya 30 günlük ücretsiz deneme) ile 6 karakterli bir oda kodu alır. **v3.0.0 veya sonraki** sürümdeki bir misafir, **Arkadaşlar** panelinden **Kodla katıl** seçeneğine girip bir ad ve kod yazar - veya **v4.1.0+** ile davet bağlantısını (`https://northywonder.github.io/wavella/join.html#KOD` / `wavella://join/KOD`) açıp onaylar; Pro, deneme, `@nick` veya arkadaşlık isteği gerekmez. Kodla en fazla **5 misafir**, ek olarak önceki gibi en fazla **5 davetli arkadaş** katılabilir. Pro sahibi arkadaşlar listeden davet edilmeye devam edilebilir. Odadaki herkes şarkı değiştirebilir, duraklatıp devam ettirebilir ve sarabilir; oda bitince kod geçersiz olur. **v4.3.0+** ile yeni bir misafir oda sahibiyle en az 2 dakika birlikte dinleyip **+7 gün Pro'yu al** düğmesine tıkladığında deneme süresine +7 gün eklenir (deneme başlamamışsa 37 gün olur); deneme kullanan oda sahibi de +7 gün kazanır (en çok 3 arkadaş). Ödülü alırken cihaz kimliğinin SHA-256 özeti saklanır.
 - **Akıcı arayüz**: Donanım hızlandırmalı çizim sayesinde yüksek yenileme hızlı ekranlarda kaydırma akıcıdır (v1.7.0'da çalarken yaklaşık 590 MB toplam özel bellek; 240 Hz test PC'sinde ölçüldü).
 - **Mini oynatıcı ve bildirim**: Sistem tepsisindeyken tek tıkla (veya `Ctrl + Alt + Y` ile) üstte kalan mini oynatıcı açılır; arka planda şarkı değişince odak çalmayan 3 saniyelik bildirim görünür.
 - **Arkadaşlar ve bildirim sayacı**: `@nick` ile arkadaşlarınızın ne dinlediğini görün; bekleyen arkadaşlık istekleri ve Ortak Dinle davetleri tek sayaçla gösterilir, pencere arka plandayken Windows bildirimi gelir.
@@ -324,7 +325,7 @@ This project is an independent, unofficial open-source project and is **not** af
 
 > **SmartScreen uyarısı**: Uygulama açık kaynaklı ve imzasız olduğu için Windows SmartScreen uyarı gösterebilir. **Daha fazla bilgi → Yine de çalıştır** seçeneğini kullanın.
 
-> **v2.0.0 veya daha eski sürümden güncelleme**: **`Wavella.exe`** dosyasını bir kez elle indirip eskisinin yerine koyun.
+> **v2.0.0 veya daha eski sürüm**: **`Wavella.exe`** dosyasını bir kez elle indirin.
 
 ### Wavella Pro
 

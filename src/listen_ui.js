@@ -453,6 +453,15 @@
       lastControlBy: (state && state.lastControlBy) || "",
       pending: Boolean(state && state.pending),
       notice,
+      refReady: Boolean(state && state.refReady),
+      refDismissed: Boolean(state && state.refDismissed),
+      refClaiming: Boolean(state && state.refClaiming),
+      refResult: (state && state.refResult) || "",
+      refError: (state && state.refError) || "",
+      refSupported: Boolean(state && state.refSupported),
+      refCount: Number((state && state.refCount) || 0),
+      refCap: Number((state && state.refCap) || 3),
+      refPaid: Boolean(state && state.refPaid),
     });
 
     if (snapshot === lastCardKey) return;
@@ -520,6 +529,14 @@
     if (role === "host") {
       card.appendChild(el("div", { class: "ytm-lt-desc", text: t("hostLine") }));
       card.appendChild(buildHostCodeSection(joinCode, pending));
+      if (state.refSupported) {
+        const hostRefText = state.refPaid
+          ? t("refHostNotePaid")
+          : state.refCount < state.refCap
+            ? t("refHostNoteTrial", { left: state.refCap - state.refCount, cap: state.refCap })
+            : t("refHostCapReached");
+        card.appendChild(el("div", { class: "ytm-lt-ref-note", text: hostRefText }));
+      }
       if (state.room) card.appendChild(buildTrackRow(state.room));
 
       card.appendChild(el("div", { class: "ytm-fr-label ytm-lt-section-label", text: t("members") }));
@@ -611,6 +628,37 @@
         disabled: pending,
       });
       leaveBtn.addEventListener("click", () => callApi("leave"));
+      if (state.isCodeGuest) {
+        if (state.refResult) {
+          const msgKey =
+            state.refResult === "awarded" ? "refAwarded"
+            : state.refResult === "pending_trial" ? "refPendingTrial"
+            : state.refResult === "already" ? "refAlready"
+            : state.refResult === "not_new" ? "refNotNew"
+            : "refSelf";
+          card.appendChild(el("div", { class: "ytm-lt-ref-note", text: t(msgKey) }));
+        } else if (state.refReady && !state.refDismissed) {
+          const claimBtn = el("button", {
+            type: "button",
+            class: "ytm-fr-btn ytm-lt-btn-sm ytm-lt-ref-btn",
+            text: state.refClaiming ? t("refClaiming") : t("refClaimBtn"),
+            disabled: Boolean(state.refClaiming),
+          });
+          claimBtn.addEventListener("click", () => callApi("claimReferral"));
+          const closeRefBtn = el("button", {
+            type: "button",
+            class: "ytm-lt-ref-close",
+            "aria-label": t("close"),
+            title: t("close"),
+            text: "×",
+          });
+          closeRefBtn.addEventListener("click", () => callApi("dismissReferral"));
+          card.appendChild(el("div", { class: "ytm-lt-ref-bar" }, [claimBtn, closeRefBtn]));
+          if (state.refError) {
+            card.appendChild(el("div", { class: "ytm-lt-ref-note", text: t("refError") }));
+          }
+        }
+      }
       card.appendChild(el("div", { class: "ytm-lt-actions" }, [leaveBtn]));
     } else if (enabled) {
       card.appendChild(buildJoinByCodeForm(state, pending));
@@ -736,6 +784,8 @@
     } else if (ev.type === "removed") {
       lastRoomHost = "";
       showNotice("info", "evRemoved");
+    } else if (ev.type === "ref_host_awarded") {
+      showNotice("info", "refHostAwarded");
     }
   }
 

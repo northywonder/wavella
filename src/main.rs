@@ -130,7 +130,10 @@ enum UserEvent {
     RefreshAudioDevices,
     ProActivate(String),
     ProTrial,
+    ProRefresh,
     ProRemove,
+    ListenRefClaim { guest: String, secret: String },
+    ListenRefResult(String),
     /// Sign in to the Friends nick of the saved license (empty nick) or claim a new one
     NickSession { nick: String, secret: String, share: bool },
     NickSessionResult(String),
@@ -244,7 +247,12 @@ fn parse_ipc_message(body: &str) -> Option<UserEvent> {
             Some(UserEvent::ProActivate(key))
         }
         "pro_trial" => Some(UserEvent::ProTrial),
+        "pro_refresh" => Some(UserEvent::ProRefresh),
         "pro_remove" => Some(UserEvent::ProRemove),
+        "listen_ref_claim" => Some(UserEvent::ListenRefClaim {
+            guest: extract_json_string(body, "guest")?,
+            secret: extract_json_string(body, "secret")?,
+        }),
         "nick_session" => Some(UserEvent::NickSession {
             nick: extract_json_string(body, "nick").unwrap_or_default(),
             secret: extract_json_string(body, "secret")?,
@@ -537,6 +545,116 @@ mod pro_license {
         Some(hash.iter().map(|b| format!("{:02x}", b)).collect())
     }
 
+    fn is_valid_uuid(s: &str) -> bool {
+        let b = s.as_bytes();
+        if b.len() != 36 {
+            return false;
+        }
+        for (i, &c) in b.iter().enumerate() {
+            if matches!(i, 8 | 13 | 18 | 23) {
+                if c != b'-' {
+                    return false;
+                }
+            } else if !c.is_ascii_hexdigit() {
+                return false;
+            }
+        }
+        true
+    }
+
+    static REFRESH_IN_FLIGHT: std::sync::atomic::AtomicBool =
+        std::sync::atomic::AtomicBool::new(false);
+    static LAST_REFRESH_SECS: std::sync::atomic::AtomicU64 =
+        std::sync::atomic::AtomicU64::new(0);
+
+    /// Immediately re-verifies the saved license (e.g. after a referral reward extended the trial).
+    /// Rate-limited to one in-flight request and at most once every 5 seconds.
+    pub fn spawn_refresh(proxy: EventLoopProxy<UserEvent>) {
+        use std::sync::atomic::Ordering;
+        let now = now_secs();
+        let last = LAST_REFRESH_SECS.load(Ordering::Relaxed);
+        if now.saturating_sub(last) < 5 {
+            return;
+        }
+        if REFRESH_IN_FLIGHT.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        LAST_REFRESH_SECS.store(now, Ordering::Relaxed);
+        let Some(key) = saved_key() else {
+            REFRESH_IN_FLIGHT.store(false, Ordering::Release);
+            return;
+        };
+        std::thread::spawn(move || {
+            let _ = verify(&proxy, key);
+            REFRESH_IN_FLIGHT.store(false, Ordering::Release);
+        });
+    }
+
+    /// Claims a Listen Together referral reward when the guest explicitly clicks the button.
+    /// The machine hash is attached strictly here in Rust and never exposed to JS.
+    pub fn spawn_listen_ref_claim(
+        proxy: EventLoopProxy<UserEvent>,
+        guest: String,
+        secret: String,
+    ) {
+        let guest_trim = guest.trim().to_string();
+        let secret_trim = secret.trim().to_string();
+        if !is_valid_uuid(&guest_trim) || !(12..=200).contains(&secret_trim.len()) {
+            let _ = proxy.send_event(UserEvent::ListenRefResult(
+                "{\"ok\":false,\"error\":\"invalid_input\"}".to_string(),
+            ));
+            return;
+        }
+        std::thread::spawn(move || {
+            let Some(machine) = machine_hash() else {
+                let _ = proxy.send_event(UserEvent::ListenRefResult(
+                    "{\"ok\":false,\"error\":\"unavailable\"}".to_string(),
+                ));
+                return;
+            };
+            let payload = format!(
+                "{{\"p_guest\":{},\"p_secret\":{},\"p_machine\":{},\"p_device_id\":{}}}",
+                json_escape_str(&guest_trim),
+                json_escape_str(&secret_trim),
+                json_escape_str(&machine),
+                json_escape_str(&device_id())
+            );
+            let Some(body) = post_payload("listen_referral_claim", &payload) else {
+                let _ = proxy.send_event(UserEvent::ListenRefResult(
+                    "{\"ok\":false,\"error\":\"net_error\"}".to_string(),
+                ));
+                return;
+            };
+            let ok = extract_json_bool(&body, "ok").unwrap_or(false);
+            if ok {
+                let status = extract_json_string(&body, "status").unwrap_or_default();
+                let host_awarded = extract_json_bool(&body, "host_awarded").unwrap_or(false);
+                let host_cap = extract_json_bool(&body, "host_cap_reached").unwrap_or(false);
+                let trial_ends_opt = extract_json_number(&body, "trial_ends").filter(|v| *v > 0.0);
+                if status == "awarded" {
+                    if let Some(ends) = trial_ends_opt {
+                        let path = license_dir().join("pro.trial");
+                        let _ = std::fs::write(path, (ends as u64).to_string());
+                    }
+                    if let Some(key) = saved_key() {
+                        let _ = verify(&proxy, key);
+                    }
+                }
+                let out = format!(
+                    "{{\"ok\":true,\"status\":{},\"host_awarded\":{},\"host_cap_reached\":{}}}",
+                    json_escape_str(&status),
+                    if host_awarded { "true" } else { "false" },
+                    if host_cap { "true" } else { "false" }
+                );
+                let _ = proxy.send_event(UserEvent::ListenRefResult(out));
+            } else {
+                let err = extract_json_string(&body, "error").unwrap_or_else(|| "net_error".to_string());
+                let out = format!("{{\"ok\":false,\"error\":{}}}", json_escape_str(&err));
+                let _ = proxy.send_event(UserEvent::ListenRefResult(out));
+            }
+        });
+    }
+
     /// Reports an error without turning off a license that works: during a trial
     /// a mistyped key must not end the trial.
     fn send_failure(proxy: &EventLoopProxy<UserEvent>, status: &'static str) {
@@ -729,6 +847,17 @@ mod pro_license {
                 parse_ipc_message(r#"{"type":"pro_trial"}"#),
                 Some(UserEvent::ProTrial)
             ));
+            assert!(matches!(
+                parse_ipc_message(r#"{"type":"pro_refresh"}"#),
+                Some(UserEvent::ProRefresh)
+            ));
+            assert!(matches!(
+                parse_ipc_message(r#"{"type":"listen_ref_claim","guest":"abc","secret":"0123456789abcdef"}"#),
+                Some(UserEvent::ListenRefClaim { .. })
+            ));
+            assert!(super::is_valid_uuid("123e4567-e89b-12d3-a456-426614174000"));
+            assert!(!super::is_valid_uuid("not-a-uuid"));
+            assert!(!super::is_valid_uuid("123e4567-e89b-12d3-a456-42661417400g"));
         }
 
         #[test]
@@ -4338,6 +4467,20 @@ fn main() -> wry::Result<()> {
             Event::UserEvent(UserEvent::ProTrial) => {
                 #[cfg(windows)]
                 pro_license::spawn_trial(main_proxy_for_timer.clone());
+            }
+            Event::UserEvent(UserEvent::ProRefresh) => {
+                #[cfg(windows)]
+                pro_license::spawn_refresh(main_proxy_for_timer.clone());
+            }
+            Event::UserEvent(UserEvent::ListenRefClaim { guest, secret }) => {
+                #[cfg(windows)]
+                pro_license::spawn_listen_ref_claim(main_proxy_for_timer.clone(), guest, secret);
+            }
+            Event::UserEvent(UserEvent::ListenRefResult(res_json)) => {
+                let _ = webview.evaluate_script(&format!(
+                    "window.__ytmListenRefResult && window.__ytmListenRefResult({});",
+                    res_json
+                ));
             }
             Event::UserEvent(UserEvent::NickSession { nick, secret, share }) => {
                 #[cfg(windows)]

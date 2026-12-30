@@ -27,6 +27,8 @@
   const GUEST_NAME_KEY = "ytm_listen_guest_name";
   const GUEST_SESSION_KEY = "ytm_listen_guest_session";
   const GUEST_SECRET_KEY = "ytm_listen_guest_secret";
+  const REF_DISMISSED_KEY = "ytm_listen_ref_dismissed";
+  const HOST_REF_COUNT_KEY = "ytm_listen_host_ref_count";
 
   let role = "none";
   let room = null;
@@ -42,6 +44,21 @@
   let leaving = false;
   let lastNick = ""; // init.js forgets the nick as soon as the license is gone
   let guestSession = loadGuestSession();
+
+  // Referral reward state (shown only when the server sends referral fields)
+  let refReady = false;
+  let refDismissed = loadRefDismissed();
+  let refClaiming = false;
+  let refClaimGen = -1;
+  let refClaimTimer = null;
+  let refResult = "";
+  let refError = "";
+  let refSupported = false;
+  let refCount = 0;
+  let refCap = 3;
+  let refPaid = false;
+  let hostRefSeen = loadHostRefCount(); // null when never saved yet
+  let hostRefTrialEnds = 0;
 
   // Shared-control tracking
   let sessionGen = 0; // bumped on leave / join / room switch to ignore stale RPC answers
@@ -100,8 +117,21 @@
     return null;
   }
 
+  function resetRefState() {
+    refReady = false;
+    refClaiming = false;
+    refClaimGen = -1;
+    refResult = "";
+    refError = "";
+    if (refClaimTimer) {
+      clearTimeout(refClaimTimer);
+      refClaimTimer = null;
+    }
+  }
+
   function saveGuestSession(s) {
     guestSession = s;
+    if (!s) resetRefState();
     try {
       if (s) localStorage.setItem(GUEST_SESSION_KEY, JSON.stringify(s));
       else localStorage.removeItem(GUEST_SESSION_KEY);
@@ -146,6 +176,31 @@
 
   function setGuestName(name) {
     try { localStorage.setItem(GUEST_NAME_KEY, String(name || "")); } catch (_) {}
+  }
+
+  function loadRefDismissed() {
+    try { return localStorage.getItem(REF_DISMISSED_KEY) === "1"; } catch (_) { return false; }
+  }
+
+  function setRefDismissed() {
+    refDismissed = true;
+    try { localStorage.setItem(REF_DISMISSED_KEY, "1"); } catch (_) {}
+  }
+
+  function loadHostRefCount() {
+    try {
+      const raw = localStorage.getItem(HOST_REF_COUNT_KEY);
+      if (raw === null || raw === "") return null;
+      const n = parseInt(raw, 10);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveHostRefCount(n) {
+    hostRefSeen = Math.max(0, Number(n) || 0);
+    try { localStorage.setItem(HOST_REF_COUNT_KEY, String(hostRefSeen)); } catch (_) {}
   }
 
   function getGuestSecret() {
@@ -201,6 +256,15 @@
       pausedByGuest,
       pending: pending > 0,
       lastEvent,
+      refReady,
+      refDismissed,
+      refClaiming,
+      refResult,
+      refError,
+      refSupported,
+      refCount,
+      refCap,
+      refPaid,
     };
   }
 
@@ -968,6 +1032,29 @@
       if (typeof d.code === "string" && d.code) joinCode = d.code;
       else if (d.code === null) joinCode = "";
 
+      if (typeof d.ref_count === "number") {
+        refSupported = true;
+        refCount = Math.max(0, d.ref_count);
+        refCap = typeof d.ref_cap === "number" && d.ref_cap > 0 ? d.ref_cap : 3;
+        refPaid = Boolean(d.ref_paid);
+        const incomingEnds = typeof d.ref_trial_ends === "number" ? d.ref_trial_ends : 0;
+        if (hostRefSeen === null) {
+          saveHostRefCount(refCount);
+        } else if (refCount > hostRefSeen) {
+          saveHostRefCount(refCount);
+          if (!refPaid) {
+            lastEvent = { id: ++eventId, type: "ref_host_awarded" };
+            if (window.__ytmRefreshPro) window.__ytmRefreshPro();
+          }
+        } else if (!refPaid && hostRefTrialEnds > 0 && incomingEnds > hostRefTrialEnds) {
+          lastEvent = { id: ++eventId, type: "ref_host_awarded" };
+          if (window.__ytmRefreshPro) window.__ytmRefreshPro();
+        }
+        if (incomingEnds > 0) hostRefTrialEnds = incomingEnds;
+      } else {
+        refSupported = false;
+      }
+
       if (before !== "host" || beforeId !== (room && room.id)) {
         stopFollowing(false);
         hostAckSeq = null;
@@ -1042,6 +1129,7 @@
       room = null;
       lastKnownRoomId = "";
       lastSeenSeq = 0;
+      resetRefState();
       stopFollowing(false);
       return;
     }
@@ -1050,8 +1138,17 @@
     if (!sameRoom) {
       lastKnownRoomId = nextRoom.id;
       lastSeenSeq = Number(nextRoom.control_seq) || 0;
+      resetRefState();
       stopFollowing(false);
+    }
+
+    if (typeof d.ref_ready === "boolean") {
+      refReady = d.ref_ready;
     } else {
+      refReady = false;
+    }
+
+    if (sameRoom) {
       const incomingSeq = Number(nextRoom.control_seq) || 0;
       const staleByControl = controlInFlight || Boolean(controlPendingState) || (tickRoomId === nextRoom.id && tickEpoch !== controlEpoch);
       if (incomingSeq < lastSeenSeq || staleByControl) {
@@ -1148,6 +1245,7 @@
       if (r && r.ok && r.guest) {
         sessionGen++;
         controlInFlight = false;
+        resetRefState();
         saveGuestSession({ guestId: r.guest, host: String(r.host || ""), secret });
         role = "guest";
         room = {
@@ -1239,6 +1337,47 @@
     },
     dismissInvite(roomId) {
       dismissed.add(roomId);
+      notify();
+    },
+    claimReferral() {
+      if (!guestSession || refClaiming || refResult || !refReady || refDismissed) return;
+      refClaiming = true;
+      refError = "";
+      refClaimGen = sessionGen;
+      if (refClaimTimer) clearTimeout(refClaimTimer);
+      const myGen = sessionGen;
+      refClaimTimer = setTimeout(() => {
+        refClaimTimer = null;
+        if (myGen === sessionGen && refClaiming) {
+          refClaiming = false;
+          refError = "error";
+          notify();
+        }
+      }, 30000);
+      notify();
+      try {
+        if (window.ipc && typeof window.ipc.postMessage === "function") {
+          window.ipc.postMessage(JSON.stringify({
+            type: "listen_ref_claim",
+            guest: guestSession.guestId,
+            secret: guestSession.secret,
+          }));
+        } else {
+          if (refClaimTimer) { clearTimeout(refClaimTimer); refClaimTimer = null; }
+          refClaiming = false;
+          refError = "error";
+          notify();
+        }
+      } catch (_) {
+        if (refClaimTimer) { clearTimeout(refClaimTimer); refClaimTimer = null; }
+        refClaiming = false;
+        refError = "error";
+        notify();
+      }
+    },
+    dismissReferral() {
+      setRefDismissed();
+      refError = "";
       notify();
     },
     // The sleep timer paused the music: pause only this PC and never pause the whole room
@@ -1399,6 +1538,31 @@
       v.addEventListener(ev, () => handlePlayerEvent(ev));
     }
   }
+
+  window.__ytmListenRefResult = (res) => {
+    // Ignore stale response from a previous room/session
+    if (refClaimGen !== sessionGen) return;
+    if (refClaimTimer) {
+      clearTimeout(refClaimTimer);
+      refClaimTimer = null;
+    }
+    refClaiming = false;
+    if (res && res.ok) {
+      const st = String(res.status || "");
+      if (st === "awarded" || st === "pending_trial" || st === "already" || st === "not_new" || st === "self") {
+        refResult = st;
+        refError = "";
+        refReady = false;
+        setRefDismissed();
+      } else if (st === "not_ready") {
+        refResult = "";
+        refError = "";
+      }
+    } else {
+      refError = "error";
+    }
+    notify();
+  };
 
   setInterval(() => {
     attach();
