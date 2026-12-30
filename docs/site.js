@@ -519,9 +519,42 @@
       const copyBtn = document.getElementById("copy-code-btn");
       if (copyBtn) copyBtn.addEventListener("click", copyRoomCode);
       window.addEventListener("hashchange", updateFromHash);
+      applyStaticI18n();
     }
 
-    applyStaticI18n();
+    const copyHashBtns = document.querySelectorAll("[data-copy-target]");
+    for (let i = 0; i < copyHashBtns.length; i++) {
+      copyHashBtns[i].addEventListener("click", (e) => {
+        const btn = e.currentTarget;
+        const targetId = btn.getAttribute("data-copy-target") || "";
+        const targetEl = targetId ? document.getElementById(targetId) : null;
+        const val = targetEl ? targetEl.textContent.trim() : "";
+        const okLabel = btn.getAttribute("data-copied-label") || "Copied";
+        const origLabel = btn.getAttribute("data-orig-label") || btn.textContent;
+        btn.setAttribute("data-orig-label", origLabel);
+        const finish = (ok) => {
+          btn.textContent = ok ? okLabel : "Ctrl+C";
+          window.setTimeout(() => { btn.textContent = origLabel; }, 1800);
+        };
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(val).then(() => finish(true), () => finish(false));
+        } else {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = val;
+            ta.setAttribute("readonly", "");
+            ta.className = "sr-only";
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand("copy");
+            document.body.removeChild(ta);
+            finish(Boolean(ok));
+          } catch (_) {
+            finish(false);
+          }
+        }
+      });
+    }
 
     const video = document.getElementById("intro-video");
     const playBtn = document.getElementById("video-play");

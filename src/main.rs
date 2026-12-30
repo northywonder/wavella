@@ -52,6 +52,41 @@ const JS_PREV: &str = "window.__ytmTrack && window.__ytmTrack('prev');";
 const JS_MUTE: &str = "window.__ytmMute && window.__ytmMute();";
 const JS_TOGGLE: &str = "window.__ytmPlayback && window.__ytmPlayback('toggle');";
 
+const RELEASES_LATEST_URL: &str = "https://github.com/northywonder/wavella/releases/latest";
+const MAX_MEDIA_SECS: f64 = 86_400.0 * 30.0; // 30 days max safe bound for SMTC timeline ticks
+
+fn sanitize_media_secs(val: Option<f64>) -> u64 {
+    match val {
+        Some(v) if v.is_finite() && v > 0.0 => v.min(MAX_MEDIA_SECS) as u64,
+        _ => 0,
+    }
+}
+
+/// Decides whether a track-change background notification should fire.
+/// - Skips ads and empty titles without mutating `last`.
+/// - Updates `last.1` silently if artist arrived late for the same title.
+/// - Notifies when title changed, or when title is identical but artist changed from a non-empty artist.
+fn should_notify_track(last: &mut (String, String), title: &str, artist: &str, is_ad: bool) -> bool {
+    if is_ad || title.is_empty() {
+        return false;
+    }
+    let was_initial = last.0.is_empty();
+    if title == last.0 {
+        if last.1.is_empty() && !artist.is_empty() {
+            last.1 = artist.to_string();
+            return false;
+        }
+        if artist.is_empty() || artist == last.1 {
+            return false;
+        }
+        last.1 = artist.to_string();
+        return !was_initial;
+    }
+    last.0 = title.to_string();
+    last.1 = artist.to_string();
+    !was_initial
+}
+
 #[derive(Debug, Clone)]
 struct AppSettings {
     minimize_to_tray: bool,
@@ -138,12 +173,13 @@ enum UserEvent {
     NickSession { nick: String, secret: String, share: bool },
     NickSessionResult(String),
     OpenBuyUrl,
+    OpenReleasesUrl,
     /// Something is waiting for the user while the window is in the background
     Notify(String),
     OpenFriends,
     JoinInvite(String),
     ProVerified { active: bool, key: String, status: &'static str },
-    TrimTray,
+    SavePlacement,
     UiReady,
     DoUpdate,
     UpdateInstalled(Result<(), &'static str>),
@@ -209,8 +245,8 @@ fn parse_ipc_message(body: &str) -> Option<UserEvent> {
             thumbnail: extract_json_string(body, "thumbnail").unwrap_or_default(),
             is_playing: extract_json_bool(body, "is_playing").unwrap_or(false),
             liked: extract_json_bool(body, "liked").unwrap_or(false),
-            current_time: extract_json_number(body, "current_time").unwrap_or(0.0) as u64,
-            duration: extract_json_number(body, "duration").unwrap_or(0.0) as u64,
+            current_time: sanitize_media_secs(extract_json_number(body, "current_time")),
+            duration: sanitize_media_secs(extract_json_number(body, "duration")),
             window_title: extract_json_string(body, "window_title").unwrap_or_default(),
             is_ad: extract_json_bool(body, "ad").unwrap_or(false),
         })),
@@ -259,6 +295,7 @@ fn parse_ipc_message(body: &str) -> Option<UserEvent> {
             share: extract_json_bool(body, "share").unwrap_or(true),
         }),
         "open_buy_url" => Some(UserEvent::OpenBuyUrl),
+        "open_releases_url" => Some(UserEvent::OpenReleasesUrl),
         "notify" => Some(UserEvent::Notify(extract_json_string(body, "body")?)),
         "audio_set" => {
             let id = extract_json_string(body, "id")?;
@@ -284,6 +321,15 @@ fn parse_ipc_message(body: &str) -> Option<UserEvent> {
     }
 }
 
+/// Restricts the mini-player IPC channel to the exact message types sent by miniplayer.html.
+fn parse_mini_ipc_message(body: &str) -> Option<UserEvent> {
+    let msg_type = extract_json_string(body, "type")?;
+    match msg_type.as_str() {
+        "mini_cmd" | "seek" => parse_ipc_message(body),
+        _ => None,
+    }
+}
+
 fn data_dir() -> PathBuf {
     let base = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from("."));
     base.join("ytm-desktop").join("webview")
@@ -298,25 +344,65 @@ fn build_init_script() -> String {
     format!("{}\n;{}\n;{}\n;{}", I18N_JS, init, LISTEN_JS, LISTEN_UI_JS)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NewWindowAction {
+    AllowInApp,
+    OpenExternal,
+    Block,
+}
+
 fn url_host(url: &str) -> Option<String> {
-    let rest = url
-        .strip_prefix("https://")
-        .or_else(|| url.strip_prefix("http://"))?;
+    let trimmed = url.trim();
+    let (scheme, rest) = trimmed.split_once("://")?;
+    if !scheme.eq_ignore_ascii_case("https") && !scheme.eq_ignore_ascii_case("http") {
+        return None;
+    }
     let authority = rest.split(['/', '?', '#', '\\']).next()?;
     let host = authority.rsplit('@').next()?.split(':').next()?;
     (!host.is_empty()).then(|| host.to_ascii_lowercase())
 }
 
-/// Google / YouTube popups stay in the app (sign-in needs them); every other
-/// link that asks for a new window opens in the user's default browser.
-fn is_external_link(url: &str) -> bool {
-    let Some(host) = url_host(url) else {
+fn is_accounts_google_host(host: &str) -> bool {
+    let Some(tld) = host.strip_prefix("accounts.google.") else {
         return false;
     };
-    !["google.com", "youtube.com", "youtu.be", "gstatic.com", "googleusercontent.com"]
+    if tld == "com" {
+        return true;
+    }
+    if tld.len() == 2 && tld.bytes().all(|b| b.is_ascii_alphabetic()) {
+        return true;
+    }
+    if let Some(cc) = tld.strip_prefix("com.").or_else(|| tld.strip_prefix("co.")) {
+        return cc.len() == 2 && cc.bytes().all(|b| b.is_ascii_alphabetic());
+    }
+    false
+}
+
+/// Google / YouTube popups and about:blank stay in the app (sign-in needs them);
+/// other http/https links open in the default browser; dangerous schemes
+/// (javascript:, file:, data:, etc.) are blocked completely.
+fn classify_new_window_url(url: &str) -> NewWindowAction {
+    let trimmed = url.trim();
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("about:blank")
+        || trimmed
+            .get(..12)
+            .is_some_and(|p| p.eq_ignore_ascii_case("about:blank#"))
+    {
+        return NewWindowAction::AllowInApp;
+    }
+    let Some(host) = url_host(trimmed) else {
+        return NewWindowAction::Block;
+    };
+    let in_app = ["google.com", "youtube.com", "youtu.be", "gstatic.com", "googleusercontent.com"]
         .iter()
         .any(|d| host == *d || host.ends_with(&format!(".{}", d)))
-        && !host.starts_with("accounts.google.")
+        || is_accounts_google_host(&host);
+    if in_app {
+        NewWindowAction::AllowInApp
+    } else {
+        NewWindowAction::OpenExternal
+    }
 }
 
 #[cfg(windows)]
@@ -3172,6 +3258,7 @@ mod win_integration {
         last_battery_tip: String,
         last_playing: Option<bool>,
         last_meta: String,
+        last_is_playing: bool,
         last_timeline: Option<(u64, std::time::Instant)>,
     }
 
@@ -3234,6 +3321,7 @@ mod win_integration {
                 last_battery_tip: String::new(),
                 last_playing: None,
                 last_meta: String::new(),
+                last_is_playing: false,
                 last_timeline: None,
             };
             inst.ensure_thumb_buttons(false);
@@ -3465,6 +3553,7 @@ mod win_integration {
                 return;
             }
             self.last_meta = meta;
+            self.last_is_playing = msg.is_playing;
 
             if let Some(ref controls) = self.smtc {
                 let status = if msg.title.is_empty() {
@@ -3513,21 +3602,26 @@ mod win_integration {
             let Some(ref controls) = self.smtc else { return };
             if let Some((pos, at)) = self.last_timeline {
                 let elapsed = at.elapsed().as_secs();
-                let expected = if msg.is_playing { pos + elapsed } else { pos };
-                let same_state = self.last_meta.ends_with(if msg.is_playing { "true" } else { "false" });
+                let expected = if msg.is_playing { pos.saturating_add(elapsed) } else { pos };
+                let same_state = self.last_is_playing == msg.is_playing;
                 if same_state && elapsed < 5 && msg.current_time.abs_diff(expected) <= 2 {
                     return;
                 }
             }
-            let ticks = |secs: u64| TimeSpan { Duration: secs as i64 * 10_000_000 };
+            let max_secs = super::MAX_MEDIA_SECS as u64;
+            let dur = msg.duration.min(max_secs);
+            let pos = msg.current_time.min(dur);
+            let ticks = |secs: u64| TimeSpan {
+                Duration: (secs as i64).saturating_mul(10_000_000),
+            };
             let Ok(t) = SystemMediaTransportControlsTimelineProperties::new() else { return };
             let _ = t.SetStartTime(ticks(0));
             let _ = t.SetMinSeekTime(ticks(0));
-            let _ = t.SetEndTime(ticks(msg.duration));
-            let _ = t.SetMaxSeekTime(ticks(msg.duration));
-            let _ = t.SetPosition(ticks(msg.current_time.min(msg.duration)));
+            let _ = t.SetEndTime(ticks(dur));
+            let _ = t.SetMaxSeekTime(ticks(dur));
+            let _ = t.SetPosition(ticks(pos));
             let _ = controls.UpdateTimelineProperties(&t);
-            self.last_timeline = Some((msg.current_time, std::time::Instant::now()));
+            self.last_timeline = Some((pos, std::time::Instant::now()));
         }
 
         pub fn show_tray_hint_once(&self) {
@@ -3872,6 +3966,10 @@ mod win_integration {
 mod tests {
     use super::*;
 
+    fn is_external_link(url: &str) -> bool {
+        classify_new_window_url(url) == NewWindowAction::OpenExternal
+    }
+
     #[test]
     fn only_foreign_links_leave_the_app() {
         for inside in [
@@ -4036,6 +4134,98 @@ mod tests {
         assert_eq!(extract_invite_from_args(args), Some("AB9ZKM".to_string()));
         assert_eq!(extract_invite_from_args(["Wavella.exe", "wavella://join/BAD000"]), None);
     }
+
+    #[test]
+    fn mini_ipc_allows_only_player_controls_and_seek() {
+        assert!(matches!(
+            parse_mini_ipc_message(r#"{"type":"mini_cmd","cmd":"play"}"#),
+            Some(UserEvent::MediaCommand(_))
+        ));
+        assert!(matches!(
+            parse_mini_ipc_message(r#"{"type":"mini_cmd","cmd":"show"}"#),
+            Some(UserEvent::ShowWindow)
+        ));
+        assert!(matches!(
+            parse_mini_ipc_message(r#"{"type":"mini_cmd","cmd":"hide"}"#),
+            Some(UserEvent::HideMiniPlayer)
+        ));
+        assert!(matches!(
+            parse_mini_ipc_message(r#"{"type":"seek","ratio":0.5}"#),
+            Some(UserEvent::Seek(_))
+        ));
+        assert!(parse_mini_ipc_message(r#"{"type":"mini_cmd","cmd":"evil"}"#).is_none());
+        assert!(parse_mini_ipc_message(r#"{"type":"do_update"}"#).is_none());
+        assert!(parse_mini_ipc_message(r#"{"type":"pro_remove"}"#).is_none());
+        assert!(parse_mini_ipc_message(r#"{"type":"settings","lang":"tr"}"#).is_none());
+        assert!(parse_mini_ipc_message(r#"{"type":"open_releases_url"}"#).is_none());
+    }
+
+    #[test]
+    fn new_window_classifier_blocks_dangerous_schemes() {
+        assert_eq!(classify_new_window_url(""), NewWindowAction::AllowInApp);
+        assert_eq!(classify_new_window_url("about:blank"), NewWindowAction::AllowInApp);
+        assert_eq!(classify_new_window_url("about:blank#auth"), NewWindowAction::AllowInApp);
+        for ok in [
+            "https://accounts.google.com/o/oauth2/v2/auth",
+            "https://accounts.google.de/signin",
+            "https://accounts.google.com.tr/x",
+            "https://accounts.google.co.uk/signin",
+            "https://music.youtube.com/watch?v=123",
+        ] {
+            assert_eq!(classify_new_window_url(ok), NewWindowAction::AllowInApp, "expected AllowInApp for {ok:?}");
+        }
+        for ext in [
+            "https://github.com/northywonder/wavella",
+            "HTTP://example.com/a",
+            "https://accounts.google.evil.com/",
+            "https://accounts.google.com.evil.com/",
+            "https://accounts.google.co.evil/",
+        ] {
+            assert_eq!(classify_new_window_url(ext), NewWindowAction::OpenExternal, "expected OpenExternal for {ext:?}");
+        }
+        for bad in [
+            "javascript:alert(1)",
+            "file:///C:/Windows/win.ini",
+            "data:text/html,<script>alert(1)</script>",
+            "vbscript:msgbox(1)",
+            "blob:https://example.com/123",
+        ] {
+            assert_eq!(classify_new_window_url(bad), NewWindowAction::Block, "expected Block for {bad:?}");
+        }
+    }
+
+    #[test]
+    fn sanitize_media_secs_handles_bad_values() {
+        assert_eq!(sanitize_media_secs(None), 0);
+        assert_eq!(sanitize_media_secs(Some(f64::NAN)), 0);
+        assert_eq!(sanitize_media_secs(Some(f64::INFINITY)), 0);
+        assert_eq!(sanitize_media_secs(Some(f64::NEG_INFINITY)), 0);
+        assert_eq!(sanitize_media_secs(Some(-12.5)), 0);
+        assert_eq!(sanitize_media_secs(Some(0.0)), 0);
+        assert_eq!(sanitize_media_secs(Some(185.9)), 185);
+        assert_eq!(sanitize_media_secs(Some(1e20)), MAX_MEDIA_SECS as u64);
+    }
+
+    #[test]
+    fn track_notify_skips_ads_late_artist_and_notifies_same_title_diff_artist() {
+        let mut last = (String::new(), String::new());
+        // Initial track does not notify
+        assert!(!should_notify_track(&mut last, "Song A", "", false));
+        // Late artist load does not notify again
+        assert!(!should_notify_track(&mut last, "Song A", "Artist 1", false));
+        // Same track update (pause/resume/time) does not notify
+        assert!(!should_notify_track(&mut last, "Song A", "Artist 1", false));
+        // Ad does not notify and does not overwrite last track
+        assert!(!should_notify_track(&mut last, "Buy Soap!", "Ad Corp", true));
+        assert_eq!(last, ("Song A".to_string(), "Artist 1".to_string()));
+        // Same title, different artist DOES notify
+        assert!(should_notify_track(&mut last, "Song A", "Artist 2", false));
+        // Empty title does not notify or overwrite
+        assert!(!should_notify_track(&mut last, "", "", false));
+        assert_eq!(last, ("Song A".to_string(), "Artist 2".to_string()));
+        // New title notifies
+        assert!(should_notify_track(&mut last, "Song B", "Artist 3", false));
+    }
 }
 
 fn main() -> wry::Result<()> {
@@ -4089,7 +4279,7 @@ fn main() -> wry::Result<()> {
     #[cfg(windows)]
     win_integration::restore_placement(&window);
 
-    let settings = AppSettings::default();
+    let mut settings = AppSettings::default();
     #[cfg(windows)]
     win_integration::update_settings_flags(&settings);
 
@@ -4098,8 +4288,6 @@ fn main() -> wry::Result<()> {
 
     #[cfg(windows)]
     let rpc = discord::DiscordRpc::new();
-
-    let mut settings = settings;
 
     let user_data_dir = data_dir();
     let _ = std::fs::create_dir_all(&user_data_dir);
@@ -4129,7 +4317,7 @@ fn main() -> wry::Result<()> {
         .with_html(MINI_PLAYER_HTML)
         .with_background_color((14, 14, 19, 255))
         .with_ipc_handler(move |req| {
-            if let Some(ev) = parse_ipc_message(req.body()) {
+            if let Some(ev) = parse_mini_ipc_message(req.body()) {
                 let _ = mini_proxy.send_event(ev);
             }
         })
@@ -4149,13 +4337,14 @@ fn main() -> wry::Result<()> {
         .with_url("https://music.youtube.com")
         .with_background_color((11, 11, 14, 255))
         .with_initialization_script(&init_script)
-        .with_new_window_req_handler(|url| {
-            let external = is_external_link(&url);
-            #[cfg(windows)]
-            if external {
+        .with_new_window_req_handler(|url| match classify_new_window_url(&url) {
+            NewWindowAction::AllowInApp => true,
+            NewWindowAction::OpenExternal => {
+                #[cfg(windows)]
                 open_in_browser(&url);
+                false
             }
-            !external
+            NewWindowAction::Block => false,
         })
         .with_ipc_handler(move |req| {
             // Other origins (sign-in pages, embedded frames) get no access to the app
@@ -4182,7 +4371,7 @@ fn main() -> wry::Result<()> {
     updater::cleanup_leftovers();
 
     let mut mini_visible = false;
-    let mut last_track_title = String::new();
+    let mut last_track_key = (String::new(), String::new());
     let mut last_window_title = String::new();
     let mut last_mini_state = String::new();
     let mut last_mini_script = String::new();
@@ -4219,20 +4408,59 @@ fn main() -> wry::Result<()> {
     #[cfg(windows)]
     pro_license::spawn_verifier(main_proxy_for_timer.clone());
 
-    #[cfg(windows)]
-    {
-        let trim_proxy = main_proxy_for_timer.clone();
-        std::thread::spawn(move || loop {
-            std::thread::sleep(std::time::Duration::from_secs(30));
-            if trim_proxy.send_event(UserEvent::TrimTray).is_err() {
-                break;
-            }
-        });
-    }
+    let placement_deadline: std::sync::Arc<std::sync::Mutex<Option<std::time::Instant>>> =
+        std::sync::Arc::new(std::sync::Mutex::new(None));
+    let placement_pending = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
+            Event::WindowEvent {
+                window_id,
+                event: WindowEvent::Moved(_) | WindowEvent::Resized(_),
+                ..
+            } if window_id == main_id => {
+                if let Ok(mut d) = placement_deadline.lock() {
+                    *d = Some(std::time::Instant::now() + std::time::Duration::from_secs(1));
+                }
+                if !placement_pending.swap(true, std::sync::atomic::Ordering::AcqRel) {
+                    let dl = placement_deadline.clone();
+                    let pend = placement_pending.clone();
+                    let p = main_proxy_for_timer.clone();
+                    std::thread::spawn(move || loop {
+                        let wait = {
+                            let Ok(mut d) = dl.lock() else { break };
+                            match *d {
+                                Some(target) => {
+                                    let now = std::time::Instant::now();
+                                    if now >= target {
+                                        *d = None;
+                                        pend.store(false, std::sync::atomic::Ordering::Release);
+                                        None
+                                    } else {
+                                        Some(target - now)
+                                    }
+                                }
+                                None => {
+                                    pend.store(false, std::sync::atomic::Ordering::Release);
+                                    return;
+                                }
+                            }
+                        };
+                        match wait {
+                            Some(dur) => std::thread::sleep(dur),
+                            None => {
+                                let _ = p.send_event(UserEvent::SavePlacement);
+                                return;
+                            }
+                        }
+                    });
+                }
+            }
+            Event::UserEvent(UserEvent::SavePlacement) => {
+                #[cfg(windows)]
+                win_integration::save_placement(&window);
+            }
             Event::WindowEvent {
                 window_id,
                 event: WindowEvent::CloseRequested,
@@ -4290,32 +4518,28 @@ fn main() -> wry::Result<()> {
                 }
 
                 // Show 3-second non-intrusive popup when track changes in background
-                if !msg.title.is_empty() && msg.title != last_track_title {
-                    let was_initial = last_track_title.is_empty();
-                    last_track_title = msg.title.clone();
-                    if !was_initial
-                        && settings.track_notify
-                        && !window.is_visible()
-                        && !mini_visible
-                    {
-                        #[cfg(windows)]
-                        win_integration::dock_mini(&window, &mini_window);
-                        let _ = mini_webview.evaluate_script(&format!(
-                            "window.__setMiniAccent && window.__setMiniAccent({}); window.__setMiniLang && window.__setMiniLang({}); window.__setMiniMode && window.__setMiniMode('toast');",
-                            json_escape_str(&settings.accent),
-                            json_escape_str(&settings.lang)
-                        ));
-                        #[cfg(windows)]
-                        win_integration::show_no_activate(&mini_window);
-                        auto_hide_at = Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
-                        notify_gen = notify_gen.wrapping_add(1);
-                        let gen = notify_gen;
-                        let p = main_proxy_for_timer.clone();
-                        std::thread::spawn(move || {
-                            std::thread::sleep(std::time::Duration::from_millis(3100));
-                            let _ = p.send_event(UserEvent::CheckAutoHide(gen));
-                        });
-                    }
+                if should_notify_track(&mut last_track_key, &msg.title, &msg.artist, msg.is_ad)
+                    && settings.track_notify
+                    && !window.is_visible()
+                    && !mini_visible
+                {
+                    #[cfg(windows)]
+                    win_integration::dock_mini(&window, &mini_window);
+                    let _ = mini_webview.evaluate_script(&format!(
+                        "window.__setMiniAccent && window.__setMiniAccent({}); window.__setMiniLang && window.__setMiniLang({}); window.__setMiniMode && window.__setMiniMode('toast');",
+                        json_escape_str(&settings.accent),
+                        json_escape_str(&settings.lang)
+                    ));
+                    #[cfg(windows)]
+                    win_integration::show_no_activate(&mini_window);
+                    auto_hide_at = Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
+                    notify_gen = notify_gen.wrapping_add(1);
+                    let gen = notify_gen;
+                    let p = main_proxy_for_timer.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(3100));
+                        let _ = p.send_event(UserEvent::CheckAutoHide(gen));
+                    });
                 }
             }
             Event::UserEvent(UserEvent::CheckAutoHide(gen)) => {
@@ -4336,22 +4560,14 @@ fn main() -> wry::Result<()> {
             }
             Event::UserEvent(UserEvent::UpdateAvailable { version, url, sha256 }) => {
                 pending_update = Some((version.clone(), url, sha256));
-                if pro_active {
-                    let _ = webview.evaluate_script(&format!(
-                        "window.__ytmShowUpdate && window.__ytmShowUpdate({});",
-                        json_escape_str(&version)
-                    ));
-                }
+                let _ = webview.evaluate_script(&format!(
+                    "window.__ytmShowUpdate && window.__ytmShowUpdate({});",
+                    json_escape_str(&version)
+                ));
             }
             Event::UserEvent(UserEvent::CheckUpdateNow) => {
-                if pro_active {
-                    #[cfg(windows)]
-                    updater::spawn_update_check(main_proxy_for_timer.clone());
-                } else {
-                    let _ = webview.evaluate_script(
-                        "window.__ytmUpdateCheckStatus && window.__ytmUpdateCheckStatus('pro_required', '');",
-                    );
-                }
+                #[cfg(windows)]
+                updater::spawn_update_check(main_proxy_for_timer.clone());
             }
             Event::UserEvent(UserEvent::UpdateCheckResult { status }) => {
                 // UpdateAvailable, if any, was handled just before this event
@@ -4443,7 +4659,7 @@ fn main() -> wry::Result<()> {
                     trial_ends()
                 ));
                 // Found before the page was ready, or the page was reloaded since
-                if let Some((ref ver, _, _)) = pending_update.as_ref().filter(|_| pro_active) {
+                if let Some((ref ver, _, _)) = pending_update {
                     let _ = webview.evaluate_script(&format!(
                         "window.__ytmShowUpdate && window.__ytmShowUpdate({});",
                         json_escape_str(ver)
@@ -4496,6 +4712,10 @@ fn main() -> wry::Result<()> {
                 #[cfg(windows)]
                 open_in_browser("https://www.shopier.com/northwonder/54418032");
             }
+            Event::UserEvent(UserEvent::OpenReleasesUrl) => {
+                #[cfg(windows)]
+                open_in_browser(RELEASES_LATEST_URL);
+            }
             Event::UserEvent(UserEvent::ProRemove) => {
                 #[cfg(windows)]
                 pro_license::clear_key();
@@ -4505,7 +4725,7 @@ fn main() -> wry::Result<()> {
                 #[cfg(windows)]
                 win_int.update_battery_tooltip(None);
                 let _ = webview.evaluate_script(&format!(
-                    "window.__ytmSetBattery && window.__ytmSetBattery('', '', -1); window.__ytmHideUpdateBadge && window.__ytmHideUpdateBadge(); window.__ytmProState && window.__ytmProState(false, '', 'removed', {});",
+                    "window.__ytmSetBattery && window.__ytmSetBattery('', '', -1); window.__ytmProState && window.__ytmProState(false, '', 'removed', {});",
                     trial_ends()
                 ));
                 let _ = mini_webview.evaluate_script(
@@ -4520,21 +4740,21 @@ fn main() -> wry::Result<()> {
                     if let Some(info) = last_battery_info.clone() {
                         let _ = main_proxy_for_timer.send_event(UserEvent::BatteryUpdate(Some(info)));
                     }
-                    if let Some((ref ver, _, _)) = pending_update {
-                        let _ = webview.evaluate_script(&format!(
-                            "window.__ytmShowUpdate && window.__ytmShowUpdate({});",
-                            json_escape_str(ver)
-                        ));
-                    }
                 } else {
                     #[cfg(windows)]
                     win_int.update_battery_tooltip(None);
                     let _ = webview.evaluate_script(
-                        "window.__ytmSetBattery && window.__ytmSetBattery('', '', -1); window.__ytmHideUpdateBadge && window.__ytmHideUpdateBadge();",
+                        "window.__ytmSetBattery && window.__ytmSetBattery('', '', -1);",
                     );
                     let _ = mini_webview.evaluate_script(
                         "window.__setMiniBattery && window.__setMiniBattery('', '', -1);",
                     );
+                }
+                if let Some((ref ver, _, _)) = pending_update {
+                    let _ = webview.evaluate_script(&format!(
+                        "window.__ytmShowUpdate && window.__ytmShowUpdate({});",
+                        json_escape_str(ver)
+                    ));
                 }
                 let _ = webview.evaluate_script(&format!(
                     "window.__ytmProState && window.__ytmProState({}, {}, {}, {});",
@@ -4561,10 +4781,6 @@ fn main() -> wry::Result<()> {
                     }
                     let _ = main_proxy_for_timer.send_event(UserEvent::AudioDevices(devices));
                 }
-            }
-            Event::UserEvent(UserEvent::TrimTray) => {
-                #[cfg(windows)]
-                win_integration::save_placement(&window);
             }
             Event::UserEvent(UserEvent::DoUpdate) => {
                 if pro_active && !updating {

@@ -1463,3 +1463,129 @@ html[data-ytm-eq="off"] #ytm-inline-eq {
   background: rgba(255, 255, 255, 0.18);
   color: #fff;
 }
+
+/* 5-Band Equalizer Section in Settings */
+.ytm-eq-section {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ytm-eq-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ytm-eq-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main, #f4f4f6);
+}
+.ytm-eq-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ytm-eq-preset {
+  font-size: 12px;
+  padding: 3px 6px;
+  min-width: 0;
+  max-width: 140px;
+}
+.ytm-eq-reset {
+  padding: 4px 10px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.ytm-eq-bands {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.ytm-eq-band {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ytm-eq-db {
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main, #f4f4f6);
+  white-space: nowrap;
+}
+.ytm-eq-slider {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 22px;
+  height: 76px;
+  margin: 0;
+  accent-color: var(--accent-green, #1db954);
+  cursor: pointer;
+}
+.ytm-eq-freq {
+  font-size: 10.5px;
+  color: var(--text-sub, #a1a1aa);
+  white-space: nowrap;
+}
+
+/* Offline Banner (non-blocking, bottom-center above player bar) */
+#ytm-offline-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  z-index: 9997;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px 7px 14px;
+  border-radius: 999px;
+  background: rgba(24, 24, 30, 0.96);
+  border: 1px solid rgba(255, 107, 107, 0.48);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  color: #f4f4f6;
+  font-size: 12.5px;
+  font-weight: 500;
+  max-width: calc(100vw - 32px);
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Nirmala UI", "Yu Gothic UI", "Microsoft YaHei UI", sans-serif;
+}
+#ytm-offline-banner.visible {
+  display: inline-flex;
+}
+#ytm-offline-banner[dir="rtl"] {
+  padding: 7px 14px 7px 10px;
+}
+.ytm-offline-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff6b6b;
+  flex-shrink: 0;
+}
+.ytm-offline-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ytm-offline-retry {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ytm-offline-retry:hover {
+  background: rgba(255, 255, 255, 0.18);
+}

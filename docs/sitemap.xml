@@ -1,6 +1,52 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://northywonder.github.io/wavella/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://northywonder.github.io/wavella/" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://northywonder.github.io/wavella/tr/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://northywonder.github.io/wavella/" />
+  </url>
+  <url>
+    <loc>https://northywonder.github.io/wavella/tr/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://northywonder.github.io/wavella/" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://northywonder.github.io/wavella/tr/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://northywonder.github.io/wavella/" />
+  </url>
+  <url>
+    <loc>https://northywonder.github.io/wavella/listen-together/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://northywonder.github.io/wavella/listen-together/" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://northywonder.github.io/wavella/tr/ortak-dinle/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://northywonder.github.io/wavella/listen-together/" />
+  </url>
+  <url>
+    <loc>https://northywonder.github.io/wavella/tr/ortak-dinle/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://northywonder.github.io/wavella/listen-together/" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://northywonder.github.io/wavella/tr/ortak-dinle/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://northywonder.github.io/wavella/listen-together/" />
+  </url>
+  <url>
+    <loc>https://northywonder.github.io/wavella/airpods-battery-windows/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://northywonder.github.io/wavella/airpods-battery-windows/" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://northywonder.github.io/wavella/tr/windows-airpods-pil-gostergesi/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://northywonder.github.io/wavella/airpods-battery-windows/" />
+  </url>
+  <url>
+    <loc>https://northywonder.github.io/wavella/tr/windows-airpods-pil-gostergesi/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://northywonder.github.io/wavella/airpods-battery-windows/" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://northywonder.github.io/wavella/tr/windows-airpods-pil-gostergesi/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://northywonder.github.io/wavella/airpods-battery-windows/" />
+  </url>
+  <url>
+    <loc>https://northywonder.github.io/wavella/compare/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://northywonder.github.io/wavella/compare/" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://northywonder.github.io/wavella/tr/karsilastirma/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://northywonder.github.io/wavella/compare/" />
+  </url>
+  <url>
+    <loc>https://northywonder.github.io/wavella/tr/karsilastirma/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://northywonder.github.io/wavella/compare/" />
+    <xhtml:link rel="alternate" hreflang="tr" href="https://northywonder.github.io/wavella/tr/karsilastirma/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://northywonder.github.io/wavella/compare/" />
   </url>
 </urlset>

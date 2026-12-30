@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none';">
+  <title>Listen Together on YouTube Music for Windows - Wavella</title>
+  <meta name="description" content="How Wavella Listen Together rooms work on Windows 10/11: share a 6-character code, guests join free, everyone controls playback, and earn +7 days Pro with the invite reward.">
+  <meta name="theme-color" content="#09090c">
+  <link rel="canonical" href="https://northywonder.github.io/wavella/listen-together/">
+  <link rel="alternate" hreflang="en" href="https://northywonder.github.io/wavella/listen-together/">
+  <link rel="alternate" hreflang="tr" href="https://northywonder.github.io/wavella/tr/ortak-dinle/">
+  <link rel="alternate" hreflang="x-default" href="https://northywonder.github.io/wavella/listen-together/">
+  <link rel="icon" type="image/png" href="../icon.png">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Wavella">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="tr_TR">
+  <meta property="og:title" content="Listen Together on YouTube Music for Windows - Wavella">
+  <meta property="og:description" content="Share a 6-character code or link to listen to the same YouTube Music track in sync on Windows. Guests join free with no card or nickname.">
+  <meta property="og:url" content="https://northywonder.github.io/wavella/listen-together/">
+  <meta property="og:image" content="https://northywonder.github.io/wavella/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="../site.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"></div>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../">
+        <img src="../icon-128.webp" alt="Wavella logo" width="30" height="30">
+        <span>Wavella</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <a href="./" aria-current="page">Listen Together</a>
+        <a href="../airpods-battery-windows/">AirPods Battery</a>
+        <a href="../compare/">Compare</a>
+        <a href="../#free-vs-pro">Free vs Pro</a>
+      </nav>
+
+      <div class="header-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <a class="lang-btn" href="./" hreflang="en" aria-current="page">EN</a>
+          <a class="lang-btn" href="../tr/ortak-dinle/" hreflang="tr">TR</a>
+        </div>
+        <a class="btn btn-primary btn-sm" href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe">Download</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="guide-hero">
+      <div class="container guide-hero-inner">
+        <p class="guide-breadcrumb"><a href="../">Home</a> / Listen Together</p>
+        <h1>Listen together on YouTube Music for Windows</h1>
+        <p class="guide-lead">
+          Play the same track at the same moment with friends on Windows 10/11. A host creates a room with Wavella Pro (or the 30-day free trial) and shares a 6-character code or link. Guests join free.
+        </p>
+        <p class="guide-meta">Wavella v<!--release:version-->4.4.0<!--/release:version--> · Portable ~<!--release:size-mb-->1.5<!--/release:size-mb--> MB · Unofficial YouTube Music client</p>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="media-frame guide-media">
+          <img src="../v300-listen-together.webp" alt="Wavella Listen Together host panel and guest invite notification" width="1600" height="900">
+        </div>
+
+        <article class="guide-prose">
+          <h2>How rooms work</h2>
+          <ol>
+            <li><strong>Host opens a room:</strong> Hosting requires Wavella Pro (100 TL (&asymp; $2) one-time) or the 30-day free trial with no card required. Wavella creates a 6-character room code and a shareable invite link.</li>
+            <li><strong>Guests join free:</strong> Friends open the invite link or enter the code inside Friends &rarr; Join with a code. Guests do not need Pro, a trial, a nickname, or a friend request.</li>
+            <li><strong>Room capacity:</strong> Up to 5 guests can join by code, plus up to 5 friends invited directly from the host's friends list.</li>
+            <li><strong>Shared controls (since 4.2.0):</strong> Everyone in the room can change tracks, pause, resume, and seek. Track changes, position, and play/pause stay synchronized automatically. When the room ends, the code stops working.</li>
+          </ol>
+
+          <h2>Invite reward: +7 days of Pro</h2>
+          <p>
+            When a new friend joins a Listen Together room using your code and listens together with you for at least <strong>2 minutes</strong>, the friend gets <strong>+7 days of Pro</strong>, and if the host is on a trial, the host gets <strong>+7 days</strong> too (paid licenses are unchanged):
+          </p>
+          <ul>
+            <li>If the guest has not started the 30-day free trial yet, they get 37 days total (30 + 7).</li>
+            <li>A host on a trial can earn the +7 day bonus up to <strong>3 times</strong> (for 3 different new friends).</li>
+            <li>Rewards are never claimed silently. When a guest explicitly clicks to claim the reward, a SHA-256 hash of the Windows machine ID is stored to enforce one reward per PC (the raw ID never leaves the computer).</li>
+          </ul>
+
+          <div class="inline-note">
+            <strong>Note on accounts and ads:</strong> Every listener streams from their own YouTube Music session inside the app. Wavella does not share audio streams, bypass DRM, or block ads. If one listener has a free YouTube Music account and sees an ad, YouTube Music's normal playback rules apply.
+          </div>
+
+          <h2>Privacy summary for Listen Together</h2>
+          <p>
+            While a room is active, Supabase (eu-central-1) stores the current track, playback position, and member list so everyone stays in sync. For guests joining by code, only the entered display name, a hashed random secret, and last-seen time are stored during the session and deleted when the room ends or shortly after leaving. Daily database backups are kept up to 14 days.
+          </p>
+
+          <h2>Other options worth knowing</h2>
+          <p>
+            If you want free built-in room sync, see <a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/music-together" target="_blank" rel="noopener noreferrer">Pear Desktop's Music Together plugin</a> (MIT, PeerJS P2P, permission modes <code>host-only</code>, <code>playlist</code>, and <code>all</code>) or <a class="text-link" href="https://github.com/evoziosk/ytm" target="_blank" rel="noopener noreferrer">YTM Listen</a> (MIT, Tauri 2 / Rust / Svelte 5, LAN or Cloudflare relay, v0.5.2; checked December 30, 2026). For a source-verified overview of Windows YouTube Music clients, see our <a class="text-link" href="../compare/">comparison page</a>.
+          </p>
+
+          <p class="guide-cta-row">
+            <a class="btn btn-primary" href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe">Download Wavella.exe (~<!--release:size-mb-->1.5<!--/release:size-mb--> MB)</a>
+            <a class="btn btn-secondary" href="../">Back to home</a>
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="topic-grid">
+          <a class="topic-card" href="../airpods-battery-windows/">
+            <h3>AirPods Battery on Windows</h3>
+            <p>Read L/R and case battery levels locally inside Wavella Pro, plus a free standalone option.</p>
+          </a>
+          <a class="topic-card" href="../compare/">
+            <h3>Honest Comparison</h3>
+            <p>Compare Wavella with Pear Desktop and YTMDesktop using source-verified facts.</p>
+          </a>
+          <a class="topic-card" href="../#free-vs-pro">
+            <h3>Free vs Pro</h3>
+            <p>See every free feature and what the 100 TL (&asymp; $2) one-time license unlocks.</p>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p class="footer-note">Unofficial open-source project by NorthyWonder. Not affiliated with, endorsed by, or sponsored by Google LLC or YouTube.</p>
+      <div class="footer-links">
+        <a href="../">Home</a>
+        <a href="https://github.com/northywonder/wavella" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/northywonder/wavella/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a>
+        <a href="mailto:support@northywonder.download">Support</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

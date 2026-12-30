@@ -1,8 +1,8 @@
 <div align="center">
   <img src="assets/icon.svg" alt="Wavella logo" width="128" />
   <h1>Wavella</h1>
-  <p>An unofficial YouTube Music app for Windows: listen to the same song with friends (guests join free with a code) and see your AirPods or headset battery.</p>
-  <p><sub>v2.0.0 or older: download Wavella.exe manually once.</sub></p>
+  <p>A lightweight ~<!--release:size-mb-->1.5<!--/release:size-mb--> MB unofficial YouTube Music app for Windows 10/11 (Rust + WebView2).</p>
+  <p>Listen to the same song with friends (guests join free with a code), use a 5-band equalizer, and see your AirPods or headset battery.</p>
 
   <p>
     <a href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe">
@@ -10,8 +10,8 @@
     </a>
   </p>
 
-  <p>Pro has a 30-day free trial, no card.</p>
-  <p><sub>Windows may show a SmartScreen warning because the app is unsigned - <a href="#download">details</a>.</sub></p>
+  <p><sub>v<!--release:version-->4.4.0<!--/release:version--> · ~<!--release:size-mb-->1.5<!--/release:size-mb--> MB (<!--release:size-bytes-->1595392<!--/release:size-bytes--> bytes) · MIT core · Unsigned exe (Windows SmartScreen may warn) · SHA-256: <code><!--release:sha256-->1CAFA525CFAA6D1319E232707C8E627DD7BF09B17DE6138595FBC2E5A0C6E1A8<!--/release:sha256--></code></sub></p>
+  <p><sub>Pro has a 30-day free trial, no card. <a href="#download">Verification &amp; SmartScreen details</a>.</sub></p>
 
   <p>
     <a href="https://github.com/northywonder/wavella/releases/latest">
@@ -37,7 +37,7 @@
 
 ![Wavella main window showing an album page](docs/v300-hero.png)
 
-<p align="center"><a href="https://northywonder.github.io/wavella/wavella-video.mp4"><b>&#9654; Watch the 23-second video</b></a> &middot; <a href="https://northywonder.github.io/wavella/">Website</a></p>
+<p align="center"><a href="https://northywonder.github.io/wavella/wavella-video.mp4"><b>&#9654; Watch the 23-second video</b></a> &middot; <a href="https://northywonder.github.io/wavella/">Website</a> &middot; <a href="https://northywonder.github.io/wavella/listen-together/">Listen Together guide</a> &middot; <a href="https://northywonder.github.io/wavella/airpods-battery-windows/">AirPods battery</a> &middot; <a href="https://northywonder.github.io/wavella/compare/">Compare</a></p>
 
 ---
 
@@ -67,9 +67,10 @@ Listen to the same YouTube Music track with friends in real time. **Guests join 
 ### Join with a code (free for guests)
 
 1. The **host** needs **Wavella Pro** (paid or the 30-day free trial) and starts a room to get a **6-character room code**.
-2. A **guest** on **v3.0.0 or later** opens the **Friends** panel, chooses **Join with a code** (*Kodla katıl*), enters a name and the code, and joins - or in **v4.1.0+** opens the host's invite link (`https://northywonder.github.io/wavella/join.html#CODE` / `wavella://join/CODE`) and confirms. No Pro, no trial, no nickname, and no friend request needed.
+2. A **guest** opens the **Friends** panel, chooses **Join with a code** (*Kodla katıl*), enters a name and the code, and joins - or opens the host's invite link (`https://northywonder.github.io/wavella/join.html#CODE` / `wavella://join/CODE`) and confirms. No Pro, no trial, no nickname, and no friend request needed.
 3. Up to **5 guests by code** can join a room, plus up to **5 invited friends** as before.
 4. Everyone in the room can change tracks, pause, resume, and seek. Track changes, position, and play/pause stay synchronized. The code stops working when the room ends.
+5. **Invite reward (+7 days Pro):** When a new friend joins by code and listens together for at least 2 minutes, the friend gets **+7 days of Pro** (if they have not started the 30-day trial yet, they get 37 days total), and if the host is on a trial, the host gets **+7 days** too (up to **3 friends**; paid licenses are unchanged). Claiming stores a SHA-256 hash of the Windows machine ID to allow one reward per PC.
 
 ### Invite friends from your list (Pro or trial)
 
@@ -130,22 +131,29 @@ No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 us
 
 > **v2.0.0 or older**: Download **`Wavella.exe`** manually once from the latest release.
 
+Verify the download in PowerShell before running:
+
+```powershell
+Get-FileHash .\Wavella.exe -Algorithm SHA256
+# Expected (v<!--release:version-->4.4.0<!--/release:version-->): <!--release:sha256-->1CAFA525CFAA6D1319E232707C8E627DD7BF09B17DE6138595FBC2E5A0C6E1A8<!--/release:sha256-->
+```
+
 ---
 
 ## Free vs Pro
 
 | Feature | Free | Wavella Pro (30-day free trial, or about $2 / 100 TL one-time) |
 | :--- | :---: | :---: |
-| Portable Windows app, themes, equalizer & ambient color | ✅ | ✅ |
+| Portable Windows app, themes, **5-band equalizer & presets** & ambient color | ✅ | ✅ |
 | Mini-player & 3-second track-change notification | ✅ | ✅ |
 | Global hotkeys, Windows media controls, tray & taskbar buttons | ✅ | ✅ |
-| Discord Rich Presence & audio output device switcher | ✅ | ✅ |
-| Sleep timer, audio compressor, window memory & 12-language UI | ✅ | ✅ |
-| **Join Listen Together with a room code** *(v3.0.0+)* | ✅ | ✅ |
+| Discord Rich Presence, audio output switcher & offline info banner | ✅ | ✅ |
+| Sleep timer, audio compressor, window memory, 12-language UI & update notifications | ✅ | ✅ |
+| **Join Listen Together with a room code** *(or invite link)* | ✅ | ✅ |
 | **Host Listen Together rooms** *(code for up to 5 guests + up to 5 invited friends)* | - | ✅ |
 | **Friends list & friends' activity** (`@nick` & live listening status) | - | ✅ |
 | **Bluetooth / AirPods battery indicator** | - | ✅ |
-| **In-app updates** | - | ✅ |
+| **One-click in-app updates** *(SHA-256 verified)* | - | ✅ |
 
 ### How to Activate Wavella Pro
 
@@ -157,7 +165,7 @@ No installer, Rust toolchain, or setup is required. Windows 10 and Windows 11 us
 
 **Option 2 - Buy a one-time license key:**
 
-1. Purchase a one-time license key (about **$2 USD**, charged as **100 TL** on **[Shopier](https://www.shopier.com/northwonder/54418032)** - 1 account / 1 device). The store page is in Turkish: **Hemen al** means *Buy now*.
+1. Purchase a one-time license key (about **$2 USD**, charged as **100 TL** on **[Shopier](https://www.shopier.com/54418032)** - 1 account / 1 device). The store page is in Turkish: **Hemen al** means *Buy now*.
 2. Open **Wavella → Settings → Wavella Pro** (or click the **Friends** icon in the top bar).
 3. Paste your key and click **Activate**. Buying during or after the trial on the same PC keeps your `@nick` and friends list (the nick moves to the paid license). Your `@nick` and friends list are tied to the license and return when you enter it again after a reinstall. A paid license can be moved to a new PC once every 30 days.
 
@@ -330,6 +338,7 @@ This project is an independent, unofficial open-source project and is **not** af
 ### Wavella Pro
 
 - **30 günlük ücretsiz deneme (v2.0.0+)**: **Ayarlar → Wavella Pro** veya **Arkadaşlar** panelinden **Pro'yu 30 gün ücretsiz dene** düğmesine tıklayarak tüm Pro özelliklerini deneyebilirsiniz. Kart, hesap veya e-posta gerekmez. Bilgisayar başına bir deneme verilir; yenilenmez ve ücret kesilmez. Süre dolunca Pro özellikleri kapanır, ücretsiz uygulama çalışmaya devam eder. Deneme başka bilgisayara taşınamaz. Deneme sırasında veya sonrasında aynı bilgisayarda lisans satın alırsanız `@nick` ve arkadaş listeniz ücretli lisansa taşınır.
-- **Tek seferlik lisans**: İsteğe bağlı ve tek seferlik **100 TL** (yaklaşık $2) lisans ([Shopier](https://www.shopier.com/northwonder/54418032)), yalnızca geliştiricinin ek özelliklerini (**Ortak Dinle odası açma**, **arkadaş listesi ve arkadaş aktivitesi**, **Bluetooth/AirPods pil göstergesi** ve **uygulama içi güncellemeler**) açar. YouTube Music içeriği, reklam kaldırma veya Google hizmetleri için ücret alınmaz. Ücretli lisans, 30 günde bir yeni bir bilgisayara taşınabilir.
+- **Tek seferlik lisans**: İsteğe bağlı ve tek seferlik **100 TL** (≈ $2) lisans ([Shopier](https://www.shopier.com/54418032)), yalnızca geliştiricinin ek özelliklerini (**Ortak Dinle odası açma**, **arkadaş listesi ve arkadaş aktivitesi**, **Bluetooth/AirPods pil göstergesi** ve **tek tıkla uygulama içi güncellemeler**) açar. Ücretsiz sürümde 5 bantlı ekolayzır, çevrimdışı bilgi bandı ve yeni sürüm bildirimi (indirme sayfasını açar) dahildir. YouTube Music içeriği, reklam kaldırma veya Google hizmetleri için ücret alınmaz. Ücretli lisans, 30 günde bir yeni bir bilgisayara taşınabilir.
+- **Rehber sayfaları**: [Ana site (TR)](https://northywonder.github.io/wavella/tr/) · [Ortak Dinle](https://northywonder.github.io/wavella/tr/ortak-dinle/) · [AirPods Pili](https://northywonder.github.io/wavella/tr/windows-airpods-pil-gostergesi/) · [Karşılaştırma](https://northywonder.github.io/wavella/tr/karsilastirma/)
 - **Gizlilik özeti**: Kodla odaya katıldığında girilen ad, özetlenmiş (hash) rastgele bir gizli anahtar ve son görülme zamanı oda süresince saklanır; oda bitince veya ayrıldıktan kısa süre sonra silinir. Veritabanının günlük yedekleri en fazla 14 gün tutulur, bu nedenle silinen veriler yedeklerde bu süre kadar kalabilir. Anonim kullanım takibi yoktur. Deneme başlatıldığında yerel cihaz kimliği ve Windows makine kimliğinden uygulamaya özel bir ön ekle üretilen SHA-256 özeti (ham makine kimliği bilgisayardan çıkmaz) yalnızca bilgisayar başına tek deneme izni için Supabase'e gönderilir ve deneme başlangıç/bitiş tarihiyle saklanır; lisans alınmazsa deneme `@nick`'i, profili ve arkadaş listesi deneme bitiminden 90 gün sonra bir süre içinde silinir.
 - **Destek**: Yardım, lisans ve gizlilik talepleri için **support@northywonder.download** adresine yazabilirsiniz. Ayrıntılar için [TERMS.md](TERMS.md) ve [PRIVACY.md](PRIVACY.md) dosyalarına bakın.

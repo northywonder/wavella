@@ -34,10 +34,54 @@
     return code === "en" ? en : Object.assign({}, en, mod.strings[code]);
   }
 
+  const EQ_BAND_DEFS = [
+    { freq: 60, type: "lowshelf", label: "60 Hz" },
+    { freq: 230, type: "peaking", label: "230 Hz" },
+    { freq: 910, type: "peaking", label: "910 Hz" },
+    { freq: 3600, type: "peaking", label: "3.6 kHz" },
+    { freq: 14000, type: "highshelf", label: "14 kHz" },
+  ];
+  const EQ_PRESET_VALUES = {
+    off: [0, 0, 0, 0, 0],
+    bass: [6, 4, 0, -1, -2],
+    vocal: [-2, 0, 4, 3, 1],
+    rock: [4, 2, -1, 3, 4],
+    electronic: [5, 3, 0, 2, 5],
+    acoustic: [3, 2, 1, 2, 3],
+  };
+
+  function sanitizeEqBands(raw) {
+    const out = [0, 0, 0, 0, 0];
+    if (!Array.isArray(raw)) return out;
+    for (let i = 0; i < 5; i++) {
+      const n = Number(raw[i]);
+      if (Number.isFinite(n)) {
+        out[i] = Math.round(Math.max(-12, Math.min(12, n)) * 2) / 2;
+      }
+    }
+    return out;
+  }
+
+  function sanitizeEqPreset(preset) {
+    const p = String(preset || "off").trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(EQ_PRESET_VALUES, p) || p === "custom" ? p : "off";
+  }
+
+  function hasActiveEq(bands) {
+    return Array.isArray(bands) && bands.some((v) => Number.isFinite(Number(v)) && Number(v) !== 0);
+  }
+
+  function formatDb(v) {
+    const n = Math.round((Number(v) || 0) * 2) / 2;
+    return (n > 0 ? "+" : "") + n + " dB";
+  }
+
   const defaultSettings = {
     minimize_to_tray: true,
     close_to_tray: true,
     eq_enabled: true,
+    eq_preset: "off",
+    eq_bands: [0, 0, 0, 0, 0],
     track_notify: true,
     ambient_mode: true,
     auto_confirm: false,
@@ -73,12 +117,19 @@
         return {
           ...defaultSettings,
           ...parsed,
+          eq_preset: sanitizeEqPreset(parsed.eq_preset),
+          eq_bands: sanitizeEqBands(parsed.eq_bands),
           lang: parsed.lang ? normLang(parsed.lang) : detectDefaultLang(),
           hotkeys: { ...defaultHotkeys, ...(parsed.hotkeys || {}) },
         };
       }
     } catch (_) {}
-    return { ...defaultSettings, lang: detectDefaultLang(), hotkeys: { ...defaultHotkeys } };
+    return {
+      ...defaultSettings,
+      eq_bands: [0, 0, 0, 0, 0],
+      lang: detectDefaultLang(),
+      hotkeys: { ...defaultHotkeys },
+    };
   }
 
   function sendHotkeys(hk) {
@@ -345,8 +396,10 @@
         const s = loadSettings();
         const t = getT(s.lang);
         if (status === "latest") checkUpdBtn.textContent = t.updLatest;
-        else if (status === "available") checkUpdBtn.textContent = t.updateBadge + (ver ? " (" + ver + ")" : "");
-        else if (status === "pro_required") checkUpdBtn.textContent = t.proFeature;
+        else if (status === "available") {
+          const badge = isProActive() ? t.updateBadge : t.updateBadgeFree;
+          checkUpdBtn.textContent = badge + (ver ? " (" + ver + ")" : "");
+        } else if (status === "pro_required") checkUpdBtn.textContent = t.proFeature;
         else checkUpdBtn.textContent = t.updErr;
         if (checkUpdTimer) clearTimeout(checkUpdTimer);
         checkUpdTimer = setTimeout(() => {
@@ -512,6 +565,113 @@
         langSelect,
       ]);
 
+      const eqTitleNode = el("span", { class: "ytm-eq-title", text: t0.eqTitle });
+      const eqPresetSelect = el("select", { class: "ytm-select ytm-eq-preset", id: "ytm-opt-eq-preset", "aria-label": t0.eqPresetLabel });
+      const eqPresetKeys = [
+        ["off", "eqPresetOff"],
+        ["bass", "eqPresetBass"],
+        ["vocal", "eqPresetVocal"],
+        ["rock", "eqPresetRock"],
+        ["electronic", "eqPresetElectronic"],
+        ["acoustic", "eqPresetAcoustic"],
+        ["custom", "eqPresetCustom"],
+      ];
+      const eqPresetOpts = eqPresetKeys.map(([val, key]) => {
+        const opt = el("option", { value: val, text: t0[key] });
+        eqPresetSelect.appendChild(opt);
+        return { key, opt };
+      });
+      const eqResetBtn = el("button", { class: "ytm-hk-reset ytm-eq-reset", type: "button", text: t0.eqReset, "aria-label": t0.eqReset });
+      let eqSaveTimer = null;
+      const eqSliders = [];
+      const eqDbLabels = [];
+
+      const renderEqControls = (preset, bands) => {
+        const cleanBands = sanitizeEqBands(bands);
+        eqPresetSelect.value = sanitizeEqPreset(preset);
+        for (let i = 0; i < 5; i++) {
+          eqSliders[i].value = String(cleanBands[i]);
+          const txt = formatDb(cleanBands[i]);
+          eqDbLabels[i].textContent = txt;
+          eqSliders[i].setAttribute("aria-valuetext", txt);
+        }
+      };
+
+      const saveEqNow = (preset, bands) => {
+        if (eqSaveTimer) {
+          clearTimeout(eqSaveTimer);
+          eqSaveTimer = null;
+        }
+        const cur = loadSettings();
+        cur.eq_preset = sanitizeEqPreset(preset);
+        cur.eq_bands = sanitizeEqBands(bands);
+        saveSettings(cur);
+      };
+
+      const scheduleEqSave = (preset, bands) => {
+        if (eqSaveTimer) clearTimeout(eqSaveTimer);
+        eqSaveTimer = setTimeout(() => {
+          eqSaveTimer = null;
+          saveEqNow(preset, bands);
+        }, 200);
+      };
+
+      const eqBandsWrap = el("div", { class: "ytm-eq-bands", dir: "ltr" }, EQ_BAND_DEFS.map((def, i) => {
+        const dbLbl = el("span", { class: "ytm-eq-db", text: "0 dB" });
+        const slider = el("input", {
+          class: "ytm-eq-slider",
+          type: "range",
+          min: "-12",
+          max: "12",
+          step: "0.5",
+          value: "0",
+          "aria-label": def.label,
+          "aria-valuetext": "0 dB",
+        });
+        slider.addEventListener("input", () => {
+          const bands = eqSliders.map((s) => Number(s.value));
+          renderEqControls("custom", bands);
+          applyAudioGraph(loadSettings().audio_compressor, bands, true);
+          scheduleEqSave("custom", bands);
+        });
+        slider.addEventListener("change", () => {
+          const bands = eqSliders.map((s) => Number(s.value));
+          renderEqControls("custom", bands);
+          applyAudioGraph(loadSettings().audio_compressor, bands, true);
+          saveEqNow("custom", bands);
+        });
+        eqDbLabels.push(dbLbl);
+        eqSliders.push(slider);
+        return el("div", { class: "ytm-eq-band" }, [
+          dbLbl,
+          slider,
+          el("span", { class: "ytm-eq-freq", text: def.label }),
+        ]);
+      }));
+
+      eqPresetSelect.addEventListener("change", () => {
+        const preset = sanitizeEqPreset(eqPresetSelect.value);
+        const bands = EQ_PRESET_VALUES[preset] ? [...EQ_PRESET_VALUES[preset]] : eqSliders.map((s) => Number(s.value));
+        renderEqControls(preset, bands);
+        applyAudioGraph(loadSettings().audio_compressor, bands, true);
+        saveEqNow(preset, bands);
+      });
+
+      eqResetBtn.addEventListener("click", () => {
+        const bands = [0, 0, 0, 0, 0];
+        renderEqControls("off", bands);
+        applyAudioGraph(loadSettings().audio_compressor, bands, true);
+        saveEqNow("off", bands);
+      });
+
+      const eqSection = el("div", { class: "ytm-eq-section" }, [
+        el("div", { class: "ytm-eq-header" }, [
+          eqTitleNode,
+          el("div", { class: "ytm-eq-controls" }, [eqPresetSelect, eqResetBtn]),
+        ]),
+        eqBandsWrap,
+      ]);
+
       const leftCol = el("div", { class: "ytm-col" }, [
         langRow,
         minTrayObj.row,
@@ -521,6 +681,7 @@
         ambientObj.row,
         autoConfirmObj.row,
         compObj.row,
+        eqSection,
         startWinObj.row,
         discordObj.row,
         sleepRow,
@@ -660,7 +821,10 @@
         const dir = langDir(lang);
         modal.setAttribute("dir", dir);
         const updModal = document.getElementById("ytm-update-modal");
-        if (updModal) updModal.setAttribute("dir", dir);
+        if (updModal) {
+          updModal.setAttribute("dir", dir);
+          if (pendingVersion && !updateInFlight && !updateFailedShown) syncUpdateModalContent();
+        }
         const fPanelEl = document.getElementById("ytm-friends-panel");
         if (fPanelEl) fPanelEl.setAttribute("dir", dir);
         const aPopEl = document.getElementById("ytm-audio-popover");
@@ -689,6 +853,12 @@
         autoConfirmObj.row.querySelector(".ytm-setting-sub").textContent = t.autoConfirmSub;
         compObj.row.querySelector(".ytm-setting-label span:first-child").textContent = t.compressor;
         compObj.row.querySelector(".ytm-setting-sub").textContent = t.compressorSub;
+        eqTitleNode.textContent = t.eqTitle;
+        eqPresetSelect.setAttribute("aria-label", t.eqPresetLabel);
+        eqPresetOpts.forEach((o) => { o.opt.textContent = t[o.key]; });
+        eqResetBtn.textContent = t.eqReset;
+        eqResetBtn.setAttribute("aria-label", t.eqReset);
+        if (window.__ytmUpdateOfflineLang) window.__ytmUpdateOfflineLang(lang);
         startWinObj.row.querySelector(".ytm-setting-label span:first-child").textContent = t.startWin;
         startWinObj.row.querySelector(".ytm-setting-sub").textContent = t.startWinSub;
         discordObj.row.querySelector(".ytm-setting-label span:first-child").textContent = t.discordRpc;
@@ -720,6 +890,7 @@
         ambientObj.input.checked = Boolean(s.ambient_mode);
         autoConfirmObj.input.checked = Boolean(s.auto_confirm);
         compObj.input.checked = Boolean(s.audio_compressor);
+        renderEqControls(s.eq_preset, s.eq_bands);
         startWinObj.input.checked = Boolean(s.start_with_windows);
         discordObj.input.checked = Boolean(s.discord_rpc);
         langSelect.value = normLang(s.lang);
@@ -797,29 +968,52 @@
 
       // In-app Update Badge (shown left of Friends, or Settings gear if absent)
       let pendingVersion = "";
+      let updateInFlight = false;
+      let updateFailedShown = false;
+      let lastUpdPro = null;
+      let lastUpdLang = "";
+      let lastUpdVer = "";
+      function syncUpdateModalContent() {
+        const ov = document.getElementById("ytm-update-overlay");
+        if (!ov) return;
+        const lang = loadSettings().lang;
+        const tt = getT(lang);
+        const pro = isProActive();
+        lastUpdPro = pro;
+        lastUpdLang = lang;
+        lastUpdVer = pendingVersion;
+        ov.querySelector(".ytm-modal-title").textContent = tt.updateTitle;
+        ov.querySelector(".ytm-update-msg").textContent = (pro ? tt.updateConfirm : tt.updateConfirmFree).replace("{v}", pendingVersion);
+        const yes = ov.querySelector("#ytm-upd-yes");
+        const cancel = ov.querySelector("#ytm-upd-cancel");
+        yes.textContent = pro ? tt.updateYes : tt.updateDownloadBtn;
+        yes.disabled = false;
+        cancel.disabled = false;
+        cancel.textContent = tt.updateCancel;
+      }
       function ensureUpdateUI() {
         if (!pendingVersion) return;
-        const t = getT(loadSettings().lang);
+        const lang = loadSettings().lang;
+        const t = getT(lang);
+        const pro = isProActive();
+        const badgeText = pro ? t.updateBadge : t.updateBadgeFree;
         let ubtn = document.getElementById("ytm-update-btn");
         if (!ubtn) {
-          ubtn = el("button", { id: "ytm-update-btn", text: t.updateBadge });
+          ubtn = el("button", { id: "ytm-update-btn", text: badgeText });
           ubtn.addEventListener("click", () => {
             const ov = document.getElementById("ytm-update-overlay");
             if (ov) {
-              const tt = getT(loadSettings().lang);
-              ov.querySelector(".ytm-modal-title").textContent = tt.updateTitle;
-              ov.querySelector(".ytm-update-msg").textContent = tt.updateConfirm.replace("{v}", pendingVersion);
-              ov.querySelector("#ytm-upd-yes").textContent = tt.updateYes;
-              ov.querySelector("#ytm-upd-yes").disabled = false;
-              ov.querySelector("#ytm-upd-cancel").disabled = false;
-              ov.querySelector("#ytm-upd-cancel").textContent = tt.updateCancel;
+              if (!updateInFlight) {
+                updateFailedShown = false;
+                syncUpdateModalContent();
+              }
               lastFocusBeforeDialog = document.activeElement;
               ov.classList.add("open");
               setTimeout(() => focusFirstIn(ov.querySelector("#ytm-update-modal")), 0);
             }
           });
-        } else {
-          ubtn.textContent = t.updateBadge;
+        } else if (ubtn.textContent !== badgeText) {
+          ubtn.textContent = badgeText;
         }
         const nr = document.querySelector("ytmusic-nav-bar .right-content");
         const fb = document.getElementById("ytm-friends-btn");
@@ -828,36 +1022,59 @@
         insertBeforeIfNeeded(nr, ubtn, ref);
 
         if (!document.getElementById("ytm-update-overlay")) {
-          const yesBtn = el("button", { id: "ytm-upd-yes", class: "ytm-hk-save", text: t.updateYes });
+          const yesBtn = el("button", { id: "ytm-upd-yes", class: "ytm-hk-save", text: pro ? t.updateYes : t.updateDownloadBtn });
           const cancelBtn = el("button", { id: "ytm-upd-cancel", class: "ytm-hk-reset", text: t.updateCancel });
-          const msgEl = el("div", { class: "ytm-update-msg", text: t.updateConfirm.replace("{v}", pendingVersion) });
+          const msgEl = el("div", { class: "ytm-update-msg", text: (pro ? t.updateConfirm : t.updateConfirmFree).replace("{v}", pendingVersion) });
           const uOverlay = el("div", { id: "ytm-update-overlay" }, [
-            el("div", { id: "ytm-update-modal", role: "dialog", "aria-modal": "true", dir: langDir(loadSettings().lang) }, [
+            el("div", { id: "ytm-update-modal", role: "dialog", "aria-modal": "true", dir: langDir(lang) }, [
               el("div", { class: "ytm-modal-title", text: t.updateTitle }),
               msgEl,
               el("div", { class: "ytm-update-actions" }, [yesBtn, cancelBtn]),
             ]),
           ]);
+          lastUpdPro = pro;
+          lastUpdLang = lang;
+          lastUpdVer = pendingVersion;
           uOverlay.addEventListener("click", (e) => {
             if (e.target === uOverlay) {
+              if (!updateInFlight) updateFailedShown = false;
               uOverlay.classList.remove("open");
               restoreDialogFocus();
             }
           });
           cancelBtn.addEventListener("click", () => {
+            if (!updateInFlight) updateFailedShown = false;
             uOverlay.classList.remove("open");
             restoreDialogFocus();
           });
           yesBtn.addEventListener("click", () => {
             const tt = getT(loadSettings().lang);
-            msgEl.textContent = tt.updateDownloading;
-            yesBtn.disabled = true;
-            cancelBtn.disabled = true;
-            if (window.ipc && window.ipc.postMessage) {
-              window.ipc.postMessage(JSON.stringify({ type: "do_update" }));
+            if (isProActive()) {
+              updateInFlight = true;
+              updateFailedShown = false;
+              msgEl.textContent = tt.updateDownloading;
+              yesBtn.disabled = true;
+              cancelBtn.disabled = true;
+              if (window.ipc && window.ipc.postMessage) {
+                window.ipc.postMessage(JSON.stringify({ type: "do_update" }));
+              }
+            } else {
+              if (window.ipc && window.ipc.postMessage) {
+                window.ipc.postMessage(JSON.stringify({ type: "open_releases_url" }));
+              }
+              updateFailedShown = false;
+              uOverlay.classList.remove("open");
+              restoreDialogFocus();
             }
           });
           document.body.appendChild(uOverlay);
+        } else if (
+          document.getElementById("ytm-update-overlay").classList.contains("open") &&
+          !updateInFlight &&
+          !updateFailedShown &&
+          (pro !== lastUpdPro || lang !== lastUpdLang || pendingVersion !== lastUpdVer)
+        ) {
+          syncUpdateModalContent();
         }
       }
 
@@ -870,6 +1087,8 @@
         if (b) b.remove();
       };
       window.__ytmUpdateFailed = (reason) => {
+        updateInFlight = false;
+        updateFailedShown = true;
         const ov = document.getElementById("ytm-update-overlay");
         if (!ov) return;
         const tt = getT(loadSettings().lang);
@@ -1290,9 +1509,13 @@
           if (!fPanel.classList.contains("open")) fBtn.click();
         };
 
-        async function runFriendRowAction(row, rpcName, body) {
+        async function runFriendRowAction(row, rpcName, body, isRetry) {
           const btns = row.querySelectorAll("button");
           btns.forEach((b) => { b.disabled = true; });
+          const failRow = () => {
+            showNetError();
+            btns.forEach((b) => { b.disabled = false; });
+          };
           try {
             const res = await fetch(`${BUILTIN_SB_URL}/rest/v1/rpc/${rpcName}`, {
               method: "POST",
@@ -1300,12 +1523,19 @@
               signal: AbortSignal.timeout(8000),
               body: JSON.stringify(body),
             });
-            const data = res.ok ? await res.json() : null;
+            const data = res.ok ? await res.json().catch(() => null) : null;
+            if (!isRetry && retryNickSession(data, `row:${rpcName}:${body && body.p_id || ""}`, () => {
+              const cur = loadSettings();
+              const nextBody = cur.device_secret ? { ...body, p_secret: cur.device_secret } : body;
+              runFriendRowAction(row, rpcName, nextBody, true);
+            }, failRow)) {
+              statusEl.textContent = "…";
+              return;
+            }
             if (!data || !data.ok) throw new Error("rejected");
             refreshFriends();
           } catch (_) {
-            showNetError();
-            btns.forEach((b) => { b.disabled = false; });
+            failRow();
           }
         }
 
@@ -1342,7 +1572,10 @@
             if (seq !== friendsRefreshSeq) return;
             listEl.textContent = "";
             liveFriendNodes = [];
-            if (retryNickSession(frData)) {
+            if (retryNickSession(frData, "refresh:friends", () => refreshFriends(), () => {
+              listEl.textContent = "";
+              listEl.appendChild(el("div", { class: "ytm-fr-status", text: proText(loadSettings().lang).errNet }));
+            })) {
               listEl.appendChild(el("div", { class: "ytm-fr-status", text: "…" }));
               return;
             }
@@ -1558,6 +1791,7 @@
           if (nowPro && !wasProForInvitePoll) pollIncomingInvites();
           if (!nowPro) window.__ytmSetWaiting("friend", []);
           wasProForInvitePoll = nowPro;
+          if (pendingVersion) ensureUpdateUI();
         });
 
         let lastPresenceSend = 0;
@@ -1699,6 +1933,26 @@
           if (window.__ytmListen) window.__ytmListen.refresh(true);
         }
 
+        let authRefreshInFlight = false;
+        let pendingAuthRetries = [];
+        let pendingAuthTimer = null;
+        function clearPendingAuthRetry() {
+          if (pendingAuthTimer) {
+            clearTimeout(pendingAuthTimer);
+            pendingAuthTimer = null;
+          }
+          authRefreshInFlight = false;
+          const items = pendingAuthRetries;
+          pendingAuthRetries = [];
+          return items;
+        }
+        function failPendingAuthRetry() {
+          const items = clearPendingAuthRetry();
+          for (const p of items) {
+            if (p && p.onFail) p.onFail();
+          }
+        }
+
         // `asked` is the nick the request was for, empty for the automatic sign-in
         window.__ytmNickSession = (r, asked) => {
           const t = getT(loadSettings().lang);
@@ -1712,8 +1966,19 @@
             try { sessionStorage.setItem(NICK_SYNC_KEY, String(Date.now())); } catch (_) {}
             setLocalNick(r.nick || "");
             if (waiting && r.nick) statusEl.textContent = "@" + r.nick + " ✓";
+            const items = clearPendingAuthRetry();
+            if (items.length > 0) {
+              for (const p of items) {
+                if (p && p.run) p.run();
+              }
+              return;
+            }
             if (fPanel.classList.contains("open")) refreshFriends();
             else pollIncomingInvites();
+            return;
+          }
+          if (!claimed && (authRefreshInFlight || pendingAuthRetries.length > 0)) {
+            failPendingAuthRetry();
             return;
           }
           if (!claimed || claimed !== claimingNick) return;
@@ -1752,10 +2017,27 @@
         syncNickWithLicense();
 
         let lastNickRetry = 0;
-        function retryNickSession(data) {
-          if (!isProActive() || !data || data.ok || data.error !== "unauthorized" || Date.now() - lastNickRetry < 60000) return false;
+        function queueAuthRetry(key, onRenewed, onFail) {
+          if (!onRenewed) return;
+          if (key && pendingAuthRetries.some((p) => p.key === key)) return;
+          pendingAuthRetries.push({ key: key || "", run: onRenewed, onFail: onFail || null });
+        }
+        function retryNickSession(data, key, onRenewed, onFail) {
+          if (!isProActive() || !data || data.ok || data.error !== "unauthorized") return false;
+          // If a session refresh is already in flight, queue this action instead of failing or duplicating
+          if (authRefreshInFlight) {
+            queueAuthRetry(key, onRenewed, onFail);
+            return true;
+          }
+          if (Date.now() - lastNickRetry < 60000) return false;
           lastNickRetry = Date.now();
+          authRefreshInFlight = true;
           claimedNick = false;
+          queueAuthRetry(key, onRenewed, onFail);
+          if (pendingAuthTimer) clearTimeout(pendingAuthTimer);
+          pendingAuthTimer = setTimeout(() => {
+            failPendingAuthRetry();
+          }, 10000);
           requestNickSession("");
           return true;
         }
@@ -1774,17 +2056,30 @@
           }, 15000);
           requestNickSession(clean);
         });
-        addBtn.addEventListener("click", async () => {
+        async function sendFriendRequest(target, isRetry) {
           const cur = loadSettings();
-          const target = addInput.value.trim().toLowerCase().replace(/^@/, "");
-          if (!target || !cur.friend_nick) return;
+          if (!target || !cur.friend_nick) {
+            addBtn.disabled = false;
+            return;
+          }
+          addBtn.disabled = true;
+          const failAdd = () => {
+            addBtn.disabled = false;
+            showNetError();
+          };
           const res = await fetch(`${BUILTIN_SB_URL}/rest/v1/rpc/send_friend_request`, {
             method: "POST",
             headers: sbHeaders(),
             body: JSON.stringify({ p_nick: cur.friend_nick, p_secret: cur.device_secret || "", p_target: target }),
           }).catch(() => null);
-          if (!res) { showNetError(); return; }
+          if (!res) { failAdd(); return; }
           const data = res.ok ? await res.json().catch(() => null) : null;
+          if (!isRetry && retryNickSession(data, `send:${target}`, () => sendFriendRequest(target, true), failAdd)) {
+            statusEl.textContent = "…";
+            addBtn.disabled = false;
+            return;
+          }
+          addBtn.disabled = false;
           if (!data || !data.ok) {
             statusEl.textContent = "@" + target + " " + getT(cur.lang).frAddFailed;
             return;
@@ -1793,6 +2088,10 @@
           addInput.value = "";
           statusEl.textContent = `${t.frSent} → @${target} ✓`;
           refreshFriends();
+        }
+        addBtn.addEventListener("click", () => {
+          const target = addInput.value.trim().toLowerCase().replace(/^@/, "");
+          sendFriendRequest(target, false);
         });
 
         shareObj.input.addEventListener("change", () => {
@@ -2414,13 +2713,21 @@
 
   let audioCtx = null;
   let compNode = null;
+  let preampNode = null;
+  let eqNodes = [];
   let mediaSrc = null;
   let compVideo = null;
-  function applyCompressor(enabled) {
+  let graphCompEnabled = null;
+  const mediaSrcMap = new WeakMap();
+  function applyAudioGraph(compEnabled, bandsArg, smooth) {
     try {
+      const bands = sanitizeEqBands(bandsArg !== undefined ? bandsArg : loadSettings().eq_bands);
+      const eqActive = hasActiveEq(bands);
+      const wantComp = Boolean(compEnabled);
+      const needGraph = wantComp || eqActive;
       const video = document.querySelector("video");
       if (!video) return;
-      if (!enabled && !compVideo) return;
+      if (!needGraph && !compVideo) return;
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
@@ -2431,10 +2738,28 @@
         audioCtx.resume().catch(() => {});
         if (!compVideo) return;
       }
-      if (compVideo !== video) {
-        if (mediaSrc) mediaSrc.disconnect();
-        mediaSrc = audioCtx.createMediaElementSource(video);
-        compVideo = video;
+      let nextSrc = mediaSrc;
+      const srcChanged = compVideo !== video;
+      if (srcChanged) {
+        nextSrc = mediaSrcMap.get(video) || null;
+        if (!nextSrc) {
+          nextSrc = audioCtx.createMediaElementSource(video);
+          mediaSrcMap.set(video, nextSrc);
+        }
+      }
+      if (!preampNode) {
+        preampNode = audioCtx.createGain();
+        preampNode.gain.value = 1;
+      }
+      if (eqNodes.length !== EQ_BAND_DEFS.length) {
+        eqNodes = EQ_BAND_DEFS.map((def) => {
+          const f = audioCtx.createBiquadFilter();
+          f.type = def.type;
+          f.frequency.value = def.freq;
+          if (def.type === "peaking") f.Q.value = 1.4;
+          f.gain.value = 0;
+          return f;
+        });
       }
       if (!compNode) {
         compNode = audioCtx.createDynamicsCompressor();
@@ -2444,22 +2769,85 @@
         compNode.attack.value = 0.003;
         compNode.release.value = 0.25;
       }
-      mediaSrc.disconnect();
-      compNode.disconnect();
-      if (enabled) {
-        mediaSrc.connect(compNode);
-        compNode.connect(audioCtx.destination);
+
+      const maxPos = Math.max(0, ...bands);
+      const preampGain = maxPos > 0 ? Math.pow(10, -maxPos / 20) : 1;
+      const now = audioCtx.currentTime;
+      if (smooth) {
+        preampNode.gain.setTargetAtTime(preampGain, now, 0.02);
+        for (let i = 0; i < eqNodes.length; i++) {
+          eqNodes[i].gain.setTargetAtTime(bands[i], now, 0.02);
+        }
       } else {
-        mediaSrc.connect(audioCtx.destination);
+        preampNode.gain.value = preampGain;
+        for (let i = 0; i < eqNodes.length; i++) {
+          eqNodes[i].gain.value = bands[i];
+        }
+      }
+
+      // Rewire only when the source element or compressor routing actually changed
+      if (srcChanged || graphCompEnabled !== wantComp) {
+        if (mediaSrc && mediaSrc !== nextSrc) {
+          try { mediaSrc.disconnect(); } catch (_) {}
+        }
+        nextSrc.disconnect();
+        preampNode.disconnect();
+        for (const f of eqNodes) f.disconnect();
+        compNode.disconnect();
+
+        // Chain: source -> preamp -> EQ[0..4] -> (compressor if enabled) -> destination
+        nextSrc.connect(preampNode);
+        let tail = preampNode;
+        for (const f of eqNodes) {
+          tail.connect(f);
+          tail = f;
+        }
+        if (wantComp) {
+          tail.connect(compNode);
+          compNode.connect(audioCtx.destination);
+        } else {
+          tail.connect(audioCtx.destination);
+        }
+        mediaSrc = nextSrc;
+        compVideo = video;
+        graphCompEnabled = wantComp;
       }
     } catch (_) {}
+  }
+
+  function applyCompressor(enabled) {
+    const s = loadSettings();
+    applyAudioGraph(enabled, s.eq_bands, false);
+  }
+
+  function isElemVisible(node) {
+    try {
+      if (!node || node.hidden) return false;
+      const st = window.getComputedStyle ? window.getComputedStyle(node) : null;
+      if (st && (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) === 0)) return false;
+      return typeof node.getClientRects === "function" && node.getClientRects().length > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function pickVisible(selectors) {
+    let fallback = null;
+    for (const sel of selectors) {
+      const nodes = document.querySelectorAll(sel);
+      for (const n of nodes) {
+        if (!fallback) fallback = n;
+        if (isElemVisible(n)) return n;
+      }
+    }
+    return fallback;
   }
 
   function maybeAutoConfirm(enabled) {
     if (!enabled) return;
     try {
       const dlg = document.querySelector("ytmusic-you-there-renderer");
-      if (dlg) {
+      if (isElemVisible(dlg)) {
         const btn = dlg.querySelector("yt-button-renderer button, tp-yt-paper-button, button");
         if (btn) btn.click();
       }
@@ -2489,11 +2877,12 @@
 
       const state = getMediaState();
       if (state.thumbnail) applyAmbientColor(state.thumbnail, curSettings.ambient_mode);
+      const needAudioGraph = curSettings.audio_compressor || hasActiveEq(curSettings.eq_bands);
       if (
-        curSettings.audio_compressor &&
-        (!compVideo || compVideo !== document.querySelector("video") || audioCtx.state !== "running")
+        needAudioGraph &&
+        (!compVideo || compVideo !== document.querySelector("video") || !audioCtx || audioCtx.state !== "running")
       ) {
-        applyCompressor(true);
+        applyAudioGraph(curSettings.audio_compressor, curSettings.eq_bands, false);
       }
       checkSleep();
 
@@ -2582,7 +2971,12 @@
   function trackControl(dir) {
     try {
       if (dir !== "next" && dir !== "prev") return;
-      const btn = document.querySelector(dir === "prev" ? ".previous-button" : ".next-button");
+      const cls = dir === "prev" ? ".previous-button" : ".next-button";
+      const btn = pickVisible([
+        `ytmusic-player-bar ${cls}`,
+        `ytmusic-miniplayer ${cls}`,
+        cls,
+      ]);
       if (btn) {
         btn.click();
         return;
@@ -2597,7 +2991,11 @@
 
   function toggleMute() {
     try {
-      const btn = document.querySelector(".volume");
+      const btn = pickVisible([
+        "ytmusic-player-bar .volume",
+        "ytmusic-miniplayer .volume",
+        ".volume",
+      ]);
       if (btn) {
         btn.click();
         return;
@@ -2614,10 +3012,10 @@
   window.__ytmMute = toggleMute;
 
   function getLikeRenderer() {
-    return (
-      document.querySelector("ytmusic-player-bar ytmusic-like-button-renderer") ||
-      document.querySelector("ytmusic-miniplayer like-button-view-model")
-    );
+    return pickVisible([
+      "ytmusic-player-bar ytmusic-like-button-renderer",
+      "ytmusic-miniplayer like-button-view-model",
+    ]);
   }
 
   function isTrackLiked() {
@@ -2715,11 +3113,79 @@
     if (miniVisible) syncState();
   };
 
+  let offlineTimer = null;
+  function initOfflineBanner() {
+    if (document.getElementById("ytm-offline-banner")) return;
+    const t0 = getT(loadSettings().lang);
+    const dot = el("span", { class: "ytm-offline-dot", "aria-hidden": "true" });
+    const textEl = el("span", { class: "ytm-offline-text", text: t0.offlineTitle });
+    const retryBtn = el("button", { class: "ytm-offline-retry", type: "button", text: t0.offlineRetry });
+    const banner = el("div", {
+      id: "ytm-offline-banner",
+      role: "status",
+      "aria-live": "polite",
+      dir: langDir(loadSettings().lang),
+    }, [dot, textEl, retryBtn]);
+
+    window.__ytmUpdateOfflineLang = (lang) => {
+      const t = getT(lang);
+      banner.setAttribute("dir", langDir(lang));
+      textEl.textContent = t.offlineTitle;
+      retryBtn.textContent = t.offlineRetry;
+    };
+
+    let retryBusyTimer = null;
+    retryBtn.addEventListener("click", () => {
+      const appLoaded = Boolean(
+        document.querySelector("ytmusic-player-bar, ytmusic-miniplayer, ytmusic-nav-bar, ytmusic-browse-response")
+      );
+      if (!appLoaded) {
+        location.reload();
+      } else if (navigator.onLine) {
+        banner.classList.remove("visible");
+      } else if (!retryBtn.disabled) {
+        retryBtn.disabled = true;
+        retryBtn.textContent = "…";
+        if (retryBusyTimer) clearTimeout(retryBusyTimer);
+        retryBusyTimer = setTimeout(() => {
+          retryBusyTimer = null;
+          retryBtn.disabled = false;
+          retryBtn.textContent = getT(loadSettings().lang).offlineRetry;
+          if (navigator.onLine) banner.classList.remove("visible");
+        }, 1000);
+      }
+    });
+
+    document.body.appendChild(banner);
+
+    const scheduleOffline = () => {
+      if (offlineTimer) return;
+      offlineTimer = setTimeout(() => {
+        offlineTimer = null;
+        if (!navigator.onLine) {
+          banner.classList.add("visible");
+        }
+      }, 3000);
+    };
+    const clearOffline = () => {
+      if (offlineTimer) {
+        clearTimeout(offlineTimer);
+        offlineTimer = null;
+      }
+      banner.classList.remove("visible");
+    };
+
+    window.addEventListener("offline", scheduleOffline);
+    window.addEventListener("online", clearOffline);
+    if (!navigator.onLine) scheduleOffline();
+  }
+
   function start() {
     const s = loadSettings();
     applySettings(s);
     sendSettings(s);
     sendHotkeys(s.hotkeys);
+    initOfflineBanner();
     syncState();
     attachVideoEvents();
     let hiddenTicks = 0;

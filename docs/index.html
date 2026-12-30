@@ -5,49 +5,138 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none';">
   <title>Wavella - Unofficial YouTube Music Desktop App for Windows</title>
-  <meta name="description" content="Listen to the same song with friends using a 6-character code, use a compact mini-player, switch audio outputs, and see Bluetooth headset battery on Windows 10/11.">
+  <meta name="description" content="Lightweight ~1.5 MB unofficial YouTube Music desktop app for Windows 10/11. Free Listen Together guest rooms, 5-band equalizer, mini-player, Discord RPC, and optional AirPods battery.">
   <meta name="theme-color" content="#09090c">
   <link rel="canonical" href="https://northywonder.github.io/wavella/">
+  <link rel="alternate" hreflang="en" href="https://northywonder.github.io/wavella/">
+  <link rel="alternate" hreflang="tr" href="https://northywonder.github.io/wavella/tr/">
+  <link rel="alternate" hreflang="x-default" href="https://northywonder.github.io/wavella/">
   <link rel="icon" type="image/png" href="icon.png">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Wavella">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="tr_TR">
   <meta property="og:title" content="Wavella - Unofficial YouTube Music Desktop App for Windows">
-  <meta property="og:description" content="Listen together with friends using a 6-character code, compact mini-player, global hotkeys, and optional Bluetooth battery indicator.">
+  <meta property="og:description" content="Listen together with friends using a 6-character code, compact mini-player, 5-band equalizer, global hotkeys, and optional Bluetooth battery indicator.">
   <meta property="og:url" content="https://northywonder.github.io/wavella/">
   <meta property="og:image" content="https://northywonder.github.io/wavella/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Wavella - Unofficial YouTube Music Desktop App for Windows">
-  <meta name="twitter:description" content="Listen together with friends using a 6-character code, compact mini-player, global hotkeys, and optional Bluetooth battery indicator.">
+  <meta name="twitter:description" content="Listen together with friends using a 6-character code, compact mini-player, 5-band equalizer, global hotkeys, and optional Bluetooth battery indicator.">
   <meta name="twitter:image" content="https://northywonder.github.io/wavella/og.png">
   <link rel="stylesheet" href="site.css">
   <script src="site.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "Wavella",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Windows 10, Windows 11",
+        "softwareVersion": "4.4.0",
+        "fileSize": "1.5 MB",
+        "url": "https://northywonder.github.io/wavella/",
+        "downloadUrl": "https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe",
+        "codeRepository": "https://github.com/northywonder/wavella",
+        "license": "https://github.com/northywonder/wavella/blob/main/LICENSE",
+        "author": {
+          "@type": "Person",
+          "name": "NorthyWonder"
+        },
+        "description": "Unofficial open-source YouTube Music desktop client for Windows 10/11 built with Rust and WebView2. Includes Listen Together rooms, 5-band equalizer, mini-player, global hotkeys, and optional Bluetooth headset battery.",
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "Free",
+            "price": "0",
+            "priceCurrency": "TRY"
+          },
+          {
+            "@type": "Offer",
+            "name": "Wavella Pro (one-time)",
+            "price": "100",
+            "priceCurrency": "TRY"
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is Wavella an official Google or YouTube app?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Wavella is an independent, unofficial open-source Windows client by NorthyWonder. It is not affiliated with, endorsed by, or sponsored by Google LLC or YouTube. It simply displays the official music.youtube.com web app inside a native WebView2 window."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Wavella block ads?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Wavella does not block ads, bypass DRM, or alter YouTube Music subscriptions. YouTube Music's own rules and limitations apply whether you sign in with a free or Premium account."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why does Windows SmartScreen show a warning?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Because Wavella.exe is an open-source, unsigned binary without a paid code-signing certificate. Windows SmartScreen warns about unsigned executables on first launch. Verify the SHA-256 hash above and confirm you downloaded it from the official GitHub Releases page before clicking More info -> Run anyway."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How is my privacy handled?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Your Google session stays locally in %LOCALAPPDATA%\\ytm-desktop\\webview; Wavella never reads or uploads your password or email. There are no telemetry SDKs, crash reporters, or ad trackers. Bluetooth battery and audio device lists stay local, and Discord Rich Presence only talks to your local Discord app. Optional Pro, trial, Friends, and Listen Together data are sent to Supabase (eu-central-1); update checks contact GitHub. Daily database backups are kept up to 14 days."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Do friends need Pro to join a Listen Together room?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Only the host needs Wavella Pro (or the 30-day free trial). Guests join free using the 6-character room code or invite link. When a new friend joins by code and listens together for at least 2 minutes, the friend gets +7 days of Pro, and if the host is on a trial, the host gets +7 days too (up to 3 friends; paid licenses are unchanged)."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <div class="ambient" aria-hidden="true"></div>
-  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+  <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="./">
-        <img src="icon.png" alt="Wavella logo" width="30" height="30">
+        <img src="icon-128.webp" alt="Wavella logo" width="30" height="30">
         <span>Wavella</span>
       </a>
 
       <nav class="site-nav" aria-label="Primary">
-        <a href="#listen-together" data-i18n="nav_listen">Listen Together</a>
-        <a href="#features" data-i18n="nav_features">Features</a>
-        <a href="#free-vs-pro" data-i18n="nav_pro">Free vs Pro</a>
-        <a href="#faq" data-i18n="nav_faq">FAQ</a>
+        <a href="listen-together/">Listen Together</a>
+        <a href="airpods-battery-windows/">AirPods Battery</a>
+        <a href="compare/">Compare</a>
+        <a href="#free-vs-pro">Free vs Pro</a>
+        <a href="#faq">FAQ</a>
       </nav>
 
       <div class="header-actions">
         <div class="lang-switch" role="group" aria-label="Language">
-          <button type="button" class="lang-btn" data-lang="en" aria-pressed="true">EN</button>
-          <button type="button" class="lang-btn" data-lang="tr" aria-pressed="false">TR</button>
+          <a class="lang-btn" href="./" hreflang="en" aria-current="page">EN</a>
+          <a class="lang-btn" href="tr/" hreflang="tr">TR</a>
         </div>
-        <a class="btn btn-primary btn-sm" href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe" data-i18n="nav_download">Download</a>
+        <a class="btn btn-primary btn-sm" href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe">Download</a>
       </div>
     </div>
   </header>
@@ -58,14 +147,14 @@
         <div class="hero-copy">
           <div class="eyebrow">
             <span class="eyebrow-dot" aria-hidden="true"></span>
-            <span data-i18n="hero_eyebrow">Unofficial Windows 10/11 desktop app</span>
+            <span>Unofficial YouTube Music app for Windows 10/11</span>
           </div>
           <h1>
-            <span data-i18n="hero_h1_pre">Music on your desktop, </span>
-            <span class="hero-accent" data-i18n="hero_h1_grad">shared in real time.</span>
+            <span>YouTube Music on Windows, </span>
+            <span class="hero-accent">shared in real time.</span>
           </h1>
-          <p class="hero-lead" data-i18n="hero_lead">
-            Wavella wraps the official YouTube Music web app in a fast, dark Windows window with Listen Together rooms, a compact mini-player, global hotkeys, and optional Bluetooth battery readouts.
+          <p class="hero-lead">
+            Wavella wraps the official YouTube Music web app in a fast ~<!--release:size-mb-->1.5<!--/release:size-mb--> MB Rust &amp; WebView2 window with Listen Together rooms, a 5-band equalizer, mini-player, global hotkeys, and optional Bluetooth battery readouts.
           </p>
           <div class="hero-cta">
             <a class="btn btn-primary btn-lg" href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe">
@@ -74,19 +163,41 @@
                 <path d="m7 10 5 5 5-5"></path>
                 <path d="M5 21h14"></path>
               </svg>
-              <span data-i18n="hero_dl">Download Wavella.exe</span>
+              <span>Download Wavella.exe</span>
             </a>
-            <a class="btn btn-secondary btn-lg" href="#listen-together" data-i18n="hero_secondary">See how Listen Together works</a>
+            <a class="btn btn-secondary btn-lg" href="listen-together/">How Listen Together works</a>
           </div>
-          <p class="hero-meta" data-i18n="hero_meta">Windows 10/11 · Portable ~1.5 MB · Open-source MIT core</p>
-          <p class="hero-smartscreen">
-            <span data-i18n="hero_smart_pre">Unsigned open-source app - Windows SmartScreen may warn. </span>
-            <a href="#faq-smartscreen" data-i18n="hero_smart_link">Why this happens</a>
-          </p>
+
+          <div class="trust-box" aria-label="Release verification">
+            <p class="trust-row">
+              <span><strong>Version:</strong> v<!--release:version-->4.4.0<!--/release:version--></span>
+              <span><strong>Size:</strong> ~<!--release:size-mb-->1.5<!--/release:size-mb--> MB (<!--release:size-bytes-->1595392<!--/release:size-bytes--> bytes)</span>
+              <span><strong>Core:</strong> Open-source MIT license</span>
+            </p>
+            <p class="hero-smartscreen">
+              <span>Unsigned executable: Windows SmartScreen may show a warning on first launch because there is no paid code-signing certificate. </span>
+              <a href="#faq-smartscreen">Why this happens</a>
+            </p>
+            <details class="trust-details trust-sha-details">
+              <summary>SHA-256 checksum &amp; PowerShell verification</summary>
+              <div class="trust-hash-line">
+                <strong>SHA-256:</strong>
+                <code class="trust-hash" id="sha256-val"><!--release:sha256-->1CAFA525CFAA6D1319E232707C8E627DD7BF09B17DE6138595FBC2E5A0C6E1A8<!--/release:sha256--></code>
+                <button type="button" class="copy-mini-btn" data-copy-target="sha256-val" data-copied-label="Copied">Copy</button>
+              </div>
+              <code class="trust-code">Get-FileHash .\Wavella.exe -Algorithm SHA256</code>
+              <span>Compare the output with the SHA-256 value above. Download only from the official GitHub Releases page.</span>
+            </details>
+            <p class="trust-links">
+              <a href="https://github.com/northywonder/wavella" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>
+              <a href="https://github.com/northywonder/wavella/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+              <a href="https://github.com/northywonder/wavella/releases/latest" target="_blank" rel="noopener noreferrer">All releases</a>
+            </p>
+          </div>
         </div>
 
         <div class="hero-shot">
-          <img src="v300-hero.png" alt="Wavella main window displaying an album page and playback controls" data-i18n-alt="hero_img_alt" width="1600" height="1067">
+          <img src="v300-hero.webp" alt="Wavella main window displaying an album page and playback controls" width="2048" height="1331" fetchpriority="high">
         </div>
       </div>
     </section>
@@ -94,13 +205,13 @@
     <section id="video" class="section">
       <div class="container">
         <div class="section-head section-head-center">
-          <h2 data-i18n="vid_h2">See it in 23 seconds.</h2>
+          <h2>See it in 23 seconds.</h2>
         </div>
         <div class="video-card">
-          <video id="intro-video" src="wavella-video.mp4" poster="video-en.jpg" aria-label="Wavella video: listen to the same song with a friend, they join free" data-i18n-src="vid_src" data-i18n-poster="vid_img" data-i18n-aria-label="vid_img_alt" preload="none" controls playsinline width="1280" height="720"></video>
-          <button type="button" id="video-play" class="video-play" hidden><span aria-hidden="true">&#9654;&#xFE0E;</span> <span data-i18n="vid_play">Play video</span></button>
+          <video id="intro-video" src="wavella-video.mp4" poster="video-en.jpg" aria-label="Wavella video: listen to the same song with a friend, they join free" preload="none" controls playsinline width="1280" height="720"></video>
+          <button type="button" id="video-play" class="video-play" hidden><span aria-hidden="true">&#9654;&#xFE0E;</span> <span>Play video</span></button>
         </div>
-        <p class="video-link"><a href="https://youtu.be/vRxD-i703j8" data-i18n-href="vid_url" target="_blank" rel="noopener noreferrer" data-i18n="vid_cta">Watch on YouTube</a></p>
+        <p class="video-link"><a href="https://youtu.be/vRxD-i703j8" target="_blank" rel="noopener noreferrer" class="text-link">Watch on YouTube</a></p>
       </div>
     </section>
 
@@ -108,29 +219,30 @@
       <div class="container">
         <div class="split">
           <div class="media-frame">
-            <img src="v300-listen-together.png" alt="Wavella Listen Together host panel and guest invite notification" data-i18n-alt="lt_img_alt" loading="lazy" width="1600" height="900">
+            <img src="v300-listen-together.webp" alt="Wavella Listen Together host panel and guest invite notification" loading="lazy" width="1600" height="900">
           </div>
 
           <div>
-            <span class="section-label" data-i18n="lt_label">Listen Together</span>
-            <h2 data-i18n="lt_h2">One room code. Everyone in sync.</h2>
-            <p class="section-sub" data-i18n="lt_sub">
-              Play the same track with friends at the same moment. Everyone in the room can change, pause, and seek; guests join free with a 6-character code - no Pro, no trial, and no nickname needed.
+            <span class="section-label">Listen Together</span>
+            <h2>One room code. Everyone in sync.</h2>
+            <p class="section-sub">
+              Play the same track with friends at the same moment. Everyone in the room can change, pause, and seek; guests join free with a 6-character code or invite link - no Pro, no trial, and no nickname needed.
             </p>
             <ol class="steps-list">
               <li>
                 <span class="step-num" aria-hidden="true">1</span>
-                <span><strong data-i18n="lt_step1_b">Host creates a room</strong><span data-i18n="lt_step1"> with Wavella Pro (or the 30-day free trial) and shares the 6-character code.</span></span>
+                <span><strong>Host creates a room</strong> with Wavella Pro (or the 30-day free trial) and shares the 6-character code or invite link.</span>
               </li>
               <li>
                 <span class="step-num" aria-hidden="true">2</span>
-                <span><strong data-i18n="lt_step2_b">Guests join free</strong><span data-i18n="lt_step2"> on v3.0.0+ via Friends → Join with a code (up to 5 code guests, plus up to 5 invited friends).</span></span>
+                <span><strong>Guests join free</strong> via Friends &rarr; Join with a code, or by clicking the invite link (up to 5 code guests, plus up to 5 invited friends).</span>
               </li>
               <li>
                 <span class="step-num" aria-hidden="true">3</span>
-                <span><strong data-i18n="lt_step3_b">Track, position, and play/pause</strong><span data-i18n="lt_step3"> stay synchronized automatically. The code stops working when the room ends.</span></span>
+                <span><strong>Invite reward (+7 days Pro):</strong> When a new friend joins by code and listens together for at least 2 minutes, the friend gets +7 days of Pro, and if the host is on a trial, the host gets +7 days too (up to 3 friends; paid licenses are unchanged).</span>
               </li>
             </ol>
+            <p class="guide-link-row"><a class="text-link" href="listen-together/">Read the full Listen Together guide</a></p>
           </div>
         </div>
       </div>
@@ -139,21 +251,21 @@
     <section id="features" class="section">
       <div class="container">
         <div class="section-head">
-          <span class="section-label" data-i18n="feat_label">Built for Windows</span>
-          <h2 data-i18n="feat_h2">Real features, real screenshots.</h2>
-          <p class="section-sub" data-i18n="feat_sub">
-            Everything runs inside a lightweight native WebView2 shell (~1.5 MB executable) with hardware-accelerated rendering.
+          <span class="section-label">Built for Windows</span>
+          <h2>Real features, real screenshots.</h2>
+          <p class="section-sub">
+            Everything runs inside a lightweight native WebView2 shell (~<!--release:size-mb-->1.5<!--/release:size-mb--> MB executable) with hardware-accelerated rendering, free update notifications, and an offline info banner if your connection drops.
           </p>
         </div>
 
         <div class="showcase-grid">
           <article class="showcase-card">
             <div class="showcase-media">
-              <img src="v300-mini.png" alt="Wavella mini-player and 3-second track-change notification" data-i18n-alt="mini_img_alt" loading="lazy" width="1600" height="440">
+              <img src="v300-mini.webp" alt="Wavella mini-player and 3-second track-change notification" loading="lazy" width="1600" height="430">
             </div>
             <div class="showcase-card-body">
-              <h3 data-i18n="mini_h3">Mini-player &amp; 3s track notifications</h3>
-              <p data-i18n="mini_p">
+              <h3>Mini-player &amp; 3s track notifications</h3>
+              <p>
                 Toggle the compact always-on-top mini-player from the tray icon or Ctrl + Alt + Y. When hidden in the tray, new tracks show a 3-second corner popup without stealing focus.
               </p>
             </div>
@@ -161,22 +273,23 @@
 
           <article class="showcase-card">
             <div class="showcase-media">
-              <img src="v400-settings.png" alt="Wavella settings panel showing language, themes, hotkeys, and Pro activation" data-i18n-alt="set_img_alt" loading="lazy" width="1600" height="960">
+              <img src="v400-settings.webp" alt="Wavella settings panel showing language, themes, hotkeys, and Pro activation" loading="lazy" width="1600" height="960">
             </div>
             <div class="showcase-card-body">
-              <h3 data-i18n="set_h3">Themes, 12 languages &amp; global hotkeys</h3>
-              <p data-i18n="set_p">
-                Pick Wave, Green, or Orange accents, turn on ambient album-art tint, rebind system-wide shortcuts, set a sleep timer, or enable Discord Rich Presence.
+              <h3>5-band equalizer, themes &amp; 12 languages</h3>
+              <p>
+                Shape audio with the free 5-band equalizer and presets, pick Wave, Green, or Orange accents, turn on ambient album-art tint, rebind global hotkeys, or set a sleep timer.
               </p>
             </div>
           </article>
         </div>
 
         <div class="battery-banner">
-          <img src="v300-battery.png" alt="Top bar showing AirPods left and right battery percentages" data-i18n-alt="bat_img_alt" loading="lazy" width="1600" height="300">
+          <img src="v300-battery.webp" alt="Top bar showing AirPods left and right battery percentages" loading="lazy" width="1600" height="300">
           <div class="battery-caption">
-            <p data-i18n="bat_p">
+            <p>
               AirPods, Beats (L/R and case when broadcast), and standard Bluetooth headset battery levels in the top bar, mini-player, and tray tooltip.
+              <a class="text-link" href="airpods-battery-windows/">Details</a>
             </p>
             <span class="badge badge-pro">Pro</span>
           </div>
@@ -186,41 +299,41 @@
           <div class="integration-grid">
             <article class="integration-card">
               <div class="media-img">
-                <img src="v300-audio-output.png" alt="Audio output switcher popup above the player bar" data-i18n-alt="win_audio_alt" loading="lazy" width="1600" height="900">
+                <img src="v300-audio-output.webp" alt="Audio output switcher popup above the player bar" loading="lazy" width="1200" height="675">
               </div>
               <div class="integration-body">
-                <h3 data-i18n="win_audio_h3">Audio output switcher</h3>
-                <p data-i18n="win_audio_p">Switch default playback device right from the player bar when 2+ outputs are connected.</p>
+                <h3>Audio output switcher</h3>
+                <p>Switch default playback device right from the player bar when 2+ outputs are connected.</p>
               </div>
             </article>
 
             <article class="integration-card">
               <div class="media-img">
-                <img src="v300-discord.png" alt="Discord Rich Presence card displaying the playing track" data-i18n-alt="win_discord_alt" loading="lazy" width="1600" height="900">
+                <img src="v300-discord.webp" alt="Discord Rich Presence card displaying the playing track" loading="lazy" width="1200" height="675">
               </div>
               <div class="integration-body">
-                <h3 data-i18n="win_discord_h3">Discord Rich Presence</h3>
-                <p data-i18n="win_discord_p">Optional local IPC status showing the current track, cover art, and progress on Discord.</p>
+                <h3>Discord Rich Presence</h3>
+                <p>Optional local IPC status showing the current track, cover art, and progress on Discord.</p>
               </div>
             </article>
 
             <article class="integration-card">
               <div class="media-img">
-                <img src="v300-taskbar.png" alt="Windows taskbar preview with playback buttons" data-i18n-alt="win_task_alt" loading="lazy" width="1600" height="900">
+                <img src="v300-taskbar.webp" alt="Windows taskbar preview with playback buttons" loading="lazy" width="1200" height="675">
               </div>
               <div class="integration-body">
-                <h3 data-i18n="win_task_h3">Taskbar controls</h3>
-                <p data-i18n="win_task_p">Hover the taskbar icon for Previous, Play/Pause, and Next controls.</p>
+                <h3>Taskbar controls</h3>
+                <p>Hover the taskbar icon for Previous, Play/Pause, and Next controls.</p>
               </div>
             </article>
 
             <article class="integration-card">
               <div class="media-img">
-                <img src="v300-tray.png" alt="Wavella system tray context menu" data-i18n-alt="win_tray_alt" loading="lazy" width="1600" height="900">
+                <img src="v300-tray.webp" alt="Wavella system tray context menu" loading="lazy" width="1200" height="675">
               </div>
               <div class="integration-body">
-                <h3 data-i18n="win_tray_h3">System tray menu</h3>
-                <p data-i18n="win_tray_p">Quick access to playback controls, Settings, and Quit from the tray.</p>
+                <h3>System tray menu</h3>
+                <p>Quick access to playback controls, Settings, and Quit from the tray.</p>
               </div>
             </article>
           </div>
@@ -231,101 +344,114 @@
     <section id="free-vs-pro" class="section section-alt">
       <div class="container">
         <div class="section-head section-head-center">
-          <span class="section-label" data-i18n="pro_label">Free vs Pro</span>
-          <h2 data-i18n="pro_h2">Use it free. Upgrade only if you host.</h2>
-          <p class="section-sub" data-i18n="pro_sub">
-            Core desktop features and joining Listen Together rooms by code are free. Pro unlocks optional companion features developed independently.
+          <span class="section-label">Free vs Pro</span>
+          <h2>Use it free. Upgrade only if you host.</h2>
+          <p class="section-sub">
+            Core desktop features and joining Listen Together rooms by code are free. Pro unlocks optional companion features developed independently by NorthyWonder.
           </p>
         </div>
 
         <div class="pricing-grid">
           <article class="plan-card">
             <div class="plan-top">
-              <h3 data-i18n="free_title">Free</h3>
-              <span class="badge badge-free" data-i18n="free_badge">Always free</span>
+              <h3>Free</h3>
+              <span class="badge badge-free">Always free</span>
             </div>
-            <div class="plan-price" data-i18n="free_price">0 TL</div>
-            <p class="plan-price-note" data-i18n="free_note">
+            <div class="plan-price">0 TL</div>
+            <p class="plan-price-note">
               No account required for Wavella. Works with free or Premium YouTube Music accounts.
             </p>
             <ul class="feature-list">
-              <li><span class="check-icon" aria-hidden="true">✓</span><span data-i18n="free_f1">Portable Windows 10/11 app, themes, equalizer &amp; ambient color</span></li>
-              <li><span class="check-icon" aria-hidden="true">✓</span><span data-i18n="free_f2">Mini-player &amp; 3-second track-change notification</span></li>
-              <li><span class="check-icon" aria-hidden="true">✓</span><span data-i18n="free_f3">Global hotkeys, Windows media controls, tray &amp; taskbar buttons</span></li>
-              <li><span class="check-icon" aria-hidden="true">✓</span><span data-i18n="free_f4">Discord Rich Presence &amp; audio output switcher</span></li>
-              <li><span class="check-icon" aria-hidden="true">✓</span><span data-i18n="free_f5">Sleep timer, audio compressor, window memory &amp; 12 languages</span></li>
-              <li><span class="check-icon" aria-hidden="true">✓</span><span><strong data-i18n="free_f6_b">Join Listen Together</strong><span data-i18n="free_f6"> with a 6-character room code (v3.0.0+)</span></span></li>
+              <li><span class="check-icon" aria-hidden="true">&#10003;</span><span>Portable Windows 10/11 app, themes, <strong>5-band equalizer &amp; presets</strong>, ambient color</span></li>
+              <li><span class="check-icon" aria-hidden="true">&#10003;</span><span>Mini-player &amp; 3-second track-change notification</span></li>
+              <li><span class="check-icon" aria-hidden="true">&#10003;</span><span>Global hotkeys, Windows media controls, tray &amp; taskbar buttons</span></li>
+              <li><span class="check-icon" aria-hidden="true">&#10003;</span><span>Discord Rich Presence, audio output switcher &amp; offline info banner</span></li>
+              <li><span class="check-icon" aria-hidden="true">&#10003;</span><span>Sleep timer, audio compressor, window memory, 12 languages &amp; update notifications</span></li>
+              <li><span class="check-icon" aria-hidden="true">&#10003;</span><span><strong>Join Listen Together</strong> with a 6-character room code or invite link</span></li>
             </ul>
-            <a class="btn btn-secondary" href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe" data-i18n="free_cta">Download free</a>
+            <a class="btn btn-secondary" href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe">Download free</a>
           </article>
 
           <article class="plan-card plan-card-pro">
             <div class="plan-top">
-              <h3 data-i18n="pro_title">Wavella Pro</h3>
-              <span class="badge badge-pro" data-i18n="pro_badge">One-time</span>
+              <h3>Wavella Pro</h3>
+              <span class="badge badge-pro">One-time</span>
             </div>
-            <div class="plan-price" data-i18n="pro_price">100 TL (≈ $2)</div>
-            <p class="plan-price-note" data-i18n="pro_note">
+            <div class="plan-price">100 TL (&asymp; $2)</div>
+            <p class="plan-price-note">
               One-time payment via Shopier (1 device, movable every 30 days) · 30-day free trial with no card.
             </p>
             <ul class="feature-list">
-              <li><span class="check-icon" aria-hidden="true">✓</span><span data-i18n="pro_f1">Everything in Free</span></li>
-              <li><span class="check-icon" aria-hidden="true">✓</span><span><strong data-i18n="pro_f2_b">Host Listen Together rooms</strong><span data-i18n="pro_f2"> (code for up to 5 guests + up to 5 invited friends)</span></span></li>
-              <li><span class="check-icon" aria-hidden="true">✓</span><span><strong data-i18n="pro_f3_b">Friends list &amp; live activity</strong><span data-i18n="pro_f3"> (@nick &amp; what friends are listening to)</span></span></li>
-              <li><span class="check-icon" aria-hidden="true">✓</span><span><strong data-i18n="pro_f4_b">Bluetooth / AirPods battery</strong><span data-i18n="pro_f4"> indicator in top bar, mini-player &amp; tray tooltip</span></span></li>
-              <li><span class="check-icon" aria-hidden="true">✓</span><span><strong data-i18n="pro_f5_b">In-app updates</strong><span data-i18n="pro_f5"> with SHA-256 verification from GitHub Releases</span></span></li>
+              <li><span class="check-icon" aria-hidden="true">&#10003;</span><span>Everything in Free</span></li>
+              <li><span class="check-icon" aria-hidden="true">&#10003;</span><span><strong>Host Listen Together rooms</strong> (code for up to 5 guests + up to 5 invited friends)</span></li>
+              <li><span class="check-icon" aria-hidden="true">&#10003;</span><span><strong>Friends list &amp; live activity</strong> (@nick &amp; what friends are listening to)</span></li>
+              <li><span class="check-icon" aria-hidden="true">&#10003;</span><span><strong>Bluetooth / AirPods battery</strong> indicator in top bar, mini-player &amp; tray tooltip</span></li>
+              <li><span class="check-icon" aria-hidden="true">&#10003;</span><span><strong>One-click in-app updates</strong> with SHA-256 verification from GitHub Releases</span></li>
             </ul>
-            <a class="btn btn-primary" href="https://www.shopier.com/54418032" target="_blank" rel="noopener noreferrer" data-i18n="pro_cta">Get Pro on Shopier</a>
+            <a class="btn btn-primary" href="https://www.shopier.com/54418032" target="_blank" rel="noopener noreferrer">Get Pro on Shopier</a>
           </article>
         </div>
 
-        <p class="plan-footnote" data-i18n="pro_footnote">
-          Pro is a one-time fee strictly for optional companion features - not for YouTube Music content, ad removal, or Google services. The 30-day trial starts inside Settings → Wavella Pro or the Friends panel (one trial per PC, no card, never auto-charges).
+        <p class="plan-footnote">
+          Pro is a one-time fee strictly for optional companion features - not for YouTube Music content, ad removal, or Google services. The 30-day trial starts inside Settings &rarr; Wavella Pro or the Friends panel (one trial per PC, no card, never auto-charges).
         </p>
       </div>
     </section>
 
-    <section id="faq" class="section">
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-label">Guides</span>
+          <h2>Explore Wavella in detail</h2>
+        </div>
+        <div class="topic-grid">
+          <a class="topic-card" href="listen-together/">
+            <h3>Listen Together</h3>
+            <p>How synced rooms, free guest codes, shared controls, and the +7 day invite reward work.</p>
+          </a>
+          <a class="topic-card" href="airpods-battery-windows/">
+            <h3>AirPods Battery on Windows</h3>
+            <p>How Wavella reads AirPods, Beats, and Bluetooth headset levels locally - plus a free standalone alternative.</p>
+          </a>
+          <a class="topic-card" href="compare/">
+            <h3>Honest Comparison</h3>
+            <p>Wavella compared side-by-side with Pear Desktop and YTMDesktop using source-verified facts.</p>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="section section-alt">
       <div class="container">
         <div class="section-head section-head-center">
-          <span class="section-label" data-i18n="faq_label">FAQ</span>
-          <h2 data-i18n="faq_h2">Common questions</h2>
+          <span class="section-label">FAQ</span>
+          <h2>Common questions</h2>
         </div>
 
         <div class="faq-list">
           <details class="faq-item">
-            <summary data-i18n="faq_q1">Is Wavella an official Google or YouTube app?</summary>
-            <p data-i18n="faq_a1">
-              No. Wavella is an independent, unofficial open-source Windows client. It is not affiliated with, endorsed by, or sponsored by Google LLC or YouTube. It simply displays the official music.youtube.com web app inside a native WebView2 window.
-            </p>
+            <summary>Is Wavella an official Google or YouTube app?</summary>
+            <p>No. Wavella is an independent, unofficial open-source Windows client by NorthyWonder. It is not affiliated with, endorsed by, or sponsored by Google LLC or YouTube. It simply displays the official music.youtube.com web app inside a native WebView2 window.</p>
           </details>
 
           <details class="faq-item">
-            <summary data-i18n="faq_q2">Does Wavella block ads?</summary>
-            <p data-i18n="faq_a2">
-              No. Wavella does not block ads, bypass DRM, or alter YouTube Music subscriptions. YouTube Music's own rules and limitations apply whether you sign in with a free or Premium account.
-            </p>
+            <summary>Does Wavella block ads?</summary>
+            <p>No. Wavella does not block ads, bypass DRM, or alter YouTube Music subscriptions. YouTube Music's own rules and limitations apply whether you sign in with a free or Premium account.</p>
           </details>
 
           <details class="faq-item" id="faq-smartscreen">
-            <summary data-i18n="faq_q3">Why does Windows SmartScreen show a warning?</summary>
-            <p data-i18n="faq_a3">
-              Because Wavella.exe is an open-source, unsigned binary without a paid code-signing certificate. Windows SmartScreen warns about unsigned executables on first launch. If you downloaded it from the official GitHub Releases page, click More info → Run anyway.
-            </p>
+            <summary>Why does Windows SmartScreen show a warning?</summary>
+            <p>Because Wavella.exe is an open-source, unsigned binary without a paid code-signing certificate. Windows SmartScreen warns about unsigned executables on first launch. Verify the SHA-256 hash above and confirm you downloaded it from the official GitHub Releases page before clicking More info -&gt; Run anyway.</p>
           </details>
 
           <details class="faq-item">
-            <summary data-i18n="faq_q4">How is my privacy handled?</summary>
-            <p data-i18n="faq_a4">
-              Your Google session stays locally in %LOCALAPPDATA%\ytm-desktop\webview; Wavella never reads or uploads your password or email. There are no telemetry SDKs, crash reporters, or ad trackers. Bluetooth battery and audio device lists stay local, and Discord Rich Presence only talks to your local Discord app. Optional Pro, trial, Friends, and Listen Together data are sent to Supabase (eu-central-1); update checks contact GitHub. Daily database backups are kept up to 14 days.
-            </p>
+            <summary>How is my privacy handled?</summary>
+            <p>Your Google session stays locally in %LOCALAPPDATA%\ytm-desktop\webview; Wavella never reads or uploads your password or email. There are no telemetry SDKs, crash reporters, or ad trackers. Bluetooth battery and audio device lists stay local, and Discord Rich Presence only talks to your local Discord app. Optional Pro, trial, Friends, and Listen Together data are sent to Supabase (eu-central-1); update checks contact GitHub. Daily database backups are kept up to 14 days.</p>
           </details>
 
           <details class="faq-item">
-            <summary data-i18n="faq_q5">Do friends need Pro to join a Listen Together room?</summary>
-            <p data-i18n="faq_a5">
-              No. Only the host needs Wavella Pro (or the 30-day free trial). Guests on v3.0.0+ join free using the 6-character room code.
-            </p>
+            <summary>Do friends need Pro to join a Listen Together room?</summary>
+            <p>No. Only the host needs Wavella Pro (or the 30-day free trial). Guests join free using the 6-character room code or invite link. When a new friend joins by code and listens together for at least 2 minutes, the friend gets +7 days of Pro, and if the host is on a trial, the host gets +7 days too (up to 3 friends; paid licenses are unchanged).</p>
           </details>
         </div>
       </div>
@@ -334,9 +460,9 @@
     <section class="section-tight">
       <div class="container">
         <div class="cta-box">
-          <h2 data-i18n="cta_h2">Ready for a calmer desktop music app?</h2>
-          <p data-i18n="cta_p">Download the portable executable, double-click to launch, and keep your music one shortcut away.</p>
-          <a class="btn btn-primary btn-lg" href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe" data-i18n="hero_dl">Download Wavella.exe</a>
+          <h2>Ready for a calmer desktop music app?</h2>
+          <p>Download the portable executable, double-click to launch, and keep your music one shortcut away.</p>
+          <a class="btn btn-primary btn-lg" href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe">Download Wavella.exe</a>
         </div>
       </div>
     </section>
@@ -344,15 +470,15 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <p class="footer-note" data-i18n="footer_disclaimer">
-        Unofficial open-source project. Not affiliated with, endorsed by, or sponsored by Google LLC or YouTube.
+      <p class="footer-note">
+        Unofficial open-source project by NorthyWonder. Not affiliated with, endorsed by, or sponsored by Google LLC or YouTube.
       </p>
       <div class="footer-links">
-        <a href="https://github.com/northywonder/wavella" target="_blank" rel="noopener noreferrer" data-i18n="footer_github">GitHub</a>
+        <a href="https://github.com/northywonder/wavella" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://www.youtube.com/@wavellaapp" target="_blank" rel="noopener noreferrer">YouTube</a>
-        <a href="https://github.com/northywonder/wavella/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer" data-i18n="footer_privacy">Privacy</a>
-        <a href="https://github.com/northywonder/wavella/blob/main/TERMS.md" target="_blank" rel="noopener noreferrer" data-i18n="footer_terms">Terms</a>
-        <a href="mailto:support@northywonder.download" data-i18n="footer_support">Support</a>
+        <a href="https://github.com/northywonder/wavella/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a>
+        <a href="https://github.com/northywonder/wavella/blob/main/TERMS.md" target="_blank" rel="noopener noreferrer">Terms</a>
+        <a href="mailto:support@northywonder.download">Support</a>
       </div>
     </div>
   </footer>

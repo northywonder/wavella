@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none';">
+  <title>Wavella, Pear Desktop ve YTMDesktop Karşılaştırması</title>
+  <meta name="description" content="Windows için YouTube Music masaüstü uygulamalarının kaynak kodundan doğrulanmış karşılaştırması: Wavella, Pear Desktop ve YTMDesktop. 30 Aralık 2026'da kontrol edildi.">
+  <meta name="theme-color" content="#09090c">
+  <link rel="canonical" href="https://northywonder.github.io/wavella/tr/karsilastirma/">
+  <link rel="alternate" hreflang="en" href="https://northywonder.github.io/wavella/compare/">
+  <link rel="alternate" hreflang="tr" href="https://northywonder.github.io/wavella/tr/karsilastirma/">
+  <link rel="alternate" hreflang="x-default" href="https://northywonder.github.io/wavella/compare/">
+  <link rel="icon" type="image/png" href="../../icon.png">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Wavella">
+  <meta property="og:locale" content="tr_TR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Wavella, Pear Desktop ve YTMDesktop Karşılaştırması">
+  <meta property="og:description" content="Diğer uygulamaların daha güçlü olduğu alanları da açıkça gösteren, kaynak kodundan doğrulanmış karşılaştırma. 30 Aralık 2026.">
+  <meta property="og:url" content="https://northywonder.github.io/wavella/tr/karsilastirma/">
+  <meta property="og:image" content="https://northywonder.github.io/wavella/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="../../site.css">
+  <script src="../../site.js" defer></script>
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"></div>
+  <a class="skip-link" href="#main">İçeriğe atla</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../">
+        <img src="../../icon-128.webp" alt="Wavella logo" width="30" height="30">
+        <span>Wavella</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Ana menü">
+        <a href="../ortak-dinle/">Ortak Dinle</a>
+        <a href="../windows-airpods-pil-gostergesi/">AirPods Pili</a>
+        <a href="./" aria-current="page">Karşılaştırma</a>
+        <a href="../#free-vs-pro">Ücretsiz / Pro</a>
+      </nav>
+
+      <div class="header-actions">
+        <div class="lang-switch" role="group" aria-label="Dil">
+          <a class="lang-btn" href="../../compare/" hreflang="en">EN</a>
+          <a class="lang-btn" href="./" hreflang="tr" aria-current="page">TR</a>
+        </div>
+        <a class="btn btn-primary btn-sm" href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe">İndir</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="guide-hero">
+      <div class="container guide-hero-inner">
+        <p class="guide-breadcrumb"><a href="../">Ana sayfa</a> / Karşılaştırma</p>
+        <h1>Wavella, Pear Desktop ve YTMDesktop karşılaştırması</h1>
+        <p class="guide-lead">
+          Her resmi olmayan YouTube Music istemcisi farklı tercihler yapar. Aşağıdaki her hücre, her deponun kaynak ağacından doğrudan kontrol edilip ilgili klasöre bağlanmıştır.
+        </p>
+        <p class="guide-meta">30 Aralık 2026'da <code>pear-devs/pear-desktop</code> (<code>master</code>), <code>ytmdesktop/ytmdesktop</code> (<code>development</code>) ve <code>northywonder/wavella</code> kaynak kodları üzerinden kontrol edildi.</p>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="table-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>Özellik</th>
+                <th>Wavella</th>
+                <th>Pear Desktop</th>
+                <th>YTMDesktop</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Altyapı ve paket</td>
+                <td>Rust + <code>tao</code>/<code>wry</code> (sistem WebView2); kurulumsuz tek ~<!--release:size-mb-tr-->1,5<!--/release:size-mb-tr--> MB .exe</td>
+                <td>Electron (Windows, macOS, Linux)</td>
+                <td>Electron (Windows, macOS, Linux)</td>
+              </tr>
+              <tr>
+                <td>Lisans</td>
+                <td><a class="text-link" href="https://github.com/northywonder/wavella/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> çekirdek; isteğe bağlı Pro ek özellikleri (100 TL (&asymp; $2) tek seferlik)</td>
+                <td><a class="text-link" href="https://github.com/pear-devs/pear-desktop/blob/master/license" target="_blank" rel="noopener noreferrer">MIT</a> (ücretsiz, açık kaynak)</td>
+                <td><a class="text-link" href="https://github.com/ytmdesktop/ytmdesktop/blob/development/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0</a> (ücretsiz, açık kaynak)</td>
+              </tr>
+              <tr>
+                <td>Birlikte dinleme</td>
+                <td>Yerleşik 6 karakterli kod / davet bağlantılı odalar (misafir ücretsiz; oda sahibi Pro veya 30 gün deneme)</td>
+                <td>Ücretsiz <a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/music-together" target="_blank" rel="noopener noreferrer"><code>music-together</code></a> eklentisi (PeerJS P2P; izinler: <code>host-only</code>, <code>playlist</code>, <code>all</code>)</td>
+                <td>Kaynak kodunda bulamadık (30 Aralık 2026) (<a class="text-link" href="https://github.com/ytmdesktop/ytmdesktop/tree/development/src/main/integrations" target="_blank" rel="noopener noreferrer"><code>integrations</code></a>)</td>
+              </tr>
+              <tr>
+                <td>Ekolayzır ve ses</td>
+                <td>Ücretsiz 5 bantlı EQ ve hazır ayarlar, ses sıkıştırıcı, ses çıkış değiştirici</td>
+                <td><a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/equalizer" target="_blank" rel="noopener noreferrer"><code>equalizer</code></a> (hazır ayarlı), <a class="text-link" href="https://github.com/pear-devs/pear-desktop/blob/master/src/plugins/audio-compressor.ts" target="_blank" rel="noopener noreferrer"><code>audio-compressor</code></a>, <a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/custom-output-device" target="_blank" rel="noopener noreferrer"><code>custom-output-device</code></a>, <a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/crossfade" target="_blank" rel="noopener noreferrer"><code>crossfade</code></a></td>
+                <td><a class="text-link" href="https://github.com/ytmdesktop/ytmdesktop/tree/development/src/main/integrations/volume-ratio" target="_blank" rel="noopener noreferrer"><code>volume-ratio</code></a>; EQ / çıkış değiştirici kaynak kodunda bulamadık (30 Aralık 2026)</td>
+              </tr>
+              <tr>
+                <td>Mini pencere / PiP</td>
+                <td>Üstte kalan mini oynatıcı (sarma çubuğu ve tepsi geçişi)</td>
+                <td><a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/picture-in-picture" target="_blank" rel="noopener noreferrer"><code>picture-in-picture</code></a> eklentisi</td>
+                <td><code>src/main/integrations</code> içinde bulamadık (30 Aralık 2026)</td>
+              </tr>
+              <tr>
+                <td>Scrobbling ve sözler</td>
+                <td>Kaynak kodunda bulamadık (30 Aralık 2026)</td>
+                <td><a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/scrobbler/services" target="_blank" rel="noopener noreferrer"><code>scrobbler</code></a> (Last.fm, ListenBrainz), <a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/synced-lyrics" target="_blank" rel="noopener noreferrer"><code>synced-lyrics</code></a></td>
+                <td><a class="text-link" href="https://github.com/ytmdesktop/ytmdesktop/tree/development/src/main/integrations/last-fm" target="_blank" rel="noopener noreferrer"><code>last-fm</code></a>; senkron söz kaynak kodunda bulamadık (30 Aralık 2026)</td>
+              </tr>
+              <tr>
+                <td>Windows entegrasyonu</td>
+                <td>Tepsi, görev çubuğu düğmeleri, küresel kısayollar, <a class="text-link" href="https://github.com/northywonder/wavella/blob/main/src/discord.rs" target="_blank" rel="noopener noreferrer">Discord RPC</a>, 3 sn şarkı bildirimi, 12 arayüz dili</td>
+                <td><a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/taskbar-mediacontrol" target="_blank" rel="noopener noreferrer"><code>taskbar-mediacontrol</code></a>, <a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/discord" target="_blank" rel="noopener noreferrer"><code>discord</code></a>, <a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/notifications" target="_blank" rel="noopener noreferrer"><code>notifications</code></a>, <a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/shortcuts" target="_blank" rel="noopener noreferrer"><code>shortcuts</code></a></td>
+                <td><a class="text-link" href="https://github.com/ytmdesktop/ytmdesktop/tree/development/src/main/integrations/discord-presence" target="_blank" rel="noopener noreferrer"><code>discord-presence</code></a>, <a class="text-link" href="https://github.com/ytmdesktop/ytmdesktop/tree/development/src/main/integrations/notifications" target="_blank" rel="noopener noreferrer"><code>notifications</code></a>, <a class="text-link" href="https://github.com/ytmdesktop/ytmdesktop/tree/development/src/main/integrations/enhanced-media-service" target="_blank" rel="noopener noreferrer"><code>enhanced-media-service</code></a></td>
+              </tr>
+              <tr>
+                <td>Ek eklenti / API</td>
+                <td>Çevrimdışı bilgi bandı, ücretsiz sürüm bildirimi, tek tıkla Pro güncelleme</td>
+                <td><a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/api-server" target="_blank" rel="noopener noreferrer"><code>api-server</code></a>, <a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/sponsorblock" target="_blank" rel="noopener noreferrer"><code>sponsorblock</code></a>, <a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/downloader" target="_blank" rel="noopener noreferrer"><code>downloader</code></a>, <a class="text-link" href="https://github.com/pear-devs/pear-desktop/tree/master/src/plugins/album-color-theme" target="_blank" rel="noopener noreferrer"><code>album-color-theme</code></a></td>
+                <td><a class="text-link" href="https://github.com/ytmdesktop/ytmdesktop/tree/development/src/main/integrations/companion-server" target="_blank" rel="noopener noreferrer"><code>companion-server</code></a>, <a class="text-link" href="https://github.com/ytmdesktop/ytmdesktop/tree/development/src/main/integrations/custom-css" target="_blank" rel="noopener noreferrer"><code>custom-css</code></a></td>
+              </tr>
+              <tr>
+                <td>Bluetooth / AirPods pili</td>
+                <td>Yerleşik sol/sağ/kutu göstergesi (Pro)</td>
+                <td>Kaynak kodunda bulamadık (30 Aralık 2026)</td>
+                <td>Kaynak kodunda bulamadık (30 Aralık 2026)</td>
+              </tr>
+              <tr>
+                <td>Kod imzalama</td>
+                <td>İmzasız (SmartScreen uyarabilir)</td>
+                <td>Doğrulanmadı</td>
+                <td>Doğrulanmadı</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <article class="guide-prose">
+          <h2>Diğer uygulamaların daha güçlü olduğu alanlar</h2>
+          <ul>
+            <li><strong>Pear Desktop</strong> tamamen ücretsizdir ve Wavella'da bulunmayan birçok özellik sunar: ücretsiz PeerJS tabanlı <strong>Music Together</strong> (ücretli oda sahibi şartı yok), <strong>senkron şarkı sözleri</strong>, <strong>scrobbling</strong> (Last.fm ve ListenBrainz), <strong>crossfade</strong>, <strong>SponsorBlock</strong>, <strong>API sunucusu</strong>, <strong>indirici</strong> ve macOS/Linux desteği. Ayrıca hazır ayarlı ekolayzır, ses sıkıştırıcı, özel çıkış cihazı ve picture-in-picture eklentileri de vardır.</li>
+            <li><strong>YTMDesktop</strong> tamamen ücretsizdir, Windows, macOS ve Linux'ta çalışır; <strong>Last.fm scrobbling</strong>, uzaktan kontrol için <strong>companion sunucusu</strong> ve <strong>özel CSS</strong> desteği sunar.</li>
+          </ul>
+
+          <h2>Wavella'nın gerçek farkı</h2>
+          <ul>
+            <li>Sistem WebView2 kullanan, kurulum istemeyen tek ~<!--release:size-mb-tr-->1,5<!--/release:size-mb-tr--> MB'lık taşınabilir Windows dosyası.</li>
+            <li>6 karakterli oda kodu veya davet bağlantısıyla kolayca katılınan Ortak Dinle odaları (oda sahibi Pro veya 30 gün ücretsiz deneme).</li>
+            <li>Üst çubuk, mini oynatıcı ve tepsi ipucunda yerleşik Bluetooth / AirPods / Beats kulaklık pil göstergesi (Pro).</li>
+            <li>Yeniden başlatmadan değişen 12 arayüz dili.</li>
+          </ul>
+
+          <p class="inline-note">
+            <strong>Eski veya eksik bir bilgi mi gördünüz?</strong> <a class="text-link" href="https://github.com/northywonder/wavella/issues" target="_blank" rel="noopener noreferrer">GitHub</a> üzerinden bildirin veya <a class="text-link" href="mailto:support@northywonder.download">support@northywonder.download</a> adresine yazın, hemen düzeltelim.
+          </p>
+
+          <p class="guide-cta-row">
+            <a class="btn btn-primary" href="https://github.com/northywonder/wavella/releases/latest/download/Wavella.exe">Wavella.exe indir (~<!--release:size-mb-tr-->1,5<!--/release:size-mb-tr--> MB)</a>
+            <a class="btn btn-secondary" href="../">Ana sayfaya dön</a>
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="topic-grid">
+          <a class="topic-card" href="../ortak-dinle/">
+            <h3>Ortak Dinle</h3>
+            <p>Senkron odalar, ücretsiz misafir kodları ve +7 gün davet ödülü nasıl çalışır?</p>
+          </a>
+          <a class="topic-card" href="../windows-airpods-pil-gostergesi/">
+            <h3>Windows'ta AirPods Pili</h3>
+            <p>Wavella Pro içinde yerel BLE pil okuma ve ücretsiz tekil araç alternatifi.</p>
+          </a>
+          <a class="topic-card" href="../#free-vs-pro">
+            <h3>Ücretsiz ve Pro</h3>
+            <p>Ücretsiz özellikleri ve isteğe bağlı 100 TL (&asymp; $2) tek seferlik lisansı inceleyin.</p>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p class="footer-note">NorthyWonder tarafından geliştirilen resmi olmayan açık kaynak proje. Google LLC veya YouTube ile bağlantılı değildir.</p>
+      <div class="footer-links">
+        <a href="../">Ana sayfa</a>
+        <a href="https://github.com/northywonder/wavella" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/northywonder/wavella/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Gizlilik</a>
+        <a href="mailto:support@northywonder.download">Destek</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
