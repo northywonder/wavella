@@ -55,6 +55,49 @@ const JS_TOGGLE: &str = "window.__ytmPlayback && window.__ytmPlayback('toggle');
 const RELEASES_LATEST_URL: &str = "https://github.com/northywonder/wavella/releases/latest";
 const MAX_MEDIA_SECS: f64 = 86_400.0 * 30.0; // 30 days max safe bound for SMTC timeline ticks
 
+/// Writes `content` to a sibling temp file, flushes it to disk, and renames it
+/// over `path` so a crash or I/O error leaves the previous file intact.
+#[cfg(any(windows, test))]
+fn write_file_atomic(path: &std::path::Path, content: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let parent = path.parent().unwrap_or_else(|| std::path::Path::new("."));
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
+    let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = parent.join(format!(".{}.tmp-{}-{}", name, std::process::id(), seq));
+    let res = (|| {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(content)?;
+        f.sync_all()?;
+        drop(f);
+        std::fs::rename(&tmp, path)
+    })();
+    if res.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    res
+}
+
+/// Copies `text` as UTF-16 into `dst`, null-terminated and without splitting a surrogate pair.
+#[cfg(any(windows, test))]
+fn copy_utf16_truncated(dst: &mut [u16], text: &str) {
+    if dst.is_empty() {
+        return;
+    }
+    let max_units = dst.len() - 1;
+    let mut len = 0;
+    for ch in text.chars() {
+        let mut enc = [0u16; 2];
+        let units = ch.encode_utf16(&mut enc);
+        if len + units.len() > max_units {
+            break;
+        }
+        dst[len..len + units.len()].copy_from_slice(units);
+        len += units.len();
+    }
+    dst[len] = 0;
+}
+
 fn sanitize_media_secs(val: Option<f64>) -> u64 {
     match val {
         Some(v) if v.is_finite() && v > 0.0 => v.min(MAX_MEDIA_SECS) as u64,
@@ -160,7 +203,7 @@ enum UserEvent {
     UpdateCheckResult { status: &'static str },
     AmbientColor(String),
     BatteryUpdate(Option<(String, String, i32)>),
-    AudioDevices(Vec<(String, String, bool)>),
+    AudioDevices(u64, Vec<(String, String, bool)>),
     SetAudioDevice(String),
     RefreshAudioDevices,
     ProActivate(String),
@@ -436,7 +479,8 @@ mod pro_license {
     const SB_URL: &str = "https://aasdrawgxgextamfmrka.supabase.co";
     const SB_KEY: &str = "sb_publishable_VrYpK_og_2THszjvovxGiA_PNvt9h1o";
 
-    const OFFLINE_GRACE_SECS: u64 = 7 * 24 * 60 * 60; // 7 days
+    const OFFLINE_GRACE_PAID_SECS: u64 = 30 * 24 * 60 * 60; // 30 days
+    const OFFLINE_GRACE_TRIAL_SECS: u64 = 7 * 24 * 60 * 60; // 7 days
 
     fn now_secs() -> u64 {
         std::time::SystemTime::now()
@@ -481,7 +525,7 @@ mod pro_license {
         let path = license_dir().join("pro.trial");
         match extract_json_number(body, "trial_ends") {
             Some(ends) if ends > 0.0 => {
-                let _ = std::fs::write(path, (ends as u64).to_string());
+                let _ = super::write_file_atomic(&path, (ends as u64).to_string().as_bytes());
             }
             _ => {
                 let _ = std::fs::remove_file(path);
@@ -495,21 +539,28 @@ mod pro_license {
             0 => now_secs(),
             t => t.min(now_secs()),
         };
-        let _ = std::fs::write(license_dir().join("pro.trial"), ends.to_string());
+        let _ = super::write_file_atomic(&license_dir().join("pro.trial"), ends.to_string().as_bytes());
+    }
+
+    pub(crate) fn is_within_grace_period(verified_at: u64, trial_end: u64, now: u64) -> bool {
+        let max_grace = if trial_end == 0 {
+            OFFLINE_GRACE_PAID_SECS
+        } else {
+            OFFLINE_GRACE_TRIAL_SECS
+        };
+        verified_at > 0
+            && now.saturating_sub(verified_at) <= max_grace
+            && (trial_end == 0 || now < trial_end)
     }
 
     fn within_grace_period() -> bool {
-        let ts = saved_verified_at();
-        let trial = trial_ends();
-        ts > 0
-            && now_secs().saturating_sub(ts) <= OFFLINE_GRACE_SECS
-            && (trial == 0 || now_secs() < trial)
+        is_within_grace_period(saved_verified_at(), trial_ends(), now_secs())
     }
 
     pub fn save_key(key: &str) {
         let dir = license_dir();
-        let _ = std::fs::write(dir.join("pro.key"), key.trim().to_uppercase());
-        let _ = std::fs::write(dir.join("pro.ts"), now_secs().to_string());
+        let _ = super::write_file_atomic(&dir.join("pro.key"), key.trim().to_uppercase().as_bytes());
+        let _ = super::write_file_atomic(&dir.join("pro.ts"), now_secs().to_string().as_bytes());
     }
 
     pub fn clear_key() {
@@ -720,7 +771,7 @@ mod pro_license {
                 if status == "awarded" {
                     if let Some(ends) = trial_ends_opt {
                         let path = license_dir().join("pro.trial");
-                        let _ = std::fs::write(path, (ends as u64).to_string());
+                        let _ = super::write_file_atomic(&path, (ends as u64).to_string().as_bytes());
                     }
                     if let Some(key) = saved_key() {
                         let _ = verify(&proxy, key);
@@ -832,19 +883,28 @@ mod pro_license {
         });
     }
 
+    /// Parses `valid` strictly: only an explicit boolean `false` revokes the key.
+    /// Missing or malformed `valid` is treated like no answer (`None`).
+    fn parse_verify_valid(body: &str) -> Option<bool> {
+        if !extract_json_bool(body, "ok").unwrap_or(false) {
+            return None;
+        }
+        extract_json_bool(body, "valid")
+    }
+
     /// Returns false when the server could not be asked.
     fn verify(proxy: &EventLoopProxy<UserEvent>, key: String) -> bool {
         let Some(body) = post_rpc("verify_pro_license", &key, &device_id()) else {
             return false;
         };
-        if !extract_json_bool(&body, "ok").unwrap_or(false) {
+        let Some(valid) = parse_verify_valid(&body) else {
             return false;
-        }
+        };
         // The user may have removed or replaced the key while the request was running
         if saved_key().as_ref() != Some(&key) {
             return true;
         }
-        if extract_json_bool(&body, "valid").unwrap_or(false) {
+        if valid {
             save_key(&key);
             save_trial_ends(&body);
             let _ = proxy.send_event(UserEvent::ProVerified {
@@ -925,7 +985,18 @@ mod pro_license {
             extract_json_bool, extract_json_number, extract_json_string, parse_ipc_message,
             UserEvent,
         };
-        use super::{machine_hash, nick_session_result, post_payload, post_rpc};
+        use super::{machine_hash, nick_session_result, parse_verify_valid, post_payload, post_rpc};
+
+        #[test]
+        fn verify_valid_requires_explicit_boolean() {
+            assert_eq!(parse_verify_valid(r#"{"ok":true,"valid":true}"#), Some(true));
+            assert_eq!(parse_verify_valid(r#"{"ok":true,"valid":false}"#), Some(false));
+            assert_eq!(parse_verify_valid(r#"{"ok":true}"#), None);
+            assert_eq!(parse_verify_valid(r#"{"ok":true,"valid":null}"#), None);
+            assert_eq!(parse_verify_valid(r#"{"ok":true,"valid":"false"}"#), None);
+            assert_eq!(parse_verify_valid(r#"{"ok":false,"valid":false}"#), None);
+            assert_eq!(parse_verify_valid(r#"{}"#), None);
+        }
 
         #[test]
         fn trial_button_reaches_the_app() {
@@ -1040,7 +1111,7 @@ mod audio_devices {
                 MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
             },
             System::Com::{
-                CoCreateInstance, CoInitializeEx, CoTaskMemFree,
+                CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
                 StructuredStorage::PropVariantClear, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ,
             },
         },
@@ -1080,9 +1151,33 @@ mod audio_devices {
         s
     }
 
+    static AUDIO_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+    pub fn next_seq() -> u64 {
+        AUDIO_SEQ.fetch_add(1, std::sync::atomic::Ordering::AcqRel) + 1
+    }
+
+    struct ComGuard(bool);
+
+    impl ComGuard {
+        unsafe fn init_mta() -> Self {
+            // Balance only S_OK / S_FALSE; never uninitialize on RPC_E_CHANGED_MODE.
+            Self(CoInitializeEx(None, COINIT_MULTITHREADED).is_ok())
+        }
+    }
+
+    impl Drop for ComGuard {
+        fn drop(&mut self) {
+            if self.0 {
+                unsafe { CoUninitialize() };
+            }
+        }
+    }
+
     pub fn list_output_devices() -> Vec<(String, String, bool)> {
         unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            // Declared before every COM object so it drops after them.
+            let _com = ComGuard::init_mta();
             let Ok(enumerator): windows::core::Result<IMMDeviceEnumerator> =
                 CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
             else {
@@ -1145,7 +1240,8 @@ mod audio_devices {
 
     pub fn set_default_device(device_id: &str) -> bool {
         unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            // Declared before every COM object so it drops after them.
+            let _com = ComGuard::init_mta();
             let mut ptr: *mut std::ffi::c_void = std::ptr::null_mut();
             let hr = windows::Win32::System::Com::CoCreateInstance(
                 &CLSID_POLICY_CONFIG_CLIENT,
@@ -1190,13 +1286,14 @@ mod audio_devices {
         std::thread::spawn(move || {
             let mut last: Vec<(String, String, bool)> = Vec::new();
             loop {
+                let seq = next_seq();
                 let current = list_output_devices();
                 if let Ok(mut g) = cache.lock() {
                     *g = current.clone();
                 }
                 if current != last {
                     last = current.clone();
-                    if proxy.send_event(UserEvent::AudioDevices(current)).is_err() {
+                    if proxy.send_event(UserEvent::AudioDevices(seq, current)).is_err() {
                         break;
                     }
                 }
@@ -1809,6 +1906,8 @@ mod bt_battery {
                 let mut scanning = false;
                 let mut other = false;
                 let mut checked_outputs = Vec::new();
+                let mut checked_pro = false;
+                let mut bt_hw_connected: Option<bool> = None;
                 let mut checks = 0u32;
                 loop {
                     let pro = pro_flag.load(std::sync::atomic::Ordering::Relaxed);
@@ -1819,21 +1918,18 @@ mod bt_battery {
                         .unwrap_or_default();
                     let outputs = audio_cache_wd.lock().map(|l| l.clone()).unwrap_or_default();
                     checks += 1;
-                    let mut bt_hw_connected = None;
-                    if outputs != checked_outputs || checks >= 10 {
+                    // Re-enumerate only on output change, Pro state change, or every 10 checks.
+                    if outputs != checked_outputs || pro != checked_pro || checks >= 10 {
                         other = pro && devices::only_other_headphones();
                         bt_hw_connected = if pro { devices::has_connected_bt_audio() } else { Some(false) };
                         checked_outputs = outputs;
+                        checked_pro = pro;
                         checks = 0;
                     }
                     foreign.store(other, std::sync::atomic::Ordering::Relaxed);
                     // Only scan actively when Pro is active, not solely non-Apple headphones,
                     // and Bluetooth audio hardware is connected (or uncertain -> fail open).
-                    let should_scan = devices::should_ble_scan(
-                        pro,
-                        other,
-                        bt_hw_connected.or_else(|| if pro { devices::has_connected_bt_audio() } else { Some(false) }),
-                    );
+                    let should_scan = devices::should_ble_scan(pro, other, bt_hw_connected);
                     if should_scan != scanning {
                         let _ = if should_scan { watcher.Start() } else { watcher.Stop() };
                         scanning = should_scan;
@@ -1935,14 +2031,46 @@ mod updater {
     const GITHUB_API_LATEST: &str =
         "https://api.github.com/repos/northywonder/wavella/releases/latest";
 
-    fn parse_semver(v: &str) -> (u32, u32, u32) {
+    /// Parses a stable `v?MAJOR.MINOR.PATCH` version; rejects pre-release tags
+    /// (such as `4.5.0-beta`) so they are not treated as normal releases.
+    fn parse_semver(v: &str) -> Option<(u32, u32, u32)> {
         let clean = v.trim().trim_start_matches(['v', 'V']);
-        let mut parts = clean.split('.').map(|s| s.parse::<u32>().unwrap_or(0));
-        (
-            parts.next().unwrap_or(0),
-            parts.next().unwrap_or(0),
-            parts.next().unwrap_or(0),
-        )
+        if clean.is_empty() || clean.contains('-') {
+            return None;
+        }
+        let core = clean.split('+').next().unwrap_or(clean);
+        let mut parts = core.split('.');
+        let major = parts.next()?.parse::<u32>().ok()?;
+        let minor = parts.next()?.parse::<u32>().ok()?;
+        let patch = parts.next()?.parse::<u32>().ok()?;
+        if parts.next().is_some() {
+            return None;
+        }
+        Some((major, minor, patch))
+    }
+
+    fn is_allowed_release_url(url: &str) -> bool {
+        let Some(base) = super::RELEASES_LATEST_URL.strip_suffix("/latest") else {
+            return false;
+        };
+        let prefix = format!("{}/download/", base);
+        url.starts_with(&prefix) && !url.chars().any(|c| c.is_control() || c.is_whitespace())
+    }
+
+    fn is_dir_writable(dir: &std::path::Path) -> bool {
+        let probe = dir.join(format!(".wavella-write-test-{}", std::process::id()));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&probe)
+        {
+            Ok(f) => {
+                drop(f);
+                let _ = std::fs::remove_file(&probe);
+                true
+            }
+            Err(_) => false,
+        }
     }
 
     /// Looks for a new version at startup and then once a day, because the app often
@@ -1985,7 +2113,13 @@ mod updater {
         let Some(tag) = extract_json_string(&body, "tag_name") else {
             return "error";
         };
-        if parse_semver(&tag) <= parse_semver(env!("CARGO_PKG_VERSION")) {
+        let (Some(remote), Some(current)) = (
+            parse_semver(&tag),
+            parse_semver(env!("CARGO_PKG_VERSION")),
+        ) else {
+            return "latest";
+        };
+        if remote <= current {
             return "latest";
         }
         // Tagged, but the executable may not have been uploaded yet
@@ -2117,13 +2251,13 @@ mod updater {
                 _ => continue,
             };
             if best.as_ref().is_none_or(|(p, _, _)| prio < *p) {
-                let exe_sha256 = extract_json_string(obj, "digest")
-                    .and_then(|d| {
-                        d.strip_prefix("sha256:")
-                            .filter(|h| h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()))
-                            .map(|h| h.to_lowercase())
-                    })
-                    .unwrap_or_default();
+                let Some(exe_sha256) = extract_json_string(obj, "digest").and_then(|d| {
+                    d.strip_prefix("sha256:")
+                        .filter(|h| h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()))
+                        .map(|h| h.to_lowercase())
+                }) else {
+                    continue;
+                };
                 best = Some((prio, candidate, exe_sha256));
                 if prio == 0 {
                     break;
@@ -2252,7 +2386,14 @@ mod updater {
     }
 
     fn download_and_install(url: &str, expected_sha256: &str) -> Result<(), &'static str> {
+        if !is_allowed_release_url(url) {
+            return Err("verify");
+        }
         let current_exe = std::env::current_exe().map_err(|_| "install")?;
+        let exe_dir = current_exe.parent().ok_or("install")?;
+        if !is_dir_writable(exe_dir) {
+            return Err("install");
+        }
         let dir = update_dir();
         if std::fs::create_dir_all(&dir).is_err() {
             return Err("install");
@@ -2263,6 +2404,10 @@ mod updater {
         let dl = Command::new("curl.exe")
             .args([
                 "-sfL",
+                "--proto",
+                "=https",
+                "--proto-redir",
+                "=https",
                 "-m",
                 "180",
                 "-H",
@@ -2319,7 +2464,28 @@ mod updater {
         #[test]
         fn versions_compare_numerically() {
             assert!(parse_semver("v1.10.0") > parse_semver("1.9.9"));
-            assert_eq!(parse_semver("v1.4.0"), (1, 4, 0));
+            assert_eq!(parse_semver("v1.4.0"), Some((1, 4, 0)));
+            assert_eq!(parse_semver("4.5.0-beta"), None);
+            assert_eq!(parse_semver("v4.5.0-rc.1"), None);
+            assert_eq!(parse_semver("4.5"), None);
+            assert_eq!(parse_semver("4.5.0.1"), None);
+            assert_eq!(parse_semver("not-a-version"), None);
+        }
+
+        #[test]
+        fn release_url_prefix_is_restricted() {
+            assert!(is_allowed_release_url(
+                "https://github.com/northywonder/wavella/releases/download/v4.5.0/Wavella.exe"
+            ));
+            assert!(!is_allowed_release_url(
+                "http://github.com/northywonder/wavella/releases/download/v4.5.0/Wavella.exe"
+            ));
+            assert!(!is_allowed_release_url(
+                "https://github.com/other/repo/releases/download/v4.5.0/Wavella.exe"
+            ));
+            assert!(!is_allowed_release_url(
+                "https://github.com/northywonder/wavella/releases/download/v4.5.0/Wavella.exe\n"
+            ));
         }
 
         #[test]
@@ -2374,7 +2540,7 @@ mod updater {
                 c
             );
             assert_eq!(find_release_exe(&spaced), Some(("https://x/Wavella.exe".into(), c)));
-            // A missing digest is never filled in from the neighbouring asset
+            // An asset without a valid sha256 digest is rejected, never filled from a neighbour
             let body = format!(
                 "[{},{}]",
                 asset("YT-Wave-Music.exe", &sha(&b)),
@@ -2382,8 +2548,13 @@ mod updater {
             );
             assert_eq!(
                 find_release_exe(&body),
-                Some(("https://x/Wavella.exe".into(), String::new()))
+                Some(("https://x/YT-Wave-Music.exe".into(), b.clone()))
             );
+            // A lone asset without a valid sha256 digest is not offered at all
+            let body_only_missing = format!("[{}]", asset("Wavella.exe", "null"));
+            assert_eq!(find_release_exe(&body_only_missing), None);
+            let body_short_digest = format!("[{}]", asset("Wavella.exe", "\"sha256:abcd\""));
+            assert_eq!(find_release_exe(&body_short_digest), None);
             // Fallback to ytm-desktop.exe when neither Wavella.exe nor YT-Wave-Music.exe exists
             let body = format!("[{}]", asset("ytm-desktop.exe", &sha(&a)));
             assert_eq!(find_release_exe(&body), Some(("https://x/ytm-desktop.exe".into(), a)));
@@ -2398,15 +2569,12 @@ mod updater {
             );
             assert_eq!(find_release_exe(&body), Some(("https://x/Wavella.exe".into(), real.clone())));
 
-            // Only nested uploader has a digest; asset itself has none -> must stay empty
+            // Only nested uploader has a digest; asset itself has none -> must not be offered
             let body_no_digest = format!(
                 r#"{{"tag_name":"v4.1.0","assets":[{{"name":"Wavella.exe","browser_download_url":"https://x/Wavella.exe","uploader":{{"digest":"sha256:{}"}}}}]}}"#,
                 decoy
             );
-            assert_eq!(
-                find_release_exe(&body_no_digest),
-                Some(("https://x/Wavella.exe".into(), String::new()))
-            );
+            assert_eq!(find_release_exe(&body_no_digest), None);
 
             // Reversed field order with extra nested objects inside assets array
             let body_reversed = format!(
@@ -2613,7 +2781,7 @@ mod win_integration {
                     SIZE_MINIMIZED, SMTO_ABORTIFHUNG, SW_HIDE, SW_RESTORE, SW_SHOW,
                     SW_SHOWMAXIMIZED, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, TPM_BOTTOMALIGN,
                     TPM_LEFTALIGN, WINDOWPLACEMENT, WM_APP, WM_COMMAND, WM_HOTKEY,
-                    WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_RBUTTONUP, WM_SIZE, WNDPROC,
+                    WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_SIZE, WNDPROC,
                     WPF_RESTORETOMAXIMIZED,
                 },
             },
@@ -2864,10 +3032,7 @@ mod win_integration {
     }
 
     fn set_tooltip(buf: &mut [u16; 260], text: &str) {
-        let wide: Vec<u16> = text.encode_utf16().collect();
-        let len = wide.len().min(buf.len() - 1);
-        buf[..len].copy_from_slice(&wide[..len]);
-        buf[len] = 0;
+        super::copy_utf16_truncated(buf, text);
     }
 
     /// Returns false when another instance is already running. That instance is
@@ -3075,7 +3240,7 @@ mod win_integration {
             return;
         }
         if let (Ok(mut last), Some(path)) = (LAST_PLACEMENT.lock(), placement_path()) {
-            if *last != text && std::fs::write(path, &text).is_ok() {
+            if *last != text && super::write_file_atomic(&path, text.as_bytes()).is_ok() {
                 *last = text;
             }
         }
@@ -3244,7 +3409,7 @@ mod win_integration {
     pub fn hide_to_tray(window: &Window) {
         save_placement(window);
         hide_window(window);
-        trim_working_set();
+        std::thread::spawn(trim_working_set);
     }
 
     pub struct NativeIntegration {
@@ -3329,7 +3494,7 @@ mod win_integration {
             inst
         }
 
-        fn add_tray_icon(hwnd: HWND) {
+        fn add_tray_icon(hwnd: HWND) -> bool {
             unsafe {
                 let hmod = GetModuleHandleW(None).unwrap_or_default();
                 let hicon = LoadIconW(hmod, PCWSTR(1 as *const u16)).unwrap_or_default();
@@ -3342,16 +3507,32 @@ mod win_integration {
                     hIcon: hicon,
                     ..Default::default()
                 };
-                let tip: Vec<u16> = "Wavella".encode_utf16().collect();
-                for (i, c) in tip.iter().take(nid.szTip.len() - 1).enumerate() {
-                    nid.szTip[i] = *c;
+                super::copy_utf16_truncated(&mut nid.szTip, "Wavella");
+                if Shell_NotifyIconW(NIM_ADD, &nid).as_bool() {
+                    return true;
                 }
-                let _ = Shell_NotifyIconW(NIM_ADD, &nid);
+                // Avoid duplicate icons if Explorer already holds our tray entry.
+                Shell_NotifyIconW(NIM_MODIFY, &nid).as_bool()
             }
         }
 
         pub fn reregister_shell_ui(&mut self) {
-            Self::add_tray_icon(self.hwnd);
+            if !Self::add_tray_icon(self.hwnd) {
+                static TRAY_RETRYING: std::sync::atomic::AtomicBool =
+                    std::sync::atomic::AtomicBool::new(false);
+                if !TRAY_RETRYING.swap(true, Ordering::AcqRel) {
+                    let hwnd_raw = self.hwnd.0 as isize;
+                    std::thread::spawn(move || {
+                        for _ in 0..5 {
+                            std::thread::sleep(std::time::Duration::from_millis(500));
+                            if Self::add_tray_icon(HWND(hwnd_raw as _)) {
+                                break;
+                            }
+                        }
+                        TRAY_RETRYING.store(false, Ordering::Release);
+                    });
+                }
+            }
             self.last_tooltip.clear();
             self.thumb_added = false;
             let playing = self.last_playing.unwrap_or(false);
@@ -3535,9 +3716,7 @@ mod win_integration {
                         uFlags: NIF_TIP,
                         ..Default::default()
                     };
-                    let wide: Vec<u16> = tip_text.encode_utf16().collect();
-                    let len = wide.len().min(nid.szTip.len() - 1);
-                    nid.szTip[..len].copy_from_slice(&wide[..len]);
+                    super::copy_utf16_truncated(&mut nid.szTip, &tip_text);
                     let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
                 }
             }
@@ -3655,12 +3834,8 @@ mod win_integration {
                     dwInfoFlags: NIIF_INFO,
                     ..Default::default()
                 };
-                let t_wide: Vec<u16> = title.encode_utf16().collect();
-                let t_len = t_wide.len().min(nid.szInfoTitle.len() - 1);
-                nid.szInfoTitle[..t_len].copy_from_slice(&t_wide[..t_len]);
-                let b_wide: Vec<u16> = body.encode_utf16().collect();
-                let b_len = b_wide.len().min(nid.szInfo.len() - 1);
-                nid.szInfo[..b_len].copy_from_slice(&b_wide[..b_len]);
+                super::copy_utf16_truncated(&mut nid.szInfoTitle, title);
+                super::copy_utf16_truncated(&mut nid.szInfo, body);
                 let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
             }
         }
@@ -3793,6 +3968,8 @@ mod win_integration {
         let _ = GetCursorPos(&mut pt);
         let _ = SetForegroundWindow(hwnd);
         let _ = TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_BOTTOMALIGN, pt.x, pt.y, 0, hwnd, None);
+        // Required after TrackPopupMenu on a tray icon so the next click outside dismisses it.
+        let _ = PostMessageW(hwnd, WM_NULL, WPARAM(0), LPARAM(0));
         let _ = DestroyMenu(menu);
         for (_, bmp) in pairs {
             let _ = DeleteObject(bmp);
@@ -3966,6 +4143,54 @@ mod win_integration {
 mod tests {
     use super::*;
 
+    #[test]
+    fn copy_utf16_never_splits_surrogate_pair() {
+        let mut buf = [0xFFFFu16; 4]; // room for 3 UTF-16 units + NUL
+        copy_utf16_truncated(&mut buf, "ab\u{1F3B5}"); // 'a', 'b', then 2-unit emoji
+        assert_eq!(&buf[..3], &[b'a' as u16, b'b' as u16, 0]);
+
+        let mut buf_exact = [0xFFFFu16; 5]; // room for 4 UTF-16 units + NUL
+        copy_utf16_truncated(&mut buf_exact, "ab\u{1F3B5}");
+        let s = String::from_utf16(&buf_exact[..4]).unwrap();
+        assert_eq!(s, "ab\u{1F3B5}");
+        assert_eq!(buf_exact[4], 0);
+
+        let mut buf_ascii = [0u16; 4];
+        copy_utf16_truncated(&mut buf_ascii, "abcdef");
+        assert_eq!(&buf_ascii, &[b'a' as u16, b'b' as u16, b'c' as u16, 0]);
+
+        let mut empty: [u16; 0] = [];
+        copy_utf16_truncated(&mut empty, "abc");
+    }
+
+    #[test]
+    fn write_file_atomic_replaces_and_preserves_on_error() {
+        let dir = std::env::temp_dir().join(format!("wavella-atomic-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let target = dir.join("state.txt");
+        write_file_atomic(&target, b"first").unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"first");
+
+        write_file_atomic(&target, b"second").unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"second");
+
+        // Renaming a file over an existing directory fails; no temp file should remain.
+        let blocked = dir.join("blocked");
+        std::fs::create_dir_all(&blocked).unwrap();
+        assert!(write_file_atomic(&blocked, b"nope").is_err());
+        assert!(blocked.is_dir());
+        let leftovers: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_name().to_string_lossy().contains(".tmp-"))
+            .collect();
+        assert!(leftovers.is_empty(), "leftover temp files: {:?}", leftovers);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     fn is_external_link(url: &str) -> bool {
         classify_new_window_url(url) == NewWindowAction::OpenExternal
     }
@@ -4080,6 +4305,38 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn offline_grace_period_paid_vs_trial() {
+        let day = 24 * 60 * 60;
+        let t0 = 1_700_000_000;
+
+        // Never verified
+        assert!(!pro_license::is_within_grace_period(0, 0, t0));
+        assert!(!pro_license::is_within_grace_period(0, t0 + 40 * day, t0));
+
+        // Paid license (trial_end == 0): 30 days offline grace
+        assert!(pro_license::is_within_grace_period(t0, 0, t0));
+        assert!(pro_license::is_within_grace_period(t0, 0, t0 + 7 * day));
+        assert!(pro_license::is_within_grace_period(t0, 0, t0 + 30 * day));
+        assert!(!pro_license::is_within_grace_period(t0, 0, t0 + 30 * day + 1));
+
+        // Trial license (trial_end > 0): 7 days offline grace AND ends at trial_end
+        let trial_end = t0 + 20 * day;
+        assert!(pro_license::is_within_grace_period(t0, trial_end, t0));
+        assert!(pro_license::is_within_grace_period(t0, trial_end, t0 + 7 * day));
+        assert!(!pro_license::is_within_grace_period(t0, trial_end, t0 + 7 * day + 1));
+
+        // Trial ends before the 7-day grace window expires
+        let short_trial_end = t0 + 3 * day;
+        assert!(pro_license::is_within_grace_period(t0, short_trial_end, t0 + 3 * day - 1));
+        assert!(!pro_license::is_within_grace_period(t0, short_trial_end, t0 + 3 * day));
+        assert!(!pro_license::is_within_grace_period(t0, short_trial_end, t0 + 5 * day));
+
+        // Clock earlier than verified_at (saturating_sub -> 0)
+        assert!(pro_license::is_within_grace_period(t0, 0, t0 - day));
+        assert!(pro_license::is_within_grace_period(t0, trial_end, t0 - day));
     }
 
     #[test]
@@ -4241,7 +4498,9 @@ fn main() -> wry::Result<()> {
         std::env::set_var(
             "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
             concat!(
-                "--disable-features=HardwareMediaKeyHandling,MediaRouter,Translate,OptimizationHints,AutofillServerCommunication ",
+                // Keep IntensiveWakeUpThrottling disabled so a silent hidden room member
+                // is not throttled to one wake-up per minute; normal 1 Hz throttling saves battery.
+                "--disable-features=HardwareMediaKeyHandling,MediaRouter,Translate,OptimizationHints,AutofillServerCommunication,IntensiveWakeUpThrottling ",
                 "--disable-extensions ",
                 "--disable-background-networking ",
                 "--disable-component-update ",
@@ -4348,7 +4607,11 @@ fn main() -> wry::Result<()> {
         })
         .with_ipc_handler(move |req| {
             // Other origins (sign-in pages, embedded frames) get no access to the app
-            if req.uri().host() != Some("music.youtube.com") {
+            let uri = req.uri();
+            let https = uri.scheme_str().is_some_and(|s| s.eq_ignore_ascii_case("https"));
+            let host_ok = uri.host().is_some_and(|h| h.eq_ignore_ascii_case("music.youtube.com"));
+            let port_ok = matches!(uri.port_u16(), None | Some(443));
+            if !https || !host_ok || !port_ok {
                 return;
             }
             if let Some(ev) = parse_ipc_message(req.body()) {
@@ -4381,6 +4644,7 @@ fn main() -> wry::Result<()> {
     let mut updating = false;
     let mut last_battery_info: Option<(String, String, i32)> = None;
     let mut last_audio_devices: Vec<(String, String, bool)> = Vec::new();
+    let mut last_audio_seq: u64 = 0;
     let mut pro_active = false;
     let mut was_hidden = false;
     let mut was_mini_hidden = false;
@@ -4618,7 +4882,12 @@ fn main() -> wry::Result<()> {
                 let _ = webview.evaluate_script(&js);
                 let _ = mini_webview.evaluate_script(&mini_js);
             }
-            Event::UserEvent(UserEvent::AudioDevices(devices)) => {
+            Event::UserEvent(UserEvent::AudioDevices(seq, devices)) => {
+                // Ignore stale results so an older enumeration cannot overwrite a newer one.
+                if seq < last_audio_seq {
+                    return;
+                }
+                last_audio_seq = seq;
                 last_audio_devices = devices.clone();
                 let mut arr = String::from("[");
                 for (i, (id, name, is_def)) in devices.iter().enumerate() {
@@ -4640,12 +4909,19 @@ fn main() -> wry::Result<()> {
                 ui_ready = true;
                 #[cfg(windows)]
                 {
-                    let devices = if last_audio_devices.is_empty() {
-                        audio_devices::list_output_devices()
+                    if last_audio_devices.is_empty() {
+                        let p = main_proxy_for_timer.clone();
+                        let seq = audio_devices::next_seq();
+                        std::thread::spawn(move || {
+                            let devices = audio_devices::list_output_devices();
+                            let _ = p.send_event(UserEvent::AudioDevices(seq, devices));
+                        });
                     } else {
-                        last_audio_devices.clone()
-                    };
-                    let _ = main_proxy_for_timer.send_event(UserEvent::AudioDevices(devices));
+                        let devices = last_audio_devices.clone();
+                        // The cached list must not outrank a newer one still being read
+                        let seq = last_audio_seq;
+                        let _ = main_proxy_for_timer.send_event(UserEvent::AudioDevices(seq, devices));
+                    }
                 }
                 if pro_active {
                     if let Some(info) = last_battery_info.clone() {
@@ -4767,19 +5043,27 @@ fn main() -> wry::Result<()> {
             Event::UserEvent(UserEvent::RefreshAudioDevices) => {
                 #[cfg(windows)]
                 {
-                    let devices = audio_devices::list_output_devices();
-                    let _ = main_proxy_for_timer.send_event(UserEvent::AudioDevices(devices));
+                    let p = main_proxy_for_timer.clone();
+                    let seq = audio_devices::next_seq();
+                    std::thread::spawn(move || {
+                        let devices = audio_devices::list_output_devices();
+                        let _ = p.send_event(UserEvent::AudioDevices(seq, devices));
+                    });
                 }
             }
             Event::UserEvent(UserEvent::SetAudioDevice(id)) => {
                 #[cfg(windows)]
                 {
-                    let mut devices = audio_devices::list_output_devices();
-                    if devices.iter().any(|(dev_id, _, _)| dev_id == &id) {
-                        let _ = audio_devices::set_default_device(&id);
-                        devices = audio_devices::list_output_devices();
-                    }
-                    let _ = main_proxy_for_timer.send_event(UserEvent::AudioDevices(devices));
+                    let p = main_proxy_for_timer.clone();
+                    let seq = audio_devices::next_seq();
+                    std::thread::spawn(move || {
+                        let mut devices = audio_devices::list_output_devices();
+                        if devices.iter().any(|(dev_id, _, _)| dev_id == &id) {
+                            let _ = audio_devices::set_default_device(&id);
+                            devices = audio_devices::list_output_devices();
+                        }
+                        let _ = p.send_event(UserEvent::AudioDevices(seq, devices));
+                    });
                 }
             }
             Event::UserEvent(UserEvent::DoUpdate) => {
@@ -4849,14 +5133,14 @@ fn main() -> wry::Result<()> {
             }
             Event::UserEvent(UserEvent::Seek(ratio)) => {
                 let js = format!(
-                    "(() => {{ {} const v = document.querySelector('video'); if (v && isFinite(v.duration) && v.duration > 0) v.currentTime = v.duration * {}; }})();",
+                    "(() => {{ {} if (window.__ytmListen && window.__ytmListen.userIntent) window.__ytmListen.userIntent('seek'); const v = document.querySelector('video'); if (v && isFinite(v.duration) && v.duration > 0) v.currentTime = v.duration * {}; }})();",
                     JS_AD_GUARD, ratio
                 );
                 let _ = webview.evaluate_script(&js);
             }
             Event::UserEvent(UserEvent::SeekSeconds(secs)) => {
                 let _ = webview.evaluate_script(&format!(
-                    "(() => {{ {} const v = document.querySelector('video'); if (v) v.currentTime = {}; }})();",
+                    "(() => {{ {} if (window.__ytmListen && window.__ytmListen.userIntent) window.__ytmListen.userIntent('seek'); const v = document.querySelector('video'); if (v) v.currentTime = {}; }})();",
                     JS_AD_GUARD, secs.max(0.0)
                 ));
             }
@@ -4942,8 +5226,11 @@ fn main() -> wry::Result<()> {
                 }
             }
             Event::UserEvent(UserEvent::OpenSettings) => {
+                #[cfg(windows)]
+                win_integration::hide_window(&mini_window);
                 mini_window.set_visible(false);
                 mini_visible = false;
+                auto_hide_at = None;
                 #[cfg(windows)]
                 win_integration::show_and_focus(&window);
                 let _ = webview.evaluate_script("window.__ytmOpenSettings && window.__ytmOpenSettings();");

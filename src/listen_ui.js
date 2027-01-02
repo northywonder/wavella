@@ -451,6 +451,7 @@
       syncStatus: (state && state.syncStatus) || "idle",
       sharedControl: Boolean(state && state.sharedControl),
       lastControlBy: (state && state.lastControlBy) || "",
+      lastAction: (state && state.lastAction) || null,
       pending: Boolean(state && state.pending),
       notice,
       refReady: Boolean(state && state.refReady),
@@ -538,6 +539,10 @@
         card.appendChild(el("div", { class: "ytm-lt-ref-note", text: hostRefText }));
       }
       if (state.room) card.appendChild(buildTrackRow(state.room));
+      const hostActText = formatLastAction(state.lastAction);
+      if (hostActText) {
+        card.appendChild(el("div", { class: "ytm-lt-last-action", text: hostActText, title: hostActText }));
+      }
 
       card.appendChild(el("div", { class: "ytm-fr-label ytm-lt-section-label", text: t("members") }));
       const memberList = el("div", { class: "ytm-lt-list" });
@@ -591,6 +596,11 @@
         );
       }
       if (state.room) card.appendChild(buildTrackRow(state.room));
+
+      const guestActText = formatLastAction(state.lastAction);
+      if (guestActText) {
+        card.appendChild(el("div", { class: "ytm-lt-last-action", text: guestActText, title: guestActText }));
+      }
 
       const syncInfo = getSyncStatusInfo(state.syncStatus);
       const statusRow = el("div", { class: "ytm-lt-status-row" }, [
@@ -762,6 +772,27 @@
     joinBtn.addEventListener("click", () => callApi("respond", [roomId, true]));
 
     toast.appendChild(el("div", { class: "ytm-lt-toast-actions" }, [declineBtn, joinBtn]));
+  }
+
+  function formatLastAction(act) {
+    if (!act || typeof act !== "object") return "";
+    const k = act.kind;
+    if (act.mine) {
+      const key =
+        k === "track" ? "actYouTrack"
+        : k === "pause" ? "actYouPause"
+        : k === "play" ? "actYouPlay"
+        : "actYouSeek";
+      return t(key);
+    }
+    const by = String(act.by || "").trim();
+    if (!by) return "";
+    const key =
+      k === "track" ? "actTrack"
+      : k === "pause" ? "actPause"
+      : k === "play" ? "actPlay"
+      : "actSeek";
+    return t(key, { by });
   }
 
   function processEvent(state) {

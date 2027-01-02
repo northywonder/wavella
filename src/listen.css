@@ -102,6 +102,16 @@
   margin-top: 1px;
 }
 
+.ytm-lt-last-action {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-sub, #a1a1aa);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
 .ytm-lt-status-row {
   display: flex;
   align-items: center;

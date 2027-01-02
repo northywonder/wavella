@@ -384,8 +384,10 @@
 
       const verLabel = el("span", { text: "Wavella v__APP_VERSION__" });
       const checkUpdBtn = el("button", { class: "ytm-check-upd-btn", text: t0.checkUpd });
+      let checkUpdInFlight = false;
       checkUpdBtn.addEventListener("click", () => {
         const t = getT(loadSettings().lang);
+        checkUpdInFlight = true;
         checkUpdBtn.textContent = t.updChecking;
         if (window.ipc && window.ipc.postMessage) {
           window.ipc.postMessage(JSON.stringify({ type: "check_update" }));
@@ -393,6 +395,7 @@
       });
       let checkUpdTimer = null;
       window.__ytmUpdateCheckStatus = (status, ver) => {
+        checkUpdInFlight = false;
         const s = loadSettings();
         const t = getT(s.lang);
         if (status === "latest") checkUpdBtn.textContent = t.updLatest;
@@ -431,6 +434,16 @@
       const hkLabelNodes = {};
       let draftHotkeys = { ...loadSettings().hotkeys };
       let recordingKey = null;
+      const cancelHotkeyRecording = () => {
+        if (!recordingKey) return;
+        const lang = loadSettings().lang;
+        const activeBtn = hkButtons[recordingKey];
+        if (activeBtn) {
+          activeBtn.classList.remove("recording");
+          activeBtn.textContent = displayKeyCombo(draftHotkeys[recordingKey], lang);
+        }
+        recordingKey = null;
+      };
 
       const hkRows = hkDefs.map((d) => {
         const b = el("button", {
@@ -440,10 +453,7 @@
         b.addEventListener("click", () => {
           const lang = loadSettings().lang;
           const t = getT(lang);
-          if (recordingKey && hkButtons[recordingKey]) {
-            hkButtons[recordingKey].classList.remove("recording");
-            hkButtons[recordingKey].textContent = displayKeyCombo(draftHotkeys[recordingKey], lang);
-          }
+          cancelHotkeyRecording();
           recordingKey = d.key;
           b.classList.add("recording");
           b.textContent = t.hkPressKey;
@@ -475,6 +485,7 @@
       const resetHkBtn = el("button", { class: "ytm-hk-reset", text: t0.hkReset });
 
       saveHkBtn.addEventListener("click", () => {
+        cancelHotkeyRecording();
         const cur = loadSettings();
         cur.hotkeys = { ...draftHotkeys };
         saveSettings(cur);
@@ -512,34 +523,13 @@
       ]);
 
       window.addEventListener("keydown", (e) => {
-        if (!recordingKey) {
-          if (e.key === "Escape") {
-            const tag = (e.target && e.target.tagName) || "";
-            const isTyping =
-              tag === "INPUT" ||
-              tag === "TEXTAREA" ||
-              (e.target && e.target.isContentEditable);
-            if (overlay.classList.contains("open")) {
-              closeModal();
-            } else if (!isTyping) {
-              const ap = document.getElementById("ytm-audio-popover");
-              const fp = document.getElementById("ytm-friends-panel");
-              if (ap && ap.classList.contains("open") && window.__ytmCloseAudioPop) {
-                window.__ytmCloseAudioPop();
-              } else if (fp && fp.classList.contains("open")) {
-                fp.classList.remove("open");
-              }
-            }
-          }
-          return;
-        }
+        // Non-recording Escape is handled in the single document dialog listener below
+        if (!recordingKey) return;
         e.preventDefault();
         e.stopPropagation();
         const lang = loadSettings().lang;
         if (e.key === "Escape") {
-          hkButtons[recordingKey].classList.remove("recording");
-          hkButtons[recordingKey].textContent = displayKeyCombo(draftHotkeys[recordingKey], lang);
-          recordingKey = null;
+          cancelHotkeyRecording();
           return;
         }
         const combo = formatKeyEvent(e);
@@ -765,31 +755,51 @@
       }
       document.addEventListener("keydown", (e) => {
         const dlg = getOpenDialog();
-        if (!dlg) return;
         if (e.key === "Escape") {
-          if (dlg.id === "ytm-join-confirm-modal") {
-            const ov = document.getElementById("ytm-join-confirm-overlay");
-            if (ov) ov.classList.remove("open");
-            restoreDialogFocus();
-            e.preventDefault();
-          } else if (dlg.id === "ytm-update-modal") {
-            const ov = document.getElementById("ytm-update-overlay");
-            const cancel = document.getElementById("ytm-upd-cancel");
-            if (ov && (!cancel || !cancel.disabled)) {
-              ov.classList.remove("open");
+          if (dlg) {
+            if (dlg.id === "ytm-join-confirm-modal") {
+              const ov = document.getElementById("ytm-join-confirm-overlay");
+              if (ov) ov.classList.remove("open");
               restoreDialogFocus();
               e.preventDefault();
+              e.stopPropagation();
+            } else if (dlg.id === "ytm-update-modal") {
+              const ov = document.getElementById("ytm-update-overlay");
+              const cancel = document.getElementById("ytm-upd-cancel");
+              if (ov && !updateInFlight && (!cancel || !cancel.disabled)) {
+                ov.classList.remove("open");
+                restoreDialogFocus();
+                e.preventDefault();
+                e.stopPropagation();
+              }
+            } else if (dlg.id === "ytm-settings-modal") {
+              closeModal();
+              e.preventDefault();
+              e.stopPropagation();
+            } else if (dlg.id === "ytm-friends-panel") {
+              dlg.classList.remove("open");
+              restoreDialogFocus();
+              e.preventDefault();
+              e.stopPropagation();
             }
-          } else if (dlg.id === "ytm-settings-modal") {
-            closeModal();
-            e.preventDefault();
-          } else if (dlg.id === "ytm-friends-panel") {
-            dlg.classList.remove("open");
-            restoreDialogFocus();
-            e.preventDefault();
+            return;
+          }
+          const tag = (e.target && e.target.tagName) || "";
+          const isTyping =
+            tag === "INPUT" ||
+            tag === "TEXTAREA" ||
+            (e.target && e.target.isContentEditable);
+          if (!isTyping) {
+            const ap = document.getElementById("ytm-audio-popover");
+            if (ap && ap.classList.contains("open") && window.__ytmCloseAudioPop) {
+              window.__ytmCloseAudioPop();
+              e.preventDefault();
+              e.stopPropagation();
+            }
           }
           return;
         }
+        if (!dlg) return;
         if (e.key === "Tab") {
           const items = Array.from(dlg.querySelectorAll(FOCUSABLE_SEL)).filter((n) => n.offsetParent !== null);
           if (items.length === 0) return;
@@ -808,6 +818,7 @@
       }, true);
 
       const closeModal = () => {
+        cancelHotkeyRecording();
         overlay.classList.remove("open");
         restoreDialogFocus();
       };
@@ -863,7 +874,8 @@
         startWinObj.row.querySelector(".ytm-setting-sub").textContent = t.startWinSub;
         discordObj.row.querySelector(".ytm-setting-label span:first-child").textContent = t.discordRpc;
         discordObj.row.querySelector(".ytm-setting-sub").textContent = t.discordRpcSub;
-        checkUpdBtn.textContent = t.checkUpd;
+        if (checkUpdInFlight) checkUpdBtn.textContent = t.updChecking;
+        else if (!checkUpdTimer) checkUpdBtn.textContent = t.checkUpd;
         // The Pro card and the Friends panel are built further down and hook in here
         for (const fn of langListeners) fn();
         renderSleep(true);
@@ -881,7 +893,7 @@
 
       const langListeners = [];
       let shownLang = loadSettings().lang;
-      const syncModalControls = () => {
+      const syncModalControls = (resetHotkeys) => {
         const s = loadSettings();
         minTrayObj.input.checked = Boolean(s.minimize_to_tray);
         closeTrayObj.input.checked = Boolean(s.close_to_tray);
@@ -897,9 +909,12 @@
         accentBtns.forEach((b) =>
           b.classList.toggle("active", b.getAttribute("data-accent") === s.accent)
         );
-        draftHotkeys = { ...s.hotkeys };
-        recordingKey = null;
-        hkDefs.forEach((d) => hkButtons[d.key].classList.remove("recording"));
+        // Only discard unsaved hotkey drafts when explicitly resetting (e.g. modal open)
+        if (resetHotkeys) {
+          cancelHotkeyRecording();
+          draftHotkeys = { ...s.hotkeys };
+          hkDefs.forEach((d) => hkButtons[d.key].classList.remove("recording"));
+        }
         applyModalLanguage(normLang(s.lang));
       };
 
@@ -952,7 +967,7 @@
 
       window.__ytmOpenSettings = () => {
         lastFocusBeforeDialog = document.activeElement;
-        syncModalControls();
+        syncModalControls(true);
         overlay.classList.add("open");
         setTimeout(() => focusFirstIn(modal), 0);
       };
@@ -1206,6 +1221,9 @@
         proKeyMem = active ? (key || "") : "";
         const pt = proText(loadSettings().lang);
         if (status === "ok") {
+          proKeyInput.value = "";
+          const fli = document.querySelector("#ytm-friends-panel .ytm-pro-row .ytm-input");
+          if (fli) fli.value = "";
           if (activeProMsgEl) { activeProMsgEl.className = "ytm-pro-msg ok"; activeProMsgEl.textContent = pt.ok; }
         } else if (status === "removed") {
           proMsg.textContent = "";
@@ -1540,6 +1558,15 @@
         }
 
         let friendsRefreshSeq = 0;
+        let pendingRemoveId = null;
+        let pendingRemoveTimer = null;
+        function clearPendingRemove() {
+          pendingRemoveId = null;
+          if (pendingRemoveTimer) {
+            clearTimeout(pendingRemoveTimer);
+            pendingRemoveTimer = null;
+          }
+        }
         async function refreshFriends() {
           const seq = ++friendsRefreshSeq;
           const s = loadSettings();
@@ -1555,6 +1582,12 @@
           listLblNode.textContent = t.frList;
           shareObj.row.querySelector(".ytm-setting-label span:first-child").textContent = t.frShare;
 
+          // Friends list and requests are Pro-only; skip the request when inactive
+          if (!isProActive()) {
+            listEl.textContent = "";
+            liveFriendNodes = [];
+            return;
+          }
           if (!s.friend_nick) {
             listEl.textContent = "";
             listEl.appendChild(el("div", { class: "ytm-fr-status", text: t.frNeedServer }));
@@ -1582,6 +1615,9 @@
             if (!frData) throw new Error("no answer"); // not the same as having no friends
             const rels = frData && frData.ok && Array.isArray(frData.friendships) ? frData.friendships : [];
             const profsAll = frData && frData.ok && Array.isArray(frData.profiles) ? frData.profiles : [];
+            if (pendingRemoveId && !rels.some((r) => r.status === "accepted" && r.id === pendingRemoveId)) {
+              clearPendingRemove();
+            }
             setFriendRequests(rels, s.friend_nick);
             if (rels.length === 0) {
               window.__ytmFriendList = [];
@@ -1705,22 +1741,32 @@
 
                   const rel = rels.find((r) => r.status === "accepted" &&
                     (r.requester_nick === p.nick || r.addressee_nick === p.nick));
+                  const isPendingRemove = Boolean(rel && pendingRemoveId === rel.id);
                   const removeBtn = el("button", {
                     type: "button",
                     class: "ytm-fr-btn ghost ytm-fr-remove",
-                    text: "×",
+                    text: isPendingRemove ? t.frRemoveSure : "×",
                     title: t.frRemove,
                     "aria-label": `${t.frRemove}: ${p.nick}`,
                   });
                   removeBtn.addEventListener("click", (e) => {
                     e.stopPropagation();
                     if (!rel) return;
-                    if (removeBtn.textContent === "×") {
-                      // The second click confirms
+                    if (pendingRemoveId !== rel.id) {
+                      // The second click confirms; state lives outside the list so 15s refresh keeps it
+                      clearPendingRemove();
+                      listEl.querySelectorAll(".ytm-fr-remove").forEach((b) => { b.textContent = "×"; });
+                      pendingRemoveId = rel.id;
                       removeBtn.textContent = t.frRemoveSure;
-                      setTimeout(() => { removeBtn.textContent = "×"; }, 4000);
+                      pendingRemoveTimer = setTimeout(() => {
+                        if (pendingRemoveId === rel.id) {
+                          clearPendingRemove();
+                          removeBtn.textContent = "×";
+                        }
+                      }, 4000);
                       return;
                     }
+                    clearPendingRemove();
                     runFriendRowAction(item, "delete_friendship", {
                       p_nick: s.friend_nick,
                       p_secret: s.device_secret || "",
@@ -1788,7 +1834,12 @@
         let wasProForInvitePoll = isProActive();
         proListeners.push(() => {
           const nowPro = isProActive();
-          if (nowPro && !wasProForInvitePoll) pollIncomingInvites();
+          if (nowPro && !wasProForInvitePoll) {
+            pollIncomingInvites();
+            // Pro was activated inside the open panel: fill the list right away
+            const fp = document.getElementById("ytm-friends-panel");
+            if (fp && fp.classList.contains("open")) refreshFriends();
+          }
           if (!nowPro) window.__ytmSetWaiting("friend", []);
           wasProForInvitePoll = nowPro;
           if (pendingVersion) ensureUpdateUI();
@@ -2640,37 +2691,60 @@
     if (due) {
       setSleep("off");
       if (window.__ytmListen) window.__ytmListen.sleepPause();
-      playback("pause");
+      playback("pause", true);
     }
     if (onSleepChange) onSleepChange();
   }
 
   let lastAmbientUrl = "";
   let ambientDoneUrl = "";
+  let ambientReqSeq = 0;
+  let ambientFailUrl = "";
+  let ambientFailCount = 0;
+  let ambientRetryAt = 0;
   let lastSentAmbient = "";
+  const AMBIENT_MAX_RETRIES = 3;
+  const AMBIENT_RETRY_DELAYS = [5000, 15000, 45000];
+  function clearAmbientTint() {
+    const target = document.querySelector("ytmusic-app-layout > #content");
+    if (target) target.style.backgroundImage = "";
+    if (lastSentAmbient !== "") {
+      lastSentAmbient = "";
+      if (window.ipc && window.ipc.postMessage) {
+        window.ipc.postMessage(JSON.stringify({ type: "ambient", color: "" }));
+      }
+    }
+  }
   function applyAmbientColor(thumbUrl, enabled) {
     try {
-      const app = document.querySelector("ytmusic-app-layout > #content");
       if (!enabled || !thumbUrl) {
-        if (app) app.style.backgroundImage = "";
+        ambientReqSeq++;
         ambientDoneUrl = "";
-        if (lastSentAmbient !== "") {
-          lastSentAmbient = "";
-          if (window.ipc && window.ipc.postMessage) {
-            window.ipc.postMessage(JSON.stringify({ type: "ambient", color: "" }));
-          }
-        }
+        ambientFailUrl = "";
+        ambientFailCount = 0;
+        ambientRetryAt = 0;
+        clearAmbientTint();
         return;
       }
-      // One attempt per cover: very dark or bright covers yield no colour, and
-      // retrying them would download the image again every second
+      // One attempt per cover (plus bounded backoff retries after image errors)
       if (thumbUrl === ambientDoneUrl) return;
+      if (thumbUrl === ambientFailUrl) {
+        if (ambientFailCount >= AMBIENT_MAX_RETRIES || Date.now() < ambientRetryAt) return;
+      } else {
+        ambientFailUrl = "";
+        ambientFailCount = 0;
+        ambientRetryAt = 0;
+      }
+      const reqId = ++ambientReqSeq;
       ambientDoneUrl = thumbUrl;
       lastAmbientUrl = thumbUrl;
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => {
-        if (thumbUrl !== ambientDoneUrl) return;
+        if (reqId !== ambientReqSeq || thumbUrl !== ambientDoneUrl) return;
+        ambientFailUrl = "";
+        ambientFailCount = 0;
+        ambientRetryAt = 0;
         try {
           const c = document.createElement("canvas");
           c.width = 16;
@@ -2704,14 +2778,37 @@
                 window.ipc.postMessage(JSON.stringify({ type: "ambient", color: rgbaMini }));
               }
             }
+          } else {
+            // No usable colour in this cover: drop the previous track's tint
+            clearAmbientTint();
           }
-        } catch (_) {}
+        } catch (_) {
+          clearAmbientTint();
+        }
+      };
+      img.onerror = () => {
+        if (reqId !== ambientReqSeq || thumbUrl !== ambientDoneUrl) return;
+        if (ambientFailUrl !== thumbUrl) {
+          ambientFailUrl = thumbUrl;
+          ambientFailCount = 1;
+        } else {
+          ambientFailCount++;
+        }
+        if (ambientFailCount < AMBIENT_MAX_RETRIES) {
+          ambientRetryAt = Date.now() + (AMBIENT_RETRY_DELAYS[ambientFailCount - 1] || 45000);
+          ambientDoneUrl = "";
+        } else {
+          ambientRetryAt = Infinity;
+        }
+        clearAmbientTint();
       };
       img.src = thumbUrl;
     } catch (_) {}
   }
 
   let audioCtx = null;
+  let audioCtxHooked = null;
+  let audioGestureHooked = false;
   let compNode = null;
   let preampNode = null;
   let eqNodes = [];
@@ -2719,6 +2816,38 @@
   let compVideo = null;
   let graphCompEnabled = null;
   const mediaSrcMap = new WeakMap();
+  function resumeAudioContextIfNeeded() {
+    if (!audioCtx || audioCtx.state === "running" || audioCtx.state === "closed") return;
+    const s = loadSettings();
+    if (!s.audio_compressor && !hasActiveEq(s.eq_bands)) return;
+    audioCtx.resume().catch(() => {});
+  }
+  function ensureAudioResumeHooks(ctx) {
+    if (ctx && audioCtxHooked !== ctx) {
+      audioCtxHooked = ctx;
+      try {
+        ctx.addEventListener("statechange", () => {
+          if (ctx.state === "running") {
+            const s = loadSettings();
+            if (s.audio_compressor || hasActiveEq(s.eq_bands)) {
+              applyAudioGraph(s.audio_compressor, s.eq_bands, false);
+            }
+          } else if (ctx.state === "suspended" || ctx.state === "interrupted") {
+            resumeAudioContextIfNeeded();
+          }
+        });
+      } catch (_) {}
+    }
+    if (!audioGestureHooked) {
+      audioGestureHooked = true;
+      const onGesture = (e) => {
+        if (e && e.isTrusted === false) return;
+        resumeAudioContextIfNeeded();
+      };
+      document.addEventListener("pointerdown", onGesture, true);
+      document.addEventListener("keydown", onGesture, true);
+    }
+  }
   function applyAudioGraph(compEnabled, bandsArg, smooth) {
     try {
       const bands = sanitizeEqBands(bandsArg !== undefined ? bandsArg : loadSettings().eq_bands);
@@ -2733,6 +2862,7 @@
         if (!AC) return;
         audioCtx = new AC();
       }
+      ensureAudioResumeHooks(audioCtx);
       // Routing the player into a suspended context would mute it
       if (audioCtx.state !== "running") {
         audioCtx.resume().catch(() => {});
@@ -2861,7 +2991,13 @@
       injectSettingsUI();
 
       const curSettings = loadSettings();
-      maybeAutoConfirm(curSettings.auto_confirm);
+      let inListenRoom = false;
+      try {
+        const ls = window.__ytmListen && window.__ytmListen.getState && window.__ytmListen.getState();
+        inListenRoom = Boolean(ls && (ls.role === "host" || ls.role === "guest"));
+      } catch (_) {}
+      // In a room listen.js confirms it, because it must also resume the music afterwards
+      maybeAutoConfirm(curSettings.auto_confirm && !inListenRoom);
 
       // Re-dock settings button into top nav bar once rendered
       const navRight = document.querySelector("ytmusic-nav-bar .right-content");
@@ -2933,11 +3069,14 @@
   // YouTube's own button can get out of step with the player (it shows "Play"
   // while music is playing, and clicking it does nothing), so act on the real
   // playback state through the player API and use the button only as a fallback.
-  function playback(want) {
+  function playback(want, internal) {
     const v = document.querySelector("video");
     const p = document.querySelector("#movie_player");
     const playing = Boolean(v && !v.paused && !v.ended);
     if (want === (playing ? "play" : "pause")) return;
+    if (!internal && window.__ytmListen && window.__ytmListen.userIntent) {
+      window.__ytmListen.userIntent("playpause");
+    }
     if (playing && p && typeof p.pauseVideo === "function") p.pauseVideo();
     else if (!playing && v && v.currentSrc && p && typeof p.playVideo === "function") p.playVideo();
     else clickButton("#play-pause-button");
@@ -2971,6 +3110,9 @@
   function trackControl(dir) {
     try {
       if (dir !== "next" && dir !== "prev") return;
+      if (window.__ytmListen && window.__ytmListen.userIntent) {
+        window.__ytmListen.userIntent("track");
+      }
       const cls = dir === "prev" ? ".previous-button" : ".next-button";
       const btn = pickVisible([
         `ytmusic-player-bar ${cls}`,
@@ -3091,19 +3233,33 @@
     }
   });
 
+  function onVideoPlay() {
+    resumeAudioContextIfNeeded();
+    syncState();
+  }
+  function onVideoSeeked() {
+    syncState();
+    if (window.__ytmPublishPresence) window.__ytmPublishPresence(getMediaState(), true);
+  }
   let attachedVideo = null;
   function attachVideoEvents() {
     const v = document.querySelector("video");
     if (v && v !== attachedVideo) {
+      if (attachedVideo) {
+        attachedVideo.removeEventListener("play", onVideoPlay);
+        ["pause", "loadedmetadata", "ended"].forEach((ev) => {
+          attachedVideo.removeEventListener(ev, syncState);
+        });
+        attachedVideo.removeEventListener("timeupdate", checkSleep);
+        attachedVideo.removeEventListener("seeked", onVideoSeeked);
+      }
       attachedVideo = v;
-      ["play", "pause", "loadedmetadata", "ended"].forEach((ev) => {
+      v.addEventListener("play", onVideoPlay);
+      ["pause", "loadedmetadata", "ended"].forEach((ev) => {
         v.addEventListener(ev, syncState);
       });
       v.addEventListener("timeupdate", checkSleep);
-      v.addEventListener("seeked", () => {
-        syncState();
-        if (window.__ytmPublishPresence) window.__ytmPublishPresence(getMediaState(), true);
-      });
+      v.addEventListener("seeked", onVideoSeeked);
     }
   }
 

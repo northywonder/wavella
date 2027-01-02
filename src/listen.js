@@ -14,10 +14,54 @@
   const USER_TRACK_WAIT_MS = 10000; // wait for a guest-selected track to load before forcing/sending
   const STALE_META_WAIT_MS = 700; // wait briefly for fresh title/artist after track switch
   const RATE_LIMIT_RETRY_MS = 1100; // retry a rate-limited control once
-  const HOST_APPLY_TIMEOUT_MS = 12000; // fallback to host's own player state if target cannot be reached
+  const HOST_APPLY_TIMEOUT_MS = 20000; // exceed NAV_TRIES * NAV_WAIT_MS so the reload attempt can run
   const HOST_APPLY_AD_MAX_MS = 90000; // upper cap while waiting out an ad during host apply
   const NAV_WAIT_MS = 6000; // time a track gets to open before the next attempt
   const NAV_TRIES = 3; // the last attempt is a full page load
+  const UNAVAIL_RETRY_MS = 30000; // retry unavailable tracks periodically without reloading
+  const END_HOLD_PAUSE_MS = 2000; // pause auto-advanced track locally while holding a shorter guest version
+  const INTENT_PLAYPAUSE_MS = 2500; // max age of human action for play/pause/seek events
+  const INTENT_SEEK_MS = 6000; // a jump can buffer for seconds before "seeked" fires
+  const INTENT_TRACK_MS = 10000; // max age of human action to start a track change
+  const STALE_HOST_POS_MS = 3000; // skip stale old-track currentTime right after host video id changes
+  const SEEK_BACKOFF_WINDOW_MS = 30000;
+  const SEEK_BACKOFF_COUNT = 3;
+  const SEEK_BACKOFF_DRIFT = 3.5; // larger drift tolerance when repeated seeks keep buffering
+  const SEEK_BACKOFF_COOLDOWN_MS = 10000;
+  const SEEK_COOLDOWN_MS = 3000;
+  const NOT_PLAYBACK_SEL = [
+    "#volume-slider", "#expand-volume-slider", "ytmusic-miniplayer input#slider",
+    ".volume", ".volume-button", ".expand-volume-slider",
+    ".shuffle", ".repeat", ".expand-shuffle", ".expand-repeat",
+    "ytmusic-like-button-renderer", "like-button-view-model", "dislike-button-view-model",
+    // Not ytmusic-tab-renderer: the play queue lives inside it
+    "tp-yt-paper-tab", "ytmusic-guide-entry-renderer", ".toggle-player-page-button",
+    "ytmusic-menu-renderer", ".menu-button", ".dropdown-trigger",
+  ].join(", ");
+  const TRACK_MENU_ITEM_SEL = "ytmusic-menu-service-item-renderer, ytmusic-menu-navigation-item-renderer, ytmusic-menu-popup-renderer tp-yt-paper-item, ytmusic-menu-renderer yt-button-renderer"; // the last one: Shuffle on album pages
+  const PLAY_TRACK_SEL = "ytmusic-play-button-renderer, .play-button";
+  const PLAY_SURFACE_SEL = "video, #movie_player, ytmusic-player, .html5-video-player, .html5-video-container, #song-media-window";
+  const TRACK_SEL = [
+    ".next-button", ".previous-button", "a[href]",
+    "ytmusic-responsive-list-item-renderer", "ytmusic-two-row-item-renderer",
+    "ytmusic-player-queue-item", "ytmusic-list-item-renderer",
+    "ytmusic-card-shelf-renderer",
+    "ytmusic-header-renderer yt-button-renderer",
+    "ytmusic-detail-header-renderer yt-button-renderer",
+    "ytmusic-responsive-header-renderer yt-button-renderer",
+    "ytmusic-music-detail-header-renderer yt-button-renderer",
+    // Any other button may start music (artist Shuffle / Radio, Play all); losing a real click is worse
+    "yt-button-renderer", "yt-button-shape", "button", "[role='button']",
+  ].join(", ");
+  const WAVELLA_UI_SEL = [
+    "#ytm-settings-overlay", "#ytm-settings-modal", "#ytm-settings-btn",
+    "#ytm-update-overlay", "#ytm-update-modal", "#ytm-update-btn",
+    "#ytm-friends-panel", "#ytm-friends-btn",
+    "#ytm-join-confirm-overlay", "#ytm-join-confirm-modal",
+    "#ytm-audio-popover", "#ytm-audio-btn",
+    "#ytm-listen-card", "#ytm-listen-toast",
+    "#ytm-battery-pill", "#ytm-offline-banner",
+  ].join(",");
   const APP_VERSION = String(window.__ytmAppVersion || "");
   const SEEK_DRIFT = 1; // seconds; smaller differences are closed by playing slightly faster or slower
   const NUDGE_DRIFT = 0.12;
@@ -74,6 +118,10 @@
   let userTrackChange = null; // { id, prevTitle, startedAt, pausedByUser }
   let guestReady = false;
   let sleepPaused = false;
+  let youThereActive = false; // dialog currently visible while in a room
+  let youTherePaused = false; // pausedByGuest was caused by the "still listening?" dialog
+  let hostWasPlayingBeforeYouThere = false;
+  let hostAutoPauseAt = -1e9; // the host's player paused without a human action
   let endedVideoId = "";
   let autoAdvanceVideoId = "";
   let lastObs = { id: "", pos: 0, dur: 0 };
@@ -82,6 +130,23 @@
   let hostApply = null; // { seq, room, base, startedAt, adStartedAt, adElapsedMs, seekPendingUntil }
   let restoredHostApply = loadHostApply();
   let lastKnownVideoId = "";
+  let lastAction = null; // { by, kind, mine }
+
+  function deriveControlAction(prevRoom, nextRoom, actorName, forceMine) {
+    if (!nextRoom) return null;
+    const prevVid = prevRoom ? String(prevRoom.video_id || "") : "";
+    const nextVid = String(nextRoom.video_id || "");
+    let kind = "seek";
+    if (prevRoom && nextVid && prevVid && nextVid !== prevVid) {
+      kind = "track";
+    } else if (prevRoom && Boolean(prevRoom.is_playing) !== Boolean(nextRoom.is_playing)) {
+      kind = nextRoom.is_playing ? "play" : "pause";
+    }
+    const by = String(actorName || "").trim();
+    // Names are not unique (two guests can both be "Ali"): only our own accepted request is "You"
+    const mine = forceMine === true;
+    return { by, kind, mine };
+  }
 
   const dismissed = new Set();
   const listeners = new Set();
@@ -162,7 +227,7 @@
         seq: applyObj.seq,
         ackSeq: hostAckSeq === null ? 0 : hostAckSeq,
         room: applyObj.room,
-        basePos: applyObj.base.pos,
+        basePos: posFromBase(applyObj.base),
         basePlaying: applyObj.base.playing,
         elapsedMs: Math.max(0, now() - applyObj.startedAt),
         savedAt: Date.now(),
@@ -247,6 +312,7 @@
       },
       sharedControl: Boolean(room && room.shared_control),
       lastControlBy: (room && typeof room.control_by === "string") ? room.control_by : "",
+      lastAction,
       members,
       guests,
       invites: invites.filter((i) => !dismissed.has(i.room)),
@@ -323,30 +389,179 @@
         ? { ...lastHostState, is_playing: false }
         : null;
     }
+    const pos = Number((Number(v.currentTime) || 0).toFixed(2)) || 0;
+    if (id !== lastHostVid) {
+      prevHostPos = lastHostState && lastHostState.video_id ? Number(lastHostState.position_sec) || 0 : -1;
+      lastHostVid = id;
+      hostVidChangedAt = now();
+    }
+    // Right after a track change YouTube can briefly report the new id with the old track's currentTime
+    if (now() - hostVidChangedAt < STALE_HOST_POS_MS && prevHostPos > 10 && pos > prevHostPos - 3 && pos < prevHostPos + 5) {
+      return null;
+    }
     const m = window.__ytmMediaState ? window.__ytmMediaState() : {};
     return {
       video_id: id,
       title: m.title || "",
       artist: m.artist || "",
       art: m.thumbnail || "",
-      position_sec: Number((Number(v.currentTime) || 0).toFixed(2)) || 0,
+      position_sec: pos,
       is_playing: !v.paused && !v.ended && v.readyState >= 2,
     };
   }
   let lastHostState = {};
+  let lastHostVid = "";
+  let hostVidChangedAt = -1e9;
+  let prevHostPos = -1;
 
   // --- Playback follower (shared between guests and host-applying-control) ----
 
   let base = null; // { pos, at, playing }: the room position when the answer arrived
-  let nav = { id: "", tries: 0, at: -1e9, mapped: "", dur: 0, reached: false };
+  let nav = { id: "", tries: 0, at: -1e9, mapped: "", dur: 0, reached: false, unavailAt: -1e9, endHoldAt: -1e9 };
   let quietUntil = 0; // all player events until then come from this script (e.g. track navigation)
   let quietPlayUntil = 0;
   let quietPauseUntil = 0;
   let quietSeekUntil = 0;
   let lastSeek = -1e9;
+  let seekHistory = []; // timestamps of recent corrective seeks for buffering backoff
   let seekLead = 0.3; // how long a jump takes on this PC, learned from the previous ones
   let measureSeek = false;
   let expectedTarget = null; // { videoId, pos, playing, at } last state expected from the script/room
+
+  // User-intent gate: prevents player quirks (auto-skip, slow seeks, dialogs) from sending room controls
+  const intentAt = { playpause: -1e9, seek: -1e9, track: -1e9, any: -1e9 };
+  const lastScriptAt = { playpause: -1e9, seek: -1e9, track: -1e9 };
+
+  function markUserIntent(kind) {
+    const t = now();
+    if (kind === "playpause" || kind === "seek" || kind === "track" || kind === "any") {
+      intentAt[kind] = t;
+    }
+  }
+
+  function hasUserIntent(kind) {
+    const win = kind === "track" ? INTENT_TRACK_MS : (kind === "seek" ? INTENT_SEEK_MS : INTENT_PLAYPAUSE_MS);
+    const cutoff = kind === "track"
+      ? lastScriptAt.track
+      : Math.max(lastScriptAt[kind] || -1e9, lastScriptAt.track);
+    const t = Math.max(intentAt[kind] || -1e9, intentAt.any || -1e9);
+    return t > 0 && now() - t <= win && t >= cutoff;
+  }
+
+  const isTextField = (el) => {
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    const tag = String(el.tagName || "").toUpperCase();
+    if (tag === "TEXTAREA" || tag === "SELECT") return true;
+    if (tag === "INPUT") {
+      const ty = String(el.type || "text").toLowerCase();
+      return ty !== "range" && ty !== "button" && ty !== "submit" && ty !== "checkbox" && ty !== "radio";
+    }
+    return false;
+  };
+
+  function eventRealTarget(ev) {
+    try {
+      if (ev && typeof ev.composedPath === "function") {
+        const path = ev.composedPath();
+        if (Array.isArray(path) && path.length && path[0]) return path[0];
+      }
+    } catch (_) {}
+    return ev ? ev.target : null;
+  }
+
+  function eventPathClosest(ev, sel) {
+    try {
+      if (ev && typeof ev.composedPath === "function") {
+        const path = ev.composedPath();
+        if (Array.isArray(path) && path.length) {
+          for (const node of path) {
+            if (node && typeof node.matches === "function" && node.matches(sel)) return node;
+          }
+          return null;
+        }
+      }
+    } catch (_) {}
+    const t = ev && ev.target;
+    return t && typeof t.closest === "function" ? t.closest(sel) : null;
+  }
+
+  function onDomIntent(ev) {
+    if (!ev || !ev.isTrusted) return;
+    if (eventPathClosest(ev, WAVELLA_UI_SEL)) return;
+    const target = eventRealTarget(ev);
+
+    const ty = ev.type;
+    if (ty === "keydown") {
+      const key = String(ev.key || "");
+      // Bare modifier keys never count as playback intent
+      if (key === "Shift" || key === "Control" || key === "Alt" || key === "Meta" ||
+          key === "CapsLock" || key === "NumLock" || key === "ScrollLock") return;
+      if (isTextField(target)) {
+        if (key === "Enter") markUserIntent("track");
+        return;
+      }
+      if (key === " " || key === "k" || key === "K" ||
+          key === "MediaPlayPause" || key === "MediaPlay" || key === "MediaPause") {
+        markUserIntent("playpause");
+      } else if (key === "ArrowLeft" || key === "ArrowRight" || key === "j" || key === "J" ||
+                 key === "l" || key === "L" || key === "Home" || key === "End" ||
+                 (key.length === 1 && key >= "0" && key <= "9")) {
+        markUserIntent("seek");
+      } else if (key === "n" || key === "N" || key === "p" || key === "P" ||
+                 key === "MediaTrackNext" || key === "MediaTrackPrevious" || key === "Enter") {
+        markUserIntent("track");
+      }
+      return;
+    }
+
+    if (ty === "change" || ty === "input") {
+      if (eventPathClosest(ev, NOT_PLAYBACK_SEL)) return;
+      if (target && String(target.tagName || "").toUpperCase() === "INPUT" &&
+          String(target.type || "").toLowerCase() === "range") {
+        markUserIntent("seek");
+      }
+      return;
+    }
+
+    // pointerdown / pointerup / click
+    if (isTextField(target)) return;
+    if (eventPathClosest(ev, "ytmusic-you-there-renderer")) return;
+    // Menu items (start radio, play next) must be checked before menu openers in NOT_PLAYBACK_SEL
+    if (eventPathClosest(ev, TRACK_MENU_ITEM_SEL)) {
+      markUserIntent("track");
+      return;
+    }
+    // Volume, mute, shuffle, repeat, likes, tabs and menu openers never change playback
+    if (eventPathClosest(ev, NOT_PLAYBACK_SEL)) return;
+    if (eventPathClosest(ev, "#progress-bar, tp-yt-paper-slider, input[type='range']")) {
+      markUserIntent("seek");
+      return;
+    }
+    if (eventPathClosest(ev, "#play-pause-button, .play-pause-button")) {
+      markUserIntent("playpause");
+      return;
+    }
+    // Card/album/playlist play buttons may either resume the current track or start another
+    if (eventPathClosest(ev, PLAY_TRACK_SEL)) {
+      markUserIntent("playpause");
+      markUserIntent("track");
+      return;
+    }
+    // The newer player design may name its play button differently: accept either meaning there
+    if (eventPathClosest(ev, "ytmusic-miniplayer") && !eventPathClosest(ev, ".next-button, .previous-button")) {
+      markUserIntent("playpause");
+      markUserIntent("track");
+      return;
+    }
+    if (eventPathClosest(ev, TRACK_SEL)) {
+      markUserIntent("track");
+      return;
+    }
+    if (eventPathClosest(ev, PLAY_SURFACE_SEL)) {
+      markUserIntent("playpause");
+    }
+  }
 
   const posFromBase = (b) => (b.playing ? b.pos + (now() - b.at) / 1000 : b.pos);
   const quiet = (ms) => { quietUntil = Math.max(quietUntil, now() + ms); };
@@ -414,16 +629,58 @@
   }
 
   const plain = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  function sameTitle(targetTitle) {
-    const m = window.__ytmMediaState ? window.__ytmMediaState() : {};
-    const a = plain(m.title);
-    const b = plain(targetTitle);
+  function stripTitleNoise(s) {
+    let t = String(s || "").toLowerCase();
+    // Strip common version tags so Official Video / Audio / Remastered / feat. still match
+    t = t.replace(/\([^)]*(official|music\s+video|lyric|audio|video|remaster|hd|4k|visualizer|explicit|clean|version|feat\.?|ft\.?)[^)]*\)/g, " ");
+    t = t.replace(/\[[^\]]*(official|music\s+video|lyric|audio|video|remaster|hd|4k|visualizer|explicit|clean|version|feat\.?|ft\.?)[^\]]*\]/g, " ");
+    t = t.replace(/\b(feat\.?|ft\.?)\s+.*$/g, " ");
+    t = t.replace(/\b(official\s+video|official\s+audio|official\s+music\s+video|lyric\s+video|remastered(?:\s+\d{4})?)\b/g, " ");
+    return plain(t);
+  }
+
+  function titleMatches(rawCur, rawTarget) {
+    const a = stripTitleNoise(rawCur) || plain(rawCur);
+    const b = stripTitleNoise(rawTarget) || plain(rawTarget);
     if (!a || !b) return false;
-    // A very short title ("Go") is part of too many others
-    return a === b || (Math.min(a.length, b.length) >= 5 && (a.includes(b) || b.includes(a)));
+    if (a === b) return true;
+    const tokA = a.split(/\s+/).filter(Boolean);
+    const tokB = b.split(/\s+/).filter(Boolean);
+    if (!tokA.length || !tokB.length) return false;
+    const setA = new Set(tokA);
+    const setB = new Set(tokB);
+    let shared = 0;
+    for (const w of setA) if (setB.has(w)) shared++;
+    const union = setA.size + setB.size - shared;
+    // Strong overlap only: prevents matching a different song that shares one common word
+    return shared > 0 && (shared / union) >= 0.8;
+  }
+
+  function artistMatches(rawCur, rawTarget) {
+    const a = plain(rawCur);
+    const b = plain(rawTarget);
+    if (!a || !b) return true; // if either side omits artist metadata, rely on stricter title match
+    if (a === b) return true;
+    const primA = plain(String(rawCur || "").split(/[,&]|feat\.?|ft\.?|\bx\b|-/i)[0]);
+    const primB = plain(String(rawTarget || "").split(/[,&]|feat\.?|ft\.?|\bx\b|-/i)[0]);
+    if (primA && primB && primA === primB) return true;
+    return Math.min(a.length, b.length) >= 3 && (a.includes(b) || b.includes(a));
+  }
+
+  function sameTrackVersion(targetRoom) {
+    const m = window.__ytmMediaState ? window.__ytmMediaState() : {};
+    const curTitle = stripTitleNoise(m.title) || plain(m.title);
+    const tgtTitle = stripTitleNoise(targetRoom && targetRoom.title) || plain(targetRoom && targetRoom.title);
+    if (!curTitle || !tgtTitle) return false;
+    // Exact normalized title match (>= 5 chars) covers Topic/VEVO/alt-uploader channels
+    if (curTitle === tgtTitle && curTitle.length >= 5) return true;
+    // Otherwise require both strong title overlap and matching artist
+    return titleMatches(m.title, targetRoom && targetRoom.title) &&
+      artistMatches(m.artist, targetRoom && targetRoom.artist);
   }
 
   function openTrack(id, sec, reload) {
+    lastScriptAt.track = now();
     const app = document.querySelector("ytmusic-app");
     const t = Math.max(0, Math.floor(sec || 0));
     if (app && !reload) {
@@ -438,12 +695,28 @@
     }
   }
   window.__ytmOpenTrack = (id, sec) => {
-    nav = { id: "", tries: 0, at: -1e9, mapped: "", dur: 0, reached: false };
+    nav = { id: "", tries: 0, at: -1e9, mapped: "", dur: 0, reached: false, unavailAt: -1e9, endHoldAt: -1e9 };
     openTrack(id, sec);
+    markUserIntent("track"); // only called when the user picks a friend's track
   };
 
   function setRate(v, rate) {
     if (v && Math.abs(v.playbackRate - rate) > 0.001) v.playbackRate = rate;
+  }
+
+  function pruneSeekHistory(t) {
+    while (seekHistory.length && t - seekHistory[0] > SEEK_BACKOFF_WINDOW_MS) {
+      seekHistory.shift();
+    }
+  }
+
+  function pauseLocally(p) {
+    const v = video();
+    if (v && !v.paused && p && typeof p.pauseVideo === "function") {
+      quietPause(1500);
+      lastScriptAt.playpause = now();
+      p.pauseVideo();
+    }
   }
 
   // Applies targetRoom/targetBase to the local player. Used by both guests and
@@ -458,22 +731,46 @@
     }
 
     const want = targetRoom.video_id;
-    if (nav.id !== want) nav = { id: want, tries: 0, at: -1e9, mapped: "", dur: 0, reached: false, from: "" };
+    if (nav.id !== want) {
+      nav = { id: want, tries: 0, at: -1e9, mapped: "", dur: 0, reached: false, from: "", unavailAt: -1e9, endHoldAt: -1e9 };
+      seekHistory = [];
+      if (seekLead >= 1.8) seekLead = 0.3;
+    }
     const mine = playerVideoId();
     const target = posFromBase(targetBase);
 
     if (mine !== want && (!nav.mapped || mine !== nav.mapped)) {
-      // This track just ended here; the room is about to move on as well
-      if (opts.allowEndHold && nav.dur && target > nav.dur - 4 && target < nav.dur + 10) return "syncing";
+      // Guest version ended (or is shorter than the room's version): hold until the room
+      // moves to a new track or seeks back in range, instead of reopening past the end.
+      if (opts.allowEndHold && nav.dur && target > nav.dur - 4) {
+        if (nav.endHoldAt < 0) nav.endHoldAt = now();
+        if (now() - nav.endHoldAt >= END_HOLD_PAUSE_MS) {
+          pauseLocally(p);
+        }
+        setRate(v, 1);
+        return "syncing";
+      }
+      nav.endHoldAt = -1e9;
       setRate(v, 1);
+      // Periodically retry unavailable tracks with fresh attempts (mayReload still caps full reloads to 1)
+      if (nav.unavailAt > 0 && now() - nav.unavailAt >= UNAVAIL_RETRY_MS) {
+        nav.tries = NAV_TRIES - 1; // one attempt per retry, so a wrong song is not heard for long
+        nav.at = -1e9;
+        nav.unavailAt = -1e9;
+      }
       // YouTube may play another version of the same track (song / video) under its own id
       const waited = now() - nav.at;
       const alternative = nav.tries > 0 && mine && mine !== nav.from && waited > 1500 &&
-        v && v.readyState >= 2 && sameTitle(targetRoom.title);
+        v && v.readyState >= 2 && sameTrackVersion(targetRoom);
       if (!alternative && waited < NAV_WAIT_MS) return "syncing";
       if (alternative || nav.tries >= NAV_TRIES) {
-        if (mine && sameTitle(targetRoom.title)) nav.mapped = mine;
-        else return "unavailable";
+        if (mine && sameTrackVersion(targetRoom)) {
+          nav.mapped = mine;
+          nav.unavailAt = -1e9;
+        } else {
+          if (nav.unavailAt < 0) nav.unavailAt = now();
+          return "unavailable";
+        }
       } else {
         nav.tries++;
         nav.at = now();
@@ -489,9 +786,25 @@
 
     if (!v || !p || v.readyState < 2) {
       // Removed, age-limited or blocked in this country: the page opens but nothing ever loads
-      return nav.at > 0 && now() - nav.at > 15000 ? "unavailable" : "syncing";
+      // (a track that did load once is only buffering)
+      if (nav.at < 0 && !nav.reached) nav.at = now(); // joined while already on this track
+      if (nav.at > 0 && !nav.reached && now() - nav.at > 15000) {
+        if (nav.unavailAt < 0) nav.unavailAt = now();
+        if (now() - nav.unavailAt >= UNAVAIL_RETRY_MS) {
+          nav.unavailAt = -1e9;
+          nav.at = now();
+          quiet(NAV_WAIT_MS);
+          openTrack(want, target, false);
+          return "syncing";
+        }
+        return "unavailable";
+      }
+      return "syncing";
     }
+    // Only record duration when we are actually on the target (or its mapped version)
     if (isFinite(v.duration) && v.duration > 0) nav.dur = v.duration;
+    nav.endHoldAt = -1e9;
+    nav.unavailAt = -1e9;
 
     if (nav.at > 0 && !nav.reached) {
       // Arrived on the track: shorten the navigation quiet window so the user can act right away
@@ -500,22 +813,30 @@
     }
 
     const drift = target - v.currentTime;
-    if (measureSeek && !v.paused && !v.seeking && now() - lastSeek > 1500) {
+    const tNow = now();
+    if (measureSeek && !v.paused && !v.seeking && tNow - lastSeek > 1500) {
       measureSeek = false;
       if (Math.abs(drift) < 3) seekLead = Math.max(0, Math.min(2, seekLead + drift));
     }
 
+    pruneSeekHistory(tNow);
+    const backingOff = opts.useNudge && seekHistory.length >= SEEK_BACKOFF_COUNT;
+    const effectiveSeekDrift = backingOff ? SEEK_BACKOFF_DRIFT : SEEK_DRIFT;
+    const effectiveCooldown = backingOff ? SEEK_BACKOFF_COOLDOWN_MS : SEEK_COOLDOWN_MS;
+
     let status = "synced";
     const inRange = !nav.dur || target < nav.dur - 1;
-    if (Math.abs(drift) > SEEK_DRIFT && inRange && now() - lastSeek > 3000) {
-      lastSeek = now();
+    if (Math.abs(drift) > effectiveSeekDrift && inRange && tNow - lastSeek > effectiveCooldown) {
+      lastSeek = tNow;
+      seekHistory.push(tNow);
+      lastScriptAt.seek = tNow;
       quietSeek(1500);
       setRate(v, 1);
       measureSeek = targetBase.playing;
-      if (opts.onSeek) opts.onSeek(now() + 1500);
+      if (opts.onSeek) opts.onSeek(tNow + 1500);
       p.seekTo(target + (targetBase.playing ? seekLead : 0), true);
       status = "syncing";
-    } else if (Math.abs(drift) <= SEEK_DRIFT) {
+    } else if (Math.abs(drift) <= effectiveSeekDrift) {
       if (opts.useNudge) {
         const nudge = Math.max(-0.08, Math.min(0.08, drift * 0.2));
         setRate(v, targetBase.playing && Math.abs(drift) > NUDGE_DRIFT ? 1 + nudge : 1);
@@ -524,14 +845,20 @@
       }
       status = "synced";
     } else {
+      if (opts.useNudge && backingOff) {
+        const nudge = Math.max(-0.08, Math.min(0.08, drift * 0.2));
+        setRate(v, targetBase.playing ? 1 + nudge : 1);
+      }
       status = "syncing";
     }
 
     if (targetBase.playing && v.paused && !v.ended) {
+      lastScriptAt.playpause = now();
       quietPlay(1500);
       p.playVideo();
       if (opts.requirePlayMatch) status = "syncing";
     } else if (!targetBase.playing && !v.paused) {
+      lastScriptAt.playpause = now();
       quietPause(1500);
       p.pauseVideo();
       if (opts.requirePlayMatch) status = "syncing";
@@ -554,15 +881,16 @@
       return;
     }
 
-    // Recognise a guest-initiated track change while the new track is still loading
-    // Only when the guest's own player moved off lastKnownVideoId, never when the room moved on
+    // Recognise a guest-initiated track change while the new track is still loading.
+    // Only when a real human action preceded it (or it already began with intent).
     const mine = playerVideoId();
-    if (mine && isAutomaticTrackChange(v, mine)) {
+    if (mine && isAutomaticTrackChange(v, mine) && !(userTrackChange && userTrackChange.id === mine)) {
       // Automatic advance after natural end: never treat as a user track choice
     } else if (
       guestReady && room.shared_control && mine &&
       mine !== lastKnownVideoId && mine !== room.video_id && (!nav.mapped || mine !== nav.mapped) &&
-      now() >= quietUntil && !adShowing()
+      now() >= quietUntil && !adShowing() &&
+      ((userTrackChange && userTrackChange.id === mine) || hasUserIntent("track"))
     ) {
       beginUserTrackChange(mine);
       if (now() - userTrackChange.startedAt < USER_TRACK_WAIT_MS) {
@@ -575,11 +903,18 @@
       userTrackChange = null;
     }
 
+    // The guest's own jump is still buffering: do not seek back before it can be sent
+    if (v && v.seeking && room.shared_control && guestReady && hasUserIntent("seek")) return;
+
     const status = applyPlaybackTarget(room, base, {
       useNudge: true,
       allowEndHold: true,
       requirePlayMatch: false,
     });
+    if (status === "unavailable") {
+      // Pause the wrong auto-skipped track locally; never send to the room
+      pauseLocally(player());
+    }
     setStatus(status);
 
     if (status === "synced") {
@@ -673,6 +1008,10 @@
     base = null;
     pausedByGuest = false;
     sleepPaused = false;
+    youThereActive = false;
+    youTherePaused = false;
+    hostWasPlayingBeforeYouThere = false;
+    hostAutoPauseAt = -1e9;
     guestReady = false;
     endedVideoId = "";
     autoAdvanceVideoId = "";
@@ -690,7 +1029,8 @@
       rateLimitRetryTimer = null;
     }
     expectedTarget = null;
-    nav = { id: "", tries: 0, at: -1e9, mapped: "", dur: 0, reached: false };
+    nav = { id: "", tries: 0, at: -1e9, mapped: "", dur: 0, reached: false, unavailAt: -1e9, endHoldAt: -1e9 };
+    seekHistory = [];
     setRate(video(), 1);
     syncStatus = "idle";
   }
@@ -819,12 +1159,17 @@
       const seq = Math.max(Number(r.room.control_seq) || 0, Number(r.seq) || 0);
       fastPollUntil = Math.max(fastPollUntil, now() + FAST_POLL_MS);
       if (seq >= lastSeenSeq) {
+        const prevRoom = room;
+        const isNewSeq = seq > lastSeenSeq;
         lastSeenSeq = seq;
         room = { ...room, ...r.room, control_seq: seq };
+        if (isNewSeq) {
+          lastAction = deriveControlAction(prevRoom, room, room.control_by || getGuestName(), true);
+        }
         const age = room.is_playing ? (Number(room.age_ms) || 0) + (now() - sentAt) / 2 : 0;
         base = { pos: (Number(room.position_sec) || 0) + age / 1000, at: now(), playing: Boolean(room.is_playing) };
         if (nav.id !== room.video_id) {
-          nav = { id: room.video_id, tries: 0, at: -1e9, mapped: "", dur: 0, reached: true };
+          nav = { id: room.video_id, tries: 0, at: -1e9, mapped: "", dur: 0, reached: true, unavailAt: -1e9, endHoldAt: -1e9 };
         }
         lastKnownVideoId = room.video_id;
         setExpected(room.video_id, posFromBase(base), base.playing);
@@ -849,9 +1194,12 @@
         stopFollowing(true);
         role = "none";
         room = null;
+        lastKnownRoomId = "";
+        lastSeenSeq = 0;
+        lastAction = null;
         members = [];
         guests = [];
-        if (!leaving) lastEvent = { id: ++eventId, type: "host_left" };
+        if (!leaving) lastEvent = { id: ++eventId, type: r.removed === true ? "removed" : "host_left" };
         notify();
       } else {
         schedule(1);
@@ -947,9 +1295,12 @@
           stopFollowing(true);
           role = "none";
           room = null;
+          lastKnownRoomId = "";
+          lastSeenSeq = 0;
+          lastAction = null;
           members = [];
           guests = [];
-          if (!leaving) lastEvent = { id: ++eventId, type: "host_left" };
+          if (!leaving) lastEvent = { id: ++eventId, type: data.removed === true ? "removed" : "host_left" };
         }
       } else if (!enabled()) {
         if (role !== "none") {
@@ -959,6 +1310,9 @@
         }
         role = "none";
         room = null;
+        lastKnownRoomId = "";
+        lastSeenSeq = 0;
+        lastAction = null;
         members = [];
         guests = [];
         invites = [];
@@ -1027,6 +1381,7 @@
     invites = nextInvites;
 
     if (nextRole === "host") {
+      const prevRoom = room;
       role = "host";
       room = nextRoom;
       if (typeof d.code === "string" && d.code) joinCode = d.code;
@@ -1059,12 +1414,14 @@
         stopFollowing(false);
         hostAckSeq = null;
         hostApply = null;
+        lastAction = null;
       }
       syncStatus = "synced";
 
       if (room) {
         const roomSeq = Number(room.control_seq) || 0;
         if (hostAckSeq === null) {
+          lastAction = null;
           if (restoredHostApply && restoredHostApply.roomId === room.id && restoredHostApply.seq === roomSeq) {
             const ra = restoredHostApply;
             restoredHostApply = null;
@@ -1089,8 +1446,9 @@
           }
         } else if (roomSeq > hostAckSeq) {
           if (!hostApply || hostApply.seq < roomSeq) {
+            lastAction = deriveControlAction(prevRoom, room, room.control_by);
             fastPollUntil = Math.max(fastPollUntil, now() + FAST_POLL_MS);
-            nav = { id: "", tries: 0, at: -1e9, mapped: "", dur: 0, reached: false };
+            nav = { id: "", tries: 0, at: -1e9, mapped: "", dur: 0, reached: false, unavailAt: -1e9, endHoldAt: -1e9 };
             const age = room.is_playing ? (Number(room.age_ms) || 0) + latency : 0;
             hostApply = {
               seq: roomSeq,
@@ -1102,6 +1460,12 @@
               seekPendingUntil: 0,
             };
           }
+        } else if (
+          prevRoom &&
+          (String(prevRoom.video_id || "") !== String(room.video_id || "") ||
+            Boolean(prevRoom.is_playing) !== Boolean(room.is_playing))
+        ) {
+          lastAction = null;
         }
       }
       return;
@@ -1113,13 +1477,14 @@
     saveHostApply(null);
 
     if (before === "guest" && nextRole !== "guest" && !leaving) {
-      lastEvent = { id: ++eventId, type: "host_left" };
+      lastEvent = { id: ++eventId, type: d.removed === true ? "removed" : "host_left" };
     }
     if (nextRole === "guest" && !nextRoom) {
       role = "none";
       room = null;
       lastKnownRoomId = "";
       lastSeenSeq = 0;
+      lastAction = null;
       stopFollowing(false);
       return;
     }
@@ -1129,6 +1494,7 @@
       room = null;
       lastKnownRoomId = "";
       lastSeenSeq = 0;
+      lastAction = null;
       resetRefState();
       stopFollowing(false);
       return;
@@ -1138,6 +1504,7 @@
     if (!sameRoom) {
       lastKnownRoomId = nextRoom.id;
       lastSeenSeq = Number(nextRoom.control_seq) || 0;
+      lastAction = null;
       resetRefState();
       stopFollowing(false);
     }
@@ -1156,6 +1523,7 @@
         return;
       }
       if (incomingSeq > lastSeenSeq) {
+        lastAction = deriveControlAction(room, nextRoom, nextRoom.control_by);
         lastSeenSeq = incomingSeq;
         fastPollUntil = Math.max(fastPollUntil, now() + FAST_POLL_MS);
         pendingControlTarget = null;
@@ -1164,6 +1532,11 @@
         rateLimitRetried = false;
         // Let follow() navigate to the newer remote control instead of re-starting a stale local choice
         lastKnownVideoId = playerVideoId();
+        // Clear stale local intent so v.seeking in follow() cannot delay the newer remote command
+        intentAt.playpause = -1e9;
+        intentAt.seek = -1e9;
+        intentAt.track = -1e9;
+        intentAt.any = -1e9;
         if (controlTimer) {
           clearTimeout(controlTimer);
           controlTimer = null;
@@ -1172,12 +1545,25 @@
           clearTimeout(rateLimitRetryTimer);
           rateLimitRetryTimer = null;
         }
+      } else if (
+        room &&
+        (String(room.video_id || "") !== String(nextRoom.video_id || "") ||
+          Boolean(room.is_playing) !== Boolean(nextRoom.is_playing))
+      ) {
+        // The host acted or the song ended without a new control_seq
+        lastAction = null;
       }
     }
 
     room = nextRoom;
     const age = room.is_playing ? (Number(room.age_ms) || 0) + latency : 0;
-    base = { pos: (Number(room.position_sec) || 0) + age / 1000, at: now(), playing: Boolean(room.is_playing) };
+    const nextBase = { pos: (Number(room.position_sec) || 0) + age / 1000, at: now(), playing: Boolean(room.is_playing) };
+    // Someone jumped in the track: those seeks are wanted and must not trigger the buffering backoff
+    if (base && Math.abs(posFromBase(base) - nextBase.pos) > 3) {
+      seekHistory = [];
+      lastSeek = -1e9;
+    }
+    base = nextBase;
     if (syncStatus === "idle" || syncStatus === "offline") syncStatus = "syncing";
   }
 
@@ -1254,6 +1640,7 @@
         };
         lastKnownRoomId = "";
         lastSeenSeq = 0;
+        lastAction = null;
         members = [];
         guests = [];
         invites = [];
@@ -1285,6 +1672,7 @@
           room = null;
           lastKnownRoomId = "";
           lastSeenSeq = 0;
+          lastAction = null;
           members = [];
           guests = [];
           stopFollowing(true);
@@ -1300,6 +1688,7 @@
           room = null;
           lastKnownRoomId = "";
           lastSeenSeq = 0;
+          lastAction = null;
           hostAckSeq = null;
           hostApply = null;
           saveHostApply(null);
@@ -1317,6 +1706,7 @@
       const wasPaused = pausedByGuest;
       pausedByGuest = false;
       sleepPaused = false;
+      youTherePaused = false;
       if (role === "guest" && room && room.shared_control && wasPaused && !room.is_playing) {
         // Room is paused: resume at the ROOM's track and position, never the guest's stale position
         const targetPos = base ? posFromBase(base) : (Number(room.position_sec) || 0);
@@ -1394,6 +1784,8 @@
     },
     // Exposed for diagnostics/tests
     getPollMs: nextPollMs,
+    // Marks a real human action (DOM events, media keys, hotkeys, mini player)
+    userIntent: markUserIntent,
   };
 
   // --- Player events ----------------------------------------------------------
@@ -1413,6 +1805,19 @@
 
   function isAutomaticTrackChange(v, vid) {
     if (!v) return false;
+    const prevEnded = endedVideoId;
+    const trackChangedFromPrev = Boolean(lastObs.id && vid && vid !== lastObs.id);
+    const freshTrackIntent = now() - intentAt.track < 3000 && intentAt.track >= lastScriptAt.track;
+    const staleNearEnd = Boolean(v.ended || (lastObs.dur > 0 && lastObs.dur - lastObs.pos < 2) ||
+      (isFinite(v.duration) && v.duration > 0 && v.duration - v.currentTime < 2));
+    if (vid && vid !== autoAdvanceVideoId && freshTrackIntent &&
+        ((prevEnded && vid !== prevEnded) || (trackChangedFromPrev && staleNearEnd))) {
+      // Deliberate pick near the end or while stale near-end time/duration is still reported
+      endedVideoId = "";
+      autoAdvanceVideoId = "";
+      lastObs = { id: vid, pos: 0, dur: 0 };
+      return false;
+    }
     observeTrackEnd(v, vid);
     if (v.ended) return true;
     if (isFinite(v.duration) && v.duration > 0 && v.duration - v.currentTime < 2) return true;
@@ -1431,29 +1836,44 @@
 
     if (role === "host") {
       if (hostApply) {
-        if (adShowing() || v.readyState < 2 || v.ended || now() < quietUntil) {
+        if (adShowing() || v.ended) {
           stepHostApply();
           return;
         }
         const target = posFromBase(hostApply.base);
         const sameTrack = vid === hostApply.room.video_id || (nav.mapped && vid === nav.mapped);
-        const playSuppressed = (evName === "play" || evName === "playing") && now() < quietPlayUntil;
-        const pauseSuppressed = evName === "pause" && now() < quietPauseUntil;
-        const seekSuppressed = evName === "seeked" && now() < quietSeekUntil;
-        if (playSuppressed || pauseSuppressed || seekSuppressed) {
+        if (!sameTrack && hasUserIntent("track")) {
+          // Deliberate host track pick wins even inside quiet windows; lastScriptAt filters script calls
+          finishHostApply(true);
+          return;
+        }
+        if (v.readyState < 2) {
           stepHostApply();
           return;
         }
         const playMatch = hostApply.base.playing ? !v.paused : v.paused;
-        const seekPending = v.seeking || now() < (hostApply.seekPendingUntil || 0);
+        const hasSeekIntent = hasUserIntent("seek");
+        const seekPending = !hasSeekIntent && (v.seeking || now() < (hostApply.seekPendingUntil || 0));
         const posMatch = seekPending || Math.abs(v.currentTime - target) <= 1.5;
-        if (!sameTrack || (!playMatch && (evName === "pause" || evName === "play" || evName === "playing")) || (!posMatch && evName === "seeked")) {
-          // Host acted personally while applying a guest control: host wins
+        const playOverride = !playMatch && (evName === "pause" || evName === "play" || evName === "playing") && hasUserIntent("playpause");
+        const seekOverride = !posMatch && evName === "seeked" && hasSeekIntent;
+        if (playOverride || seekOverride) {
+          // Deliberate host action wins even inside quiet windows; lastScriptAt filters script calls
           finishHostApply(true);
           return;
         }
         stepHostApply();
         return;
+      }
+      if (evName === "pause" && youThereVisible() && !youThereActive) {
+        // Capture playing state before tick() overwrites lastHostState with paused
+        youThereActive = true;
+        hostWasPlayingBeforeYouThere = Boolean(lastHostState && lastHostState.is_playing);
+        return;
+      }
+      // The dialog can appear just after the pause it causes
+      if (evName === "pause" && !v.ended && lastHostState && lastHostState.is_playing && !hasUserIntent("playpause")) {
+        hostAutoPauseAt = now();
       }
       tick();
       return;
@@ -1471,16 +1891,28 @@
     if (adShowing()) return;
     if (!guestReady) return;
 
-    // "Still listening?" dialog pauses only this PC
+    // "Still listening?" dialog pauses only this PC and auto-recovers once confirmed
     if (evName === "pause" && youThereVisible()) {
+      youThereActive = true;
+      youTherePaused = true;
       holdPause();
       return;
     }
 
-    if (isAuto) return;
+    const sameTrackAsCurrent = Boolean(vid && (vid === room.video_id || (nav.mapped && vid === nav.mapped)));
+    // Allow deliberate pause/play/seek with matching intent on the same track near its end
+    const allowNearEndUserAction = sameTrackAsCurrent && !v.ended && (
+      ((evName === "pause" || evName === "play" || evName === "playing") && hasUserIntent("playpause")) ||
+      (evName === "seeked" && hasUserIntent("seek"))
+    );
+    if (isAuto && !allowNearEndUserAction && !(userTrackChange && vid === userTrackChange.id)) return;
 
     const trackChanged = Boolean(vid && lastKnownVideoId && vid !== lastKnownVideoId && vid !== room.video_id && (!nav.mapped || vid !== nav.mapped));
     if (trackChanged) {
+      if (!hasUserIntent("track") && !(userTrackChange && userTrackChange.id === vid)) {
+        // Player jumped without human action (e.g. unavailable track auto-skip): let follow() restore
+        return;
+      }
       lastKnownVideoId = vid;
       beginUserTrackChange(vid);
       if (room.shared_control) {
@@ -1497,9 +1929,9 @@
     if (v.readyState < 2) return;
 
     if (userTrackChange && vid === userTrackChange.id) {
-      if (evName === "pause" && now() >= quietPauseUntil) {
+      if (evName === "pause" && now() >= quietPauseUntil && hasUserIntent("playpause")) {
         userTrackChange.pausedByUser = true;
-      } else if ((evName === "play" || evName === "playing") && now() >= quietPlayUntil) {
+      } else if ((evName === "play" || evName === "playing") && now() >= quietPlayUntil && hasUserIntent("playpause")) {
         userTrackChange.pausedByUser = false;
       }
       queueGuestControl("track");
@@ -1511,19 +1943,19 @@
 
     if (evName === "pause") {
       if (now() < quietPauseUntil) return;
-      if (!pausedByGuest && !matchesExpected(cand, false)) {
+      if (!pausedByGuest && !matchesExpected(cand, false) && hasUserIntent("playpause")) {
         queueGuestControl("pause");
       }
     } else if (evName === "play" || evName === "playing") {
       if (now() < quietPlayUntil) return;
       if (pausedByGuest) {
-        window.__ytmListen.resumeSync();
-      } else if (!matchesExpected(cand, false)) {
+        if (hasUserIntent("playpause")) window.__ytmListen.resumeSync();
+      } else if (!matchesExpected(cand, false) && hasUserIntent("playpause")) {
         queueGuestControl("play");
       }
     } else if (evName === "seeked") {
       if (now() < quietSeekUntil) return;
-      if (!matchesExpected(cand, true)) {
+      if (!matchesExpected(cand, true) && hasUserIntent("seek")) {
         queueGuestControl("seek");
       }
     }
@@ -1564,8 +1996,53 @@
     notify();
   };
 
+  function handleYouThereInRoom() {
+    if (role !== "guest" && role !== "host") return;
+    if (youThereVisible()) {
+      if (!youThereActive) {
+        youThereActive = true;
+        if (role === "host") {
+          hostWasPlayingBeforeYouThere = Boolean(lastHostState && lastHostState.is_playing) || now() - hostAutoPauseAt < 5000;
+        } else if (role === "guest" && !pausedByGuest) {
+          youTherePaused = true;
+        }
+      }
+      try {
+        const dlg = document.querySelector("ytmusic-you-there-renderer");
+        const btn = dlg && typeof dlg.querySelector === "function" &&
+          dlg.querySelector("yt-button-renderer button, tp-yt-paper-button, button");
+        if (btn && typeof btn.click === "function") btn.click();
+      } catch (_) {}
+      return;
+    }
+    if (youThereActive) {
+      youThereActive = false;
+      if (role === "guest" && youTherePaused && !sleepPaused) {
+        youTherePaused = false;
+        pausedByGuest = false;
+        follow();
+        notify();
+      } else if (role === "host" && hostWasPlayingBeforeYouThere && !sleepPaused) {
+        hostWasPlayingBeforeYouThere = false;
+        const v = video();
+        const p = player();
+        if (v && v.paused && !v.ended && p && typeof p.playVideo === "function") {
+          p.playVideo();
+        }
+      } else {
+        youTherePaused = false;
+        hostWasPlayingBeforeYouThere = false;
+      }
+    }
+  }
+
+  for (const ev of ["pointerdown", "pointerup", "click", "keydown", "change", "input"]) {
+    document.addEventListener(ev, onDomIntent, { capture: true, passive: true });
+  }
+
   setInterval(() => {
     attach();
+    handleYouThereInRoom();
     if (role === "guest") {
       observeTrackEnd(video(), playerVideoId());
       follow();

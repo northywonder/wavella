@@ -1,6 +1,6 @@
 # Privacy Policy / Gizlilik ve Kişisel Verilerin Korunması Politikası
 
-*Last updated / Son güncelleme: 2026-12-30 (v4.3.0)*
+*Last updated / Son güncelleme: 2027-01-02 (v4.5.0)*
 
 ## English
 
@@ -37,7 +37,7 @@ This Privacy Policy explains how **Wavella** (developed by **NorthyWonder**) han
 8. **Update Checks (GitHub)**:
    - At startup and about once a day, the app asks GitHub (`api.github.com`) for the latest version. Updates are downloaded from GitHub Releases. No license key, `@nick`, or device ID is included.
 9. **Network Information**:
-   - Like any internet service, Supabase and GitHub receive your IP address when the app contacts them and may keep it in their own logs. Wavella does not store IP addresses in its database tables.
+   - Like any internet service, Supabase and GitHub receive your IP address when the app contacts them and may keep it in their own logs. To prevent abuse of free trial creation, the backend stores only a short-lived salted SHA-256 hash of the IP address when a new trial is started and deletes it after 24 hours. Raw IP addresses are not stored in Wavella's database tables.
 10. **Bluetooth Battery Reader & Audio Switcher (Local Only)**:
     - Bluetooth headset battery readings and Windows audio output device lists are processed on your PC and are not sent over the internet.
 11. **Discord Rich Presence (Optional)**:
@@ -84,7 +84,7 @@ Bu metin, **NorthyWonder** tarafından geliştirilen **Wavella** masaüstü uygu
 8. **Güncelleme Denetimi (GitHub)**:
    - Uygulama açılışta ve yaklaşık günde bir kez GitHub'a (`api.github.com`) son sürümü sorar. Güncellemeler GitHub Releases üzerinden indirilir. Bu isteklerde lisans anahtarı, `@nick` veya cihaz kimliği bulunmaz.
 9. **Ağ Bilgileri**:
-   - Her internet hizmetinde olduğu gibi, uygulama bağlandığında Supabase ve GitHub IP adresinizi görür ve kendi kayıtlarında tutabilir. Wavella veritabanı tablolarında IP adresi saklamaz.
+   - Her internet hizmetinde olduğu gibi, uygulama bağlandığında Supabase ve GitHub IP adresinizi görür ve kendi kayıtlarında tutabilir. Ücretsiz deneme kötüye kullanımını önlemek için sunucu, yeni bir deneme başlatıldığında IP adresinin yalnızca tuzlanmış (salted) SHA-256 özetini kısa süreliğine saklar ve 24 saat sonra siler. Ham IP adresi Wavella veritabanı tablolarında saklanmaz.
 10. **Bluetooth Şarj Okuyucu ve Ses Çıkış Değiştirici (Yalnızca Yerel)**:
     - Kulaklık şarj bilgileri ve ses çıkış cihazları bilgisayarınızda işlenir, internete gönderilmez.
 11. **Discord Rich Presence (İsteğe Bağlı)**:

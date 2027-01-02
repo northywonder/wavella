@@ -1,7 +1,7 @@
 <div align="center">
   <img src="assets/icon.svg" alt="Wavella logo" width="128" />
   <h1>Wavella</h1>
-  <p>A lightweight ~<!--release:size-mb-->1.5<!--/release:size-mb--> MB unofficial YouTube Music app for Windows 10/11 (Rust + WebView2).</p>
+  <p>A lightweight ~<!--release:size-mb-->1.6<!--/release:size-mb--> MB unofficial YouTube Music app for Windows 10/11 (Rust + WebView2).</p>
   <p>Listen to the same song with friends (guests join free with a code), use a 5-band equalizer, and see your AirPods or headset battery.</p>
 
   <p>
@@ -10,7 +10,7 @@
     </a>
   </p>
 
-  <p><sub>v<!--release:version-->4.4.0<!--/release:version--> · ~<!--release:size-mb-->1.5<!--/release:size-mb--> MB (<!--release:size-bytes-->1595392<!--/release:size-bytes--> bytes) · MIT core · Unsigned exe (Windows SmartScreen may warn) · SHA-256: <code><!--release:sha256-->1CAFA525CFAA6D1319E232707C8E627DD7BF09B17DE6138595FBC2E5A0C6E1A8<!--/release:sha256--></code></sub></p>
+  <p><sub>v<!--release:version-->4.5.0<!--/release:version--> · ~<!--release:size-mb-->1.6<!--/release:size-mb--> MB (<!--release:size-bytes-->1648128<!--/release:size-bytes--> bytes) · MIT core · Unsigned exe (Windows SmartScreen may warn) · SHA-256: <code><!--release:sha256-->236E3FCAE237A7732D638473F42E207F31A8F9B68E3978FE14CE99004E0B9A33<!--/release:sha256--></code></sub></p>
   <p><sub>Pro has a 30-day free trial, no card. <a href="#download">Verification &amp; SmartScreen details</a>.</sub></p>
 
   <p>
@@ -135,7 +135,7 @@ Verify the download in PowerShell before running:
 
 ```powershell
 Get-FileHash .\Wavella.exe -Algorithm SHA256
-# Expected (v<!--release:version-->4.4.0<!--/release:version-->): <!--release:sha256-->1CAFA525CFAA6D1319E232707C8E627DD7BF09B17DE6138595FBC2E5A0C6E1A8<!--/release:sha256-->
+# Expected (v<!--release:version-->4.5.0<!--/release:version-->): <!--release:sha256-->236E3FCAE237A7732D638473F42E207F31A8F9B68E3978FE14CE99004E0B9A33<!--/release:sha256-->
 ```
 
 ---
